@@ -65,8 +65,10 @@ or lint in `medusa/`). CI runs the root tests, typecheck, lint, and build.
 - Keep server-only code behind `server-only` / server functions. Never put
   secrets in `VITE_`-prefixed variables — they are baked into the client
   bundle. Client Sentry calls go through `src/lib/sentry-client.ts`.
-- Add or update tests when behavior changes. If you change documented behavior
-  or setup steps, update `README.md` or `AGENTS.md` in the same PR.
+- Add or update tests when behavior changes. Never weaken a test, audit, or
+  budget to make a change pass; fix the code (or prove the test was wrong and
+  update both). If you change documented behavior or setup steps, update
+  `README.md` or `AGENTS.md` in the same PR.
 - Don't commit `.env` files, tokens, API keys, production credentials, or
   `audit-results/`. The repo's `.env.example` and `medusa/.env.template` are
   the templates.

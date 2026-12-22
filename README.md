@@ -314,9 +314,15 @@ bun run lint            # oxlint
 bun run audit           # build + axe-core a11y + Lighthouse (needs Chromium)
 ```
 
-- Unit/component tests cover markdown parsing, nav math, places, meta helpers,
-  site index/llms.txt, Noise block semantics, and the server session suite
-  (`src/server/session.test.ts`).
+- Unit/component tests cover markdown parsing, nav math, places, meta/head
+  helpers, noise helpers, site index/llms.txt, money formatting, flight
+  planning/reporting, Markdown semantics, Noise block semantics and inline
+  marks, AppLink navigation/active state, NoiseGate redirects, component-level
+  axe checks (`src/test/a11y.ts`), and the server suites for sessions, Sanity
+  loading, legal/marketing page loaders, and Noise gating
+  (`src/server/*.test.ts`). `vitest-setup.ts` registers jest-dom,
+  `@solidjs/diagnostics/vitest` matchers, and `afterEach(cleanup)`;
+  `src/test/router.tsx` provides a lightweight real router for component tests.
 - `bun run audit` builds the Worker, serves it through a local compression proxy,
   and discovers routes from `/llms.txt`. Axe audits every route in dark and light
   themes, the open nav dialog and info pane, auth forms, client-side navigation

@@ -47,6 +47,43 @@ interface FlightReport {
   r: Array<[QueryKey, FlightRecipe]>;
 }
 
+function isQueryKey(value: unknown): value is QueryKey {
+  return Array.isArray(value);
+}
+
+function isFlightRecipe(value: unknown): value is FlightRecipe {
+  if (!value || typeof value !== "object") return false;
+  const recipe = value as Partial<FlightRecipe>;
+  return typeof recipe.id === "string" && Array.isArray(recipe.args);
+}
+
+function parseFlightReport(raw: string | null): FlightReport | undefined {
+  if (!raw) return undefined;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return undefined;
+    }
+    const report = parsed as { i?: unknown; r?: unknown };
+    if (!Array.isArray(report.i) || !Array.isArray(report.r)) {
+      return undefined;
+    }
+    return {
+      i: report.i.filter((hash): hash is string => typeof hash === "string"),
+      r: report.r.filter(
+        (entry): entry is [QueryKey, FlightRecipe] =>
+          Array.isArray(entry) &&
+          entry.length === 2 &&
+          isQueryKey(entry[0]) &&
+          isFlightRecipe(entry[1]),
+      ),
+    };
+  } catch {
+    // A malformed report is no report.
+    return undefined;
+  }
+}
+
 // ---------------------------------------------------------------- client --
 
 /**
@@ -89,13 +126,9 @@ export function flightReporter(queryClient: QueryClient) {
       (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`,
     );
     if (encoded.length > REPORT_LIMIT) return init;
-    return {
-      ...init,
-      headers: {
-        ...(init.headers as Record<string, string>),
-        [FLIGHT_REPORT_HEADER]: encoded,
-      },
-    };
+    const headers = new Headers(init.headers);
+    headers.set(FLIGHT_REPORT_HEADER, encoded);
+    return { ...init, headers };
   };
 }
 
@@ -111,13 +144,7 @@ export function planFlightCollection(
   request: Request,
   revalidateKeys: Array<string> | undefined,
 ) {
-  let report: FlightReport | undefined;
-  try {
-    const raw = request.headers.get(FLIGHT_REPORT_HEADER);
-    if (raw) report = JSON.parse(raw) as FlightReport;
-  } catch {
-    // a malformed report is no report
-  }
+  const report = parseFlightReport(request.headers.get(FLIGHT_REPORT_HEADER));
   const declared = (key: QueryKey) =>
     revalidateKeys?.includes(String(key[0])) ?? false;
   return {
@@ -128,15 +155,9 @@ export function planFlightCollection(
       report.i.includes(hashKey(key)) &&
       !declared(key),
     /** Declared, active on the client, shaped like a recipe. */
-    recipes:
-      revalidateKeys && report
-        ? report.r.filter(
-            ([key, recipe]) =>
-              declared(key) &&
-              typeof recipe?.id === "string" &&
-              Array.isArray(recipe.args),
-          )
-        : [],
+    recipes: revalidateKeys && report
+      ? report.r.filter(([key]) => declared(key))
+      : [],
   };
 }
 
