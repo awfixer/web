@@ -10,57 +10,25 @@ import { useQuery, useQueryClient } from "@tanstack/solid-query";
 import { useLocation, useNavigate } from "@tanstack/solid-router";
 
 import {
+  dashNavItemForPath,
+  dashNavItems,
+  dashTitleForPath,
   nearestEquivalentAngle,
   nearestNavItem,
   navItemForPath,
   navItems,
   navTitleForPath,
 } from "../lib/nav";
+import {
+  dashHref,
+  loginHref,
+  siteHref,
+  signupHref,
+} from "../lib/hosts";
+import { currentHostname, currentPublicUrl } from "../lib/runtime-url";
+import { toggleTheme } from "../lib/theme";
 import { accountQuery } from "../lib/queries";
 import AppLink from "./AppLink";
-
-const THEME_KEY = "acw-theme";
-
-function applyTheme(light: boolean) {
-  const root = document.documentElement;
-  root.classList.toggle("light-mode", light);
-  root.classList.toggle("dark-mode", !light);
-  document
-    .querySelector('meta[name="theme-color"]')
-    ?.setAttribute("content", light ? "#ffffff" : "#000000");
-}
-
-function toggleTheme(event: MouseEvent) {
-  const root = document.documentElement;
-  const nextLight = !root.classList.contains("light-mode");
-  try {
-    localStorage.setItem(THEME_KEY, nextLight ? "light" : "dark");
-  } catch {
-    // Private-mode storage failures shouldn't block the toggle.
-  }
-
-  // The theme reveal grows from the square toggle that was pressed. The
-  // coordinates are read by the ::view-transition-new(root) clip-path in CSS.
-  const target = event.currentTarget;
-  const rect =
-    target instanceof Element ? target.getBoundingClientRect() : null;
-  const x = rect ? rect.left + rect.width / 2 : window.innerWidth / 2;
-  const y = rect ? rect.top + rect.height / 2 : window.innerHeight / 2;
-  root.style.setProperty("--vt-x", `${Math.round(x)}px`);
-  root.style.setProperty("--vt-y", `${Math.round(y)}px`);
-
-  const prefersReducedMotion = window.matchMedia(
-    "(prefers-reduced-motion: reduce)",
-  ).matches;
-  if (document.startViewTransition && !prefersReducedMotion) {
-    root.classList.add("is-theme-transition");
-    const cleanup = () => root.classList.remove("is-theme-transition");
-    const transition = document.startViewTransition(() => applyTheme(nextLight));
-    void transition.finished.then(cleanup, cleanup);
-  } else {
-    applyTheme(nextLight);
-  }
-}
 
 function SquareIcon() {
   return (
@@ -103,18 +71,26 @@ function StarIcon() {
   );
 }
 
-export default function Nav() {
+export default function Nav(props: { variant?: "site" | "dash" } = {}) {
+  const variant = () => props.variant ?? "site";
+  const isDash = () => variant() === "dash";
   const location = useLocation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const account = useQuery(accountQuery);
   const pathname = createMemo(() => location().pathname);
-  const activeItem = createMemo(() => navItemForPath(pathname()));
-  const toolbarTitle = createMemo(() => navTitleForPath(pathname()));
+  const items = createMemo(() => (isDash() ? dashNavItems : navItems));
+  const activeItem = createMemo(() =>
+    isDash() ? dashNavItemForPath(pathname()) : navItemForPath(pathname()),
+  );
+  const toolbarTitle = createMemo(() =>
+    isDash() ? dashTitleForPath(pathname()) : navTitleForPath(pathname()),
+  );
   const signedIn = createMemo(() => Boolean(account.data));
   const authRedirect = createMemo(() => {
     const path = pathname();
-    return path === "/login" || path === "/signup" ? undefined : path;
+    if (path === "/login" || path === "/signup") return undefined;
+    return currentPublicUrl();
   });
 
   const [rotation, setRotation] = createSignal(90);
@@ -171,7 +147,11 @@ export default function Nav() {
       queryClient.setQueryData(accountQuery().queryKey, null);
       queryClient.removeQueries({ queryKey: ["shop", "cart"] });
       closeDrawer();
-      navigate({ to: "/" });
+      if (isDash()) {
+        window.location.assign(siteHref("/", currentHostname()));
+      } else {
+        navigate({ to: "/" });
+      }
     } catch (cause) {
       console.error("sign out failed", cause);
     }
@@ -242,7 +222,7 @@ export default function Nav() {
     }
 
     flush();
-    const { item, angle } = nearestNavItem(rotation());
+    const { item, angle } = nearestNavItem(rotation(), items());
     setDragging(false);
     setRotation(angle);
     navigate({ to: item.to });
@@ -261,9 +241,9 @@ export default function Nav() {
     <>
       <header>
         <AppLink
-          to="/"
+          to={isDash() ? "/dash" : "/"}
           class="site-mark"
-          aria-label="acw home"
+          aria-label={isDash() ? "Dashboard overview" : "acw home"}
           activeOptions={{ exact: true }}
         >
           acw
@@ -347,13 +327,13 @@ export default function Nav() {
               }}
               style={{ transform: `rotate(${rotation()}deg)` }}
             >
-              <For each={navItems}>
+              <For each={items()}>
                 {(item) => (
                   <AppLink
                     to={item.to}
                     class="nav-label caps"
                     style={{ transform: `rotate(${item.slot}deg)` }}
-                    activeOptions={{ exact: item.to === "/" }}
+                    activeOptions={{ exact: item.to === "/" || item.to === "/dash" }}
                     onClick={() => closeDrawer()}
                   >
                     {item.label}
@@ -373,21 +353,64 @@ export default function Nav() {
           </div>
 
           <div class="drawer-links">
-            <AppLink to="/places" class="caps" onClick={closeDrawer}>
-              Places
-            </AppLink>
-            <AppLink to="/noise" class="caps" onClick={closeDrawer}>
-              Noise
-            </AppLink>
-            <AppLink to="/pod" class="caps" onClick={closeDrawer}>
-              Pod
-            </AppLink>
-            <AppLink to="/legal" class="caps" onClick={closeDrawer}>
-              Legal
-            </AppLink>
-            <AppLink to="/support" class="caps" onClick={closeDrawer}>
-              Support
-            </AppLink>
+            <Show
+              when={isDash()}
+              fallback={
+                <>
+                  <AppLink to="/places" class="caps" onClick={closeDrawer}>
+                    Places
+                  </AppLink>
+                  <AppLink to="/noise" class="caps" onClick={closeDrawer}>
+                    Noise
+                  </AppLink>
+                  <AppLink to="/pod" class="caps" onClick={closeDrawer}>
+                    Pod
+                  </AppLink>
+                  <AppLink to="/legal" class="caps" onClick={closeDrawer}>
+                    Legal
+                  </AppLink>
+                  <AppLink to="/support" class="caps" onClick={closeDrawer}>
+                    Support
+                  </AppLink>
+                </>
+              }
+            >
+              <a
+                href={siteHref("/shop", currentHostname())}
+                class="caps"
+                onClick={closeDrawer}
+              >
+                Shop
+              </a>
+              <a
+                href={siteHref("/support", currentHostname())}
+                class="caps"
+                onClick={closeDrawer}
+              >
+                Support
+              </a>
+              <a
+                href={siteHref("/noise", currentHostname())}
+                class="caps"
+                onClick={closeDrawer}
+              >
+                Noise
+              </a>
+              <a
+                href={siteHref("/pod", currentHostname())}
+                class="caps"
+                onClick={closeDrawer}
+              >
+                Pod
+              </a>
+              <a
+                href={siteHref("/legal", currentHostname())}
+                class="caps"
+                onClick={closeDrawer}
+              >
+                Legal
+              </a>
+            </Show>
           </div>
 
           <div class="drawer-auth">
@@ -395,37 +418,32 @@ export default function Nav() {
               when={signedIn()}
               fallback={
                 <>
-                  <AppLink
-                    to="/login"
-                    search={{ redirect: authRedirect() }}
+                  <a
+                    href={loginHref(authRedirect(), currentHostname())}
                     class="caps"
                     onClick={closeDrawer}
                   >
                     Sign in
-                  </AppLink>
-                  <AppLink
-                    to="/signup"
-                    search={{ redirect: authRedirect() }}
+                  </a>
+                  <a
+                    href={signupHref(authRedirect(), currentHostname())}
                     class="drawer-auth-primary caps"
                     onClick={closeDrawer}
                   >
                     Sign up
-                  </AppLink>
+                  </a>
                 </>
               }
             >
-              <AppLink
-                to="/account"
-                search={{
-                  verified: undefined,
-                  error: undefined,
-                  emailChanged: undefined,
-                }}
-                class="caps"
-                onClick={closeDrawer}
-              >
-                Account
-              </AppLink>
+              <Show when={!isDash()}>
+                <a
+                  href={dashHref("/", currentHostname())}
+                  class="caps"
+                  onClick={closeDrawer}
+                >
+                  Dashboard
+                </a>
+              </Show>
               <button
                 type="button"
                 class="drawer-auth-primary caps"
@@ -437,20 +455,50 @@ export default function Nav() {
           </div>
 
           <footer class="drawer-footer">
-            <AppLink to="/who" class="caps" onClick={closeDrawer}>
-              Who
-            </AppLink>
-            <AppLink
-              to="/"
-              class="drawer-star"
-              aria-label="acw home"
-              onClick={closeDrawer}
+            <Show
+              when={isDash()}
+              fallback={
+                <>
+                  <AppLink to="/who" class="caps" onClick={closeDrawer}>
+                    Who
+                  </AppLink>
+                  <AppLink
+                    to="/"
+                    class="drawer-star"
+                    aria-label="acw home"
+                    onClick={closeDrawer}
+                  >
+                    <StarIcon />
+                  </AppLink>
+                  <AppLink to="/credits" class="caps" onClick={closeDrawer}>
+                    Credits
+                  </AppLink>
+                </>
+              }
             >
-              <StarIcon />
-            </AppLink>
-            <AppLink to="/credits" class="caps" onClick={closeDrawer}>
-              Credits
-            </AppLink>
+              <a
+                href={siteHref("/who", currentHostname())}
+                class="caps"
+                onClick={closeDrawer}
+              >
+                Who
+              </a>
+              <a
+                href={siteHref("/", currentHostname())}
+                class="drawer-star"
+                aria-label="acw home"
+                onClick={closeDrawer}
+              >
+                <StarIcon />
+              </a>
+              <a
+                href={siteHref("/credits", currentHostname())}
+                class="caps"
+                onClick={closeDrawer}
+              >
+                Credits
+              </a>
+            </Show>
           </footer>
         </nav>
 
@@ -478,9 +526,9 @@ export default function Nav() {
               much and i deleted it
             </p>
             <p class="info-text">
-              <AppLink to="/who" onClick={closeDrawer}>
+              <a href={siteHref("/who", currentHostname())} onClick={closeDrawer}>
                 Who is ACW
-              </AppLink>
+              </a>
             </p>
           </div>
           </aside>

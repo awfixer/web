@@ -7,6 +7,7 @@ import { QueryClientProvider } from "@tanstack/solid-query";
 import { createMemoryHistory } from "@tanstack/solid-router";
 
 import AppRouter from "./components/AppRouter";
+import { surfaceForHost } from "./lib/hosts";
 import { createQueryClient } from "./lib/queries";
 import { createAppRouter } from "./router";
 
@@ -22,6 +23,7 @@ export default async function setup(
   const router = createAppRouter(
     queryClient,
     createMemoryHistory({ initialEntries: [url.pathname + url.search] }),
+    { surface: surfaceForHost(url.hostname) },
   );
 
   // Matches the URL and *starts* the matched loaders' prefetches; the render

@@ -2,8 +2,10 @@ import { Show, createSignal, onSettled } from "solid-js";
 import { useQuery, useQueryClient } from "@tanstack/solid-query";
 
 import { authClient } from "../lib/auth-client";
+import { dashHref, loginHref } from "../lib/hosts";
 import { safeRedirectTarget } from "../lib/mfa";
 import { accountQuery } from "../lib/queries";
+import { currentHostname } from "../lib/runtime-url";
 import { captureException } from "../lib/sentry-client";
 import RouteStyles from "../lib/route-styles";
 import authCss from "../styles/auth.css?raw";
@@ -19,6 +21,7 @@ function authErrorText(error: unknown, fallback: string): string {
 export default function MfaPage(props: {
   redirect?: string;
   verified?: string;
+  stepup?: string;
 }) {
   const queryClient = useQueryClient();
   const account = useQuery(accountQuery);
@@ -26,11 +29,15 @@ export default function MfaPage(props: {
   const [resending, setResending] = createSignal(false);
   const [error, setError] = createSignal<string | null>(null);
   const [status, setStatus] = createSignal<string | null>(null);
+  const isStepUp = () => props.stepup === "1";
 
   const target = () => {
     const safe = safeRedirectTarget(props.redirect);
     if (safe && !safe.startsWith("/mfa")) return safe;
-    return "/account";
+    const path = dashHref("/", currentHostname());
+    return typeof window !== "undefined"
+      ? new URL(path, window.location.origin).toString()
+      : path;
   };
 
   function resetAccountCache() {
@@ -51,7 +58,14 @@ export default function MfaPage(props: {
 
   onSettled(() => {
     if (typeof window === "undefined") return;
-    if (account.data?.mfaVerified) {
+    if (!account.data) return;
+    // Step-up visits start with an already MFA-verified session: wait until
+    // the fresh passkey assertion has been recorded before leaving.
+    if (isStepUp()) {
+      if (account.data.stepUpFresh) window.location.assign(target());
+      return;
+    }
+    if (account.data.mfaVerified) {
       window.location.assign(target());
     }
   });
@@ -159,7 +173,7 @@ export default function MfaPage(props: {
       queryClient.removeQueries({ queryKey: ["account"] });
       queryClient.setQueryData(accountQuery().queryKey, null);
       queryClient.removeQueries({ queryKey: ["shop", "cart"] });
-      window.location.assign("/login");
+      window.location.assign(loginHref(undefined, currentHostname()));
     } catch (cause) {
       captureException(cause, {
         tags: { area: "auth", operation: "mfaSignOut" },
@@ -248,13 +262,28 @@ export default function MfaPage(props: {
                         </>
                       }
                     >
-                      <p class="auth-kicker caps">Two-factor check</p>
+                      <p class="auth-kicker caps">
+                        {isStepUp() ? "Step-up check" : "Two-factor check"}
+                      </p>
                       <h1 id="mfa-title" class="auth-title">
-                        Verify with your passkey
+                        {isStepUp()
+                          ? "Confirm it's you"
+                          : "Verify with your passkey"}
                       </h1>
                       <p class="auth-lede">
-                        Use the passkey you registered for{" "}
-                        <strong>{current().email}</strong> to finish signing in.
+                        <Show
+                          when={isStepUp()}
+                          fallback={
+                            <>
+                              Use the passkey you registered for{" "}
+                              <strong>{current().email}</strong> to finish
+                              signing in.
+                            </>
+                          }
+                        >
+                          Use your passkey to open the account dashboard. A
+                          fresh passkey check is required every 15 minutes.
+                        </Show>
                       </p>
                       <div class="auth-actions">
                         <button

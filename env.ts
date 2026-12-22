@@ -78,6 +78,16 @@ export default {
     // Access-protected Medusa backend at a.acw.rest (production only).
     CF_ACCESS_CLIENT_ID: v.optional(v.pipe(v.string(), v.minLength(1))),
     CF_ACCESS_CLIENT_SECRET: v.optional(v.pipe(v.string(), v.minLength(1))),
+    // Discord OAuth application (the same application as the bot) used for
+    // "Connect Discord" account linking via Better Auth's Discord provider.
+    // Optional so builds work without Discord linking configured.
+    DISCORD_CLIENT_ID: v.optional(v.pipe(v.string(), v.minLength(1))),
+    DISCORD_CLIENT_SECRET: v.optional(v.pipe(v.string(), v.minLength(1))),
+    // Elixir bot API origin (Fly.io) and the shared HMAC secret used by the
+    // dashboard Worker to call /api/bot/* (status, linked accounts, OAuth
+    // start/unlink). Optional so the site builds without the bot API.
+    BOT_API_URL: v.optional(v.pipe(v.string(), v.minLength(1))),
+    BOT_API_SECRET: v.optional(v.pipe(v.string(), v.minLength(32))),
     // Sentry DSN for the Cloudflare Worker (server-side errors + traces).
     SENTRY_DSN: v.optional(v.pipe(v.string(), v.minLength(1))),
   },

@@ -44,6 +44,10 @@ declare module 'virtual:solid-env/server' {
     readonly "ACCOUNT_API_SECRET": __Out<__Schema["server"]["ACCOUNT_API_SECRET"]>;
     readonly "CF_ACCESS_CLIENT_ID": __Out<__Schema["server"]["CF_ACCESS_CLIENT_ID"]>;
     readonly "CF_ACCESS_CLIENT_SECRET": __Out<__Schema["server"]["CF_ACCESS_CLIENT_SECRET"]>;
+    readonly "DISCORD_CLIENT_ID": __Out<__Schema["server"]["DISCORD_CLIENT_ID"]>;
+    readonly "DISCORD_CLIENT_SECRET": __Out<__Schema["server"]["DISCORD_CLIENT_SECRET"]>;
+    readonly "BOT_API_URL": __Out<__Schema["server"]["BOT_API_URL"]>;
+    readonly "BOT_API_SECRET": __Out<__Schema["server"]["BOT_API_SECRET"]>;
     readonly "SENTRY_DSN": __Out<__Schema["server"]["SENTRY_DSN"]>;
     readonly "VITE_APP_NAME": __Out<__Schema["client"]["VITE_APP_NAME"]>;
     readonly "VITE_TURNSTILE_SITE_KEY": __Out<__Schema["client"]["VITE_TURNSTILE_SITE_KEY"]>;

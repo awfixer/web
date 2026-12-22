@@ -20,6 +20,7 @@ export function routeCssKey(pathname: string): string | undefined {
     return "auth";
   }
   if (path === "/account") return "account";
+  if (path === "/dash" || path.startsWith("/dash/")) return "account";
   if (path === "/support") return "support";
   if (path === "/shop" || path.startsWith("/shop/") || path === "/cart") {
     return "shop";

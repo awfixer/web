@@ -12,12 +12,26 @@ import type { StartMiddleware } from "@solidjs/vite-plugin";
 import { createAPIHandler } from "filesystem-routing/api";
 import routes from "virtual:file-routes";
 
+import { auth } from "./lib/auth";
+import {
+  accountsHref,
+  acwOrigin,
+  dashInternalToPublic,
+  dashPublicToInternal,
+  isAuthPath,
+  isKnownGatedSitePath,
+  isLocalHostname,
+  isPublicAccountsPath,
+  isPublicSitePath,
+  surfaceForHost,
+} from "./lib/hosts";
 import { loadShopCatalog } from "./lib/medusa";
+import { hasFreshStepUp } from "./lib/mfa";
 import { buildSiteIndex, renderLlmsTxt } from "./lib/site-index";
 import type { ShopProduct } from "./lib/shop-types";
 
 // Canonicalize page navigations to the apex domain so auth cookies and
-// callback URLs always live on https://acw.rest (Better Auth's baseURL).
+// callback URLs always live on https://acw.rest.
 function redirectWww(request: Request): Response | undefined {
   if (request.method !== "GET" && request.method !== "HEAD") return undefined;
   const url = new URL(request.url);
@@ -29,11 +43,204 @@ function redirectWww(request: Request): Response | undefined {
   });
 }
 
+function redirect(location: string, status = 302): Response {
+  return new Response(null, {
+    status,
+    headers: { location, "cache-control": "no-store" },
+  });
+}
+
+interface GateSession {
+  mfaVerified: boolean;
+  stepUpAt: unknown;
+}
+
+/** Better Auth session summary for the host gate; any failure reads as signed out. */
+async function readGateSession(request: Request): Promise<GateSession | null> {
+  try {
+    const session = await auth.api.getSession({
+      headers: request.headers,
+    });
+    if (!session?.user) return null;
+    const raw = session.session as {
+      mfaVerified?: boolean;
+      stepUpAt?: unknown;
+    };
+    return {
+      mfaVerified: Boolean(raw.mfaVerified),
+      stepUpAt: raw.stepUpAt,
+    };
+  } catch (error) {
+    console.error("[gate] session lookup failed", error);
+    return null;
+  }
+}
+
+/**
+ * Host-aware login gate.
+ *
+ * acw.rest: public allowlist (home, pod, noise with its own NoiseGate, legal,
+ *   shop catalog, who/things/places/credits/pages, index, llms.txt, static,
+ *   auth endpoints, webhooks, /_server). Everything else needs an MFA-verified
+ *   session; old auth paths redirect to accounts.acw.rest and /account to
+ *   dash.acw.rest.
+ * accounts.acw.rest: only the auth pages/API are reachable; signed-in
+ *   visitors to "/" go to the dashboard after a fresh passkey step-up.
+ * dash.acw.rest: session + MFA + fresh passkey step-up required; paths are
+ *   rewritten to the internal /dash/* routes.
+ */
+async function hostGate(
+  request: Request,
+): Promise<{ response?: Response; request?: Request }> {
+  const url = new URL(request.url);
+  const host = url.hostname.toLowerCase();
+  const surface = surfaceForHost(host);
+  const local = isLocalHostname(host);
+  const pathname = url.pathname;
+  const accountsOrigin = acwOrigin("accounts", host);
+  const dashOrigin = acwOrigin("dash", host);
+
+  // API routes and Solid server functions enforce their own auth
+  // (requireAccount / requireStepUpAccount) and must stay reachable for
+  // public pages' data too.
+  if (pathname.startsWith("/api/") || pathname.startsWith("/_server")) {
+    return {};
+  }
+
+  if (surface === "accounts") {
+    if (isPublicAccountsPath(pathname)) {
+      if (pathname === "/device" || pathname === "/mfa") {
+        const session = await readGateSession(request);
+        if (
+          pathname === "/device" &&
+          session?.mfaVerified &&
+          !hasFreshStepUp(session.stepUpAt)
+        ) {
+          return {
+            response: redirect(
+              `/mfa?stepup=1&redirect=${encodeURIComponent(`${accountsOrigin}/device${url.search}`)}`,
+            ),
+          };
+        }
+      }
+      return {};
+    }
+    const session = await readGateSession(request);
+    const dashTarget = `${dashOrigin}/`;
+    if (!session) {
+      return {
+        response: redirect(
+          pathname === "/" ? "/login" : `/login?redirect=${encodeURIComponent(`${accountsOrigin}${pathname}${url.search}`)}`,
+        ),
+      };
+    }
+    if (!session.mfaVerified) {
+      return {
+        response: redirect(`/mfa?redirect=${encodeURIComponent(dashTarget)}`),
+      };
+    }
+    if (!hasFreshStepUp(session.stepUpAt)) {
+      return {
+        response: redirect(
+          `/mfa?stepup=1&redirect=${encodeURIComponent(dashTarget)}`,
+        ),
+      };
+    }
+    return { response: redirect(dashTarget) };
+  }
+
+  if (surface === "dash") {
+    const target = request.url;
+    const session = await readGateSession(request);
+    if (!session) {
+      return {
+        response: redirect(
+          `${accountsOrigin}/login?redirect=${encodeURIComponent(target)}`,
+        ),
+      };
+    }
+    if (!session.mfaVerified) {
+      return {
+        response: redirect(
+          `${accountsOrigin}/mfa?redirect=${encodeURIComponent(target)}`,
+        ),
+      };
+    }
+    if (!hasFreshStepUp(session.stepUpAt)) {
+      return {
+        response: redirect(
+          `${accountsOrigin}/mfa?stepup=1&redirect=${encodeURIComponent(target)}`,
+        ),
+      };
+    }
+    if (pathname !== "/dash" && !pathname.startsWith("/dash/")) {
+      const rewritten = new URL(request.url);
+      rewritten.pathname = dashPublicToInternal(pathname);
+      return {
+        request: new Request(rewritten.toString(), request),
+      };
+    }
+    return {};
+  }
+
+  // Site host (acw.rest / www / localhost).
+  if (!local) {
+    if (isAuthPath(pathname)) {
+      return {
+        response: redirect(`${accountsOrigin}${pathname}${url.search}`, 308),
+      };
+    }
+    if (pathname === "/account" || pathname.startsWith("/account/")) {
+      const rest = pathname.slice("/account".length);
+      return {
+        response: redirect(`${dashOrigin}${rest}${url.search}`, 308),
+      };
+    }
+    if (pathname === "/dash" || pathname.startsWith("/dash/")) {
+      return {
+        response: redirect(
+          `${dashOrigin}${dashInternalToPublic(pathname)}${url.search}`,
+          308,
+        ),
+      };
+    }
+  } else {
+    if (isAuthPath(pathname)) return {};
+    if (pathname === "/account" || pathname.startsWith("/account/")) {
+      const rest = pathname.slice("/account".length);
+      return {
+        response: redirect(`/dash${rest}${url.search}`, 302),
+      };
+    }
+  }
+
+  if (isPublicSitePath(pathname)) return {};
+  // Unknown paths fall through to the router's 404 instead of bouncing
+  // signed-out visitors to login; every real gated route is listed here.
+  if (!isKnownGatedSitePath(pathname)) return {};
+
+  const session = await readGateSession(request);
+  if (!session) {
+    const login = local
+      ? `/login?redirect=${encodeURIComponent(request.url)}`
+      : `${accountsHref("/login", host)}?redirect=${encodeURIComponent(request.url)}`;
+    return { response: redirect(login) };
+  }
+  if (!session.mfaVerified) {
+    const mfa = local
+      ? `/mfa?redirect=${encodeURIComponent(request.url)}`
+      : `${accountsHref("/mfa", host)}?redirect=${encodeURIComponent(request.url)}`;
+    return { response: redirect(mfa) };
+  }
+  return {};
+}
+
 // `/pages` is only a namespace for direct-link marketing pages; the bare URL
 // points at the shop. `/pages/<slug>` passes through to the app router.
 function redirectPagesToShop(request: Request): Response | undefined {
   if (request.method !== "GET" && request.method !== "HEAD") return undefined;
   const url = new URL(request.url);
+  if (surfaceForHost(url.hostname) !== "site") return undefined;
   if (url.pathname !== "/pages" && url.pathname !== "/pages/") return undefined;
   return new Response(null, {
     status: 302,
@@ -47,6 +254,7 @@ function redirectPagesToShop(request: Request): Response | undefined {
 async function serveLlmsTxt(request: Request): Promise<Response | undefined> {
   if (request.method !== "GET" && request.method !== "HEAD") return undefined;
   const url = new URL(request.url);
+  if (surfaceForHost(url.hostname) !== "site") return undefined;
   if (url.pathname !== "/llms.txt") return undefined;
 
   let products: ShopProduct[] = [];
@@ -73,6 +281,12 @@ async function serveLlmsTxt(request: Request): Promise<Response | undefined> {
 // directly and hands that same event to the handler (params written onto it).
 export default [
   async (event, next) => redirectWww(event.request) ?? next(),
+  async (event, next) => {
+    const result = await hostGate(event.request);
+    if (result.response) return result.response;
+    if (result.request) event.request = result.request;
+    return next();
+  },
   async (event, next) => redirectPagesToShop(event.request) ?? next(),
   async (event, next) => (await serveLlmsTxt(event.request)) ?? next(),
   createAPIHandler(routes),

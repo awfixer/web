@@ -41,6 +41,7 @@ export const session = pgTable(
     ipAddress: text("ip_address"),
     userAgent: text("user_agent"),
     mfaVerified: boolean("mfa_verified").default(false).notNull(),
+    stepUpAt: timestamp("step_up_at"),
     impersonatedBy: text("impersonated_by"),
     userId: text("user_id")
       .notNull()

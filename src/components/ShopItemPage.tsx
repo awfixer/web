@@ -15,6 +15,8 @@ import { addToCart } from "../lib/shop";
 import { formatMoney } from "../lib/money";
 import type { ShopProduct } from "../lib/shop-types";
 import { ArrowLeft } from "./Arrow";
+import { loginHref, signupHref, siteRedirectUrl } from "../lib/hosts";
+import { currentHostname } from "../lib/runtime-url";
 import AppLink from "./AppLink";
 
 function ShopItemDetail(props: { product: ShopProduct }) {
@@ -191,13 +193,12 @@ function ShopItemDetail(props: { product: ShopProduct }) {
               <Show
                 when={signedIn()}
                 fallback={
-                  <AppLink
-                    to="/login"
-                    search={{ redirect: itemPath() }}
+                  <a
+                    href={loginHref(siteRedirectUrl(itemPath(), currentHostname()), currentHostname())}
                     class="shop-add shop-add-link"
                   >
                     Sign in to add
-                  </AppLink>
+                  </a>
                 }
               >
                 <button
@@ -217,13 +218,12 @@ function ShopItemDetail(props: { product: ShopProduct }) {
               <Show when={!signedIn()}>
                 <p class="shop-item-note">
                   Need an account?{" "}
-                  <AppLink
-                    to="/signup"
-                    search={{ redirect: itemPath() }}
+                  <a
+                    href={signupHref(siteRedirectUrl(itemPath(), currentHostname()), currentHostname())}
                     class="shop-link"
                   >
                     Create one
-                  </AppLink>
+                  </a>
                   .
                 </p>
               </Show>

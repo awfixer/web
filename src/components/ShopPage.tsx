@@ -15,6 +15,8 @@ import { addToCart } from "../lib/shop";
 import { formatMoney } from "../lib/money";
 import type { ShopProduct } from "../lib/shop-types";
 import ShopSearchResults from "./ShopSearch";
+import { loginHref, signupHref, siteRedirectUrl } from "../lib/hosts";
+import { currentHostname } from "../lib/runtime-url";
 import AppLink from "./AppLink";
 
 function ProductCard(props: { product: ShopProduct; signedIn: boolean }) {
@@ -130,13 +132,12 @@ function ProductCard(props: { product: ShopProduct; signedIn: boolean }) {
             <Show
               when={props.signedIn}
               fallback={
-                <AppLink
-                  to="/login"
-                  search={{ redirect: "/shop" }}
+                <a
+                  href={loginHref(siteRedirectUrl("/shop", currentHostname()), currentHostname())}
                   class="shop-add shop-add-link"
                 >
                   Sign in to add
-                </AppLink>
+                </a>
               }
             >
               <button
@@ -197,17 +198,19 @@ function ShopContent(props: { searchQuery: string }) {
         <div class="shop-notice shop-notice-inline">
           <p>
             You need an account to add items to a cart or load a cart.{" "}
-            <AppLink to="/login" search={{ redirect: "/shop" }} class="shop-link">
+            <a
+              href={loginHref(siteRedirectUrl("/shop", currentHostname()), currentHostname())}
+              class="shop-link"
+            >
               Sign in
-            </AppLink>{" "}
+            </a>{" "}
             or{" "}
-            <AppLink
-              to="/signup"
-              search={{ redirect: "/shop" }}
+            <a
+              href={signupHref(siteRedirectUrl("/shop", currentHostname()), currentHostname())}
               class="shop-link"
             >
               create an account
-            </AppLink>
+            </a>
             .
           </p>
         </div>
