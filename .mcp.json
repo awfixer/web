@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "medusa": {
+      "type": "stdio",
+      "command": "bun",
+      "args": ["run", "${CLAUDE_PROJECT_DIR:-.}/medusa-mcp/src/index.ts"]
+    }
+  }
+}

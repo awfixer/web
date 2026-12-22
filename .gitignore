@@ -17,9 +17,16 @@ app.config.timestamp_*.js
 # dependencies
 /node_modules
 /studio/node_modules
+/medusa-mcp/node_modules
 /studio/dist
 /studio/.sanity
 /studio/.cloudflare
+
+# medusa-mcp local credentials/audit output (example is committed)
+/medusa-mcp/.env
+/medusa-mcp/.env.*
+!/medusa-mcp/.env.example
+/medusa-mcp/*.log
 
 # IDEs and editors
 /.idea

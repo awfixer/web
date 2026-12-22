@@ -44,6 +44,7 @@ you want to adapt it. Licensed under [MIT](./LICENSE).
 | `src/` | Storefront and Worker: routes, components, server functions, auth, lib, middleware, styles |
 | `content/` | Markdown for the about page and logged places |
 | `medusa/` | Medusa v2 commerce backend (separate Node 22 service with Postgres + Redis) |
+| `medusa-mcp/` | Local stdio MCP server for managing the Medusa Admin API (wired into `.mcp.json` + `opencode.json`) |
 | `studio/` | Sanity Studio v7 for Noise, legal/marketing pages, and the product mirror |
 | `scripts/audit.mjs` + `scripts/` | Route discovery, axe-core accessibility, and Lighthouse audits |
 | `public/` | Static assets (`favicon.ico`, `robots.txt`) |
@@ -212,6 +213,24 @@ Other integrations, documented in [medusa/README.md](./medusa/README.md):
   Sanity `product` documents (`medusa/src/lib/sanity-sync.ts`); backfill with
   `bun run sanity:sync` inside `medusa/`. If the token is unset, sync is skipped
   without failing product writes.
+
+### Managing Medusa with MCP
+
+The local stdio MCP server in `medusa-mcp/` gives agents a guarded Admin API
+toolset (products/variants, orders/fulfillment, inventory, customers,
+categories/collections, promotions, price lists, and a `medusa_request` escape
+hatch for plugin routes). It is installed in `.mcp.json` (Claude Code) and
+`opencode.json` (OpenCode) with no secrets in either file. See
+[medusa-mcp/README.md](./medusa-mcp/README.md) for the full tool and safety
+reference. To connect it:
+
+```bash
+cd medusa-mcp && bun install
+cp .env.example .env
+# add a secret API key (sk_...) from Medusa Admin -> Settings -> Developer ->
+# Secret API Keys, plus CF_ACCESS_CLIENT_ID/SECRET for the production backend
+bun run check
+```
 
 ## Noise, legal pages, and Studio
 

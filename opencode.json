@@ -36,6 +36,15 @@
       "sanity": {
         "type": "remote",
         "url": "https://mcp.sanity.io/mcp"
+      },
+      "medusa-docs": {
+        "type": "remote",
+        "url": "https://docs.medusajs.com/mcp"
+      },
+      "medusa": {
+        "type": "local",
+        "command": ["bun", "run", "src/index.ts"],
+        "cwd": "medusa-mcp"
       }
     },
     "better-auth": {

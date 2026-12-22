@@ -1,0 +1,21 @@
+{
+  "name": "@acwrest/medusa-mcp",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Local stdio MCP server for the acw.rest Medusa v2 Admin API.",
+  "type": "module",
+  "scripts": {
+    "start": "bun run src/index.ts",
+    "dev": "bun run src/index.ts",
+    "check": "bun run src/check.ts",
+    "test": "bun test",
+    "typecheck": "../node_modules/.bin/tsrs --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.3",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/bun": "1.5.0"
+  }
+}
