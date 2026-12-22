@@ -118,7 +118,7 @@ Also:
 - Better Auth: baseURL is `accounts.acw.rest` in production; cross-subdomain cookies on `.acw.rest`; trusted origins acw.rest/www/accounts/dash/discordbot (localhost origins in dev); passkey rpID `acw.rest` with explicit origins; Discord social provider (optional `DISCORD_CLIENT_ID`/`DISCORD_CLIENT_SECRET`, same app as the bot, link-only via `authClient.linkSocial` from dash Connections; `allowDifferentEmails`); `stepUpAt` session field. The `account` row with `providerId: "discord"` stores the Discord user ID used by the bot integration.
 - Bot integration: `src/server/bot.ts` (`linkedDiscordId`, `botApi`) signs Worker → bot requests with `BOT_API_SECRET` HMAC (`timestamp\nmethod\npath\ndiscordId`); `src/lib/bot.ts` exposes `getBotDashboard`, `startBotLink`, `unlinkBotLink` (all `requireStepUpAccount`). The bot's `/api/bot/*` API, stateless OAuth callbacks, gated status page, and restyled Discord embeds are documented in the Bot section below.
 - Design: accounts/dash follow DESIGN.md; see the "Subdomains, bot status page, and Discord" section in DESIGN.md. `AuthChrome` and dash pages use only existing tokens, zero radius, hairline rules, no shadows/accents.
-- `bun run build`/`test:run`/`typecheck`/`lint` cover the site; bot checks run in `bot/` (`mix precommit`) and `bot/edge` (`npm run check`). `tsconfig.json` excludes `bot`.
+- `bun run build`/`test:run`/`typecheck`/`lint` cover the site; bot checks run in `bot/` (`mix precommit`) and `bot/edge` (`bun run check`). `tsconfig.json` excludes `bot`.
 
 ## Design
 
@@ -134,7 +134,7 @@ Read [DESIGN.md](./DESIGN.md) before any UI, styling, or page work. It is import
 - Solid 2 (`solid-js` 2.x + `@solidjs/web`).
 - Tooling: use `bun` / `bunx` for package installs and JS CLIs (not `npm` / `npx`); use `cf` and `fly` for Cloudflare/Fly commands.
 - Fullstack TanStack app: TanStack Router (`@tanstack/solid-router`) owns routing and TanStack Query (`@tanstack/solid-query`) owns the client data cache, over Solid's fullstack server functions, sessions, and API routes. `src/components/AppRouter.tsx` is a slim RouterProvider replacement over the same router instance/stores: it keeps `RouterContextProvider` (context, hydration match transfer, single-flight consumer), the transition/history bridge (`AppTransitioner`), and the matched route chain via `AppOutlet`/`MatchAt`, but skips TanStack's per-match reactive wrapper tree to cut hydration work. `src/components/AppLink.tsx` is the lightweight typed link: renders a real `<a href>` via `router.buildLocation` and calls `router.navigate` on plain clicks (preserving modifiers/middle-click, preload-on-intent, active/aria-current, view transitions, params/search); replace TanStack `Link` imports with it. The nav dialog body mounts lazily on first open (pre-mounted on toggle hover/focus) so closed-dialog links aren't hydrated; Turnstile lazy-loads on first form focus/pointer/touch (or a 10s fallback) and holds a direct submit until the token arrives; route heads with heavier data imports use dynamic imports.
-- Type checking uses `tsrs` (`bun run typecheck`), not `tsc`. Avoid adding `typescript` as a dependency.
+- Type checking uses `bun check` (`bun run typecheck`), not `tsc`. Avoid adding `typescript` as a dependency.
 - Navigation: the radial drawer and fixed toolbar live in `src/components/Nav.tsx`, driven by the route/label/angle map in `src/lib/nav.ts`. Its nine items are evenly spaced at `360 / itemCount` (currently 40°) so Pod (`/pod`, label `6. Pod`) sits on the wheel; the auth/account poster reuses the same map. Placeholder pages are route files in `src/routes`.
 - Content: markdown files live in `content/` (`content/about.md`, `content/places/*.md`) and are imported at build time (`?raw` / `import.meta.glob`) and rendered with `src/lib/markdown.ts` + `src/components/Markdown.tsx`. Place frontmatter supplies `place` and `type`.
 - Index/llms.txt: `src/lib/site-index.ts` is the shared catalog for both the human-readable `/index` page (`src/routes/[index].tsx` + `src/components/IndexPage.tsx`) and the generated `/llms.txt` (`src/middleware.ts`). It combines the curated static page list, the summary from `content/about.md`, every place in `content/places/*.md`, and live shop products from `loadShopCatalog()` (products are omitted if Medusa is unreachable). `src/Document.tsx` links `/index` (`rel="index"`) and `/llms.txt` (`rel="alternate" type="text/markdown"`) from every page head, and the home page links both. New places and products appear automatically; add new static pages to `src/lib/site-index.ts`.
@@ -346,9 +346,9 @@ mix test
 mix precommit            # compile --warnings-as-errors, deps.unlock --unused, format check, test
 
 cd bot/edge
-npm run check            # tsc --noEmit + vitest run
-npm run dev              # wrangler dev
-npm run deploy           # wrangler deploy
+bun run check            # bun check typecheck + vitest run
+bun run dev              # wrangler dev
+bun run deploy           # wrangler deploy
 
 fly deploy --ha=false --remote-only   # from bot/
 ```
@@ -357,7 +357,7 @@ fly deploy --ha=false --remote-only   # from bot/
 
 - Always run `mix precommit` in `bot/` (or at least `mix compile
   --warnings-as-errors`, `mix format --check-formatted`, `mix test`) and
-  `npm run check` in `bot/edge` before finishing. `config/runtime.exs` keeps
+  `bun run check` in `bot/edge` before finishing. `config/runtime.exs` keeps
   the test env hermetic (no gateway, no Sentry network sends).
 - Keep the bot on a single Fly Machine: never add a second gateway connection.
   `fly.toml` uses `auto_stop_machines = "off"` and `strategy = "immediate"`.

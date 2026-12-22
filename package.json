@@ -24,7 +24,7 @@
     "audit": "bun run build && bun scripts/audit.mjs",
     "audit:a11y": "bun run build && bun scripts/audit.mjs --only=a11y",
     "audit:lighthouse": "bun run build && bun scripts/audit.mjs --only=lighthouse",
-    "typecheck": "tsrs --noEmit --fast",
+    "typecheck": "bun check",
     "lint": "oxlint src cloudflare.config.ts"
   },
   "devDependencies": {
@@ -46,7 +46,6 @@
     "lightningcss": "1.33.0",
     "oxlint": "1.92.0",
     "playwright-core": "1.66.1",
-    "tsrs": "7.1.0",
     "vite": "8.4.4",
     "vitest": "5.1.2"
   },

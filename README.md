@@ -51,7 +51,7 @@ you want to adapt it. Licensed under [MIT](./LICENSE).
   products.
 - **Observability** — Sentry for the browser, Worker, and Medusa backend (DSNs
   optional), with optional source-map upload at build time.
-- **Quality gates** — Vitest suites, `tsrs` typecheck, oxlint, and an accessibility
+- **Quality gates** — Vitest suites, `bun check` typecheck, oxlint, and an accessibility
   + Lighthouse audit over every route.
 
 > Upgrading an existing deployment? Apply `scripts/auth-mfa-migration.sql`,
@@ -213,7 +213,7 @@ baked at build time.
 | `bun run preview` / `bun run serve` | `vite preview` of the built Worker |
 | `bun run deploy` | `cf deploy --secrets-file .env.production.json` (requires the gitignored production secrets JSON) |
 | `bun run test` / `bun run test:run` | Vitest watch / single run (client jsdom + server node projects) |
-| `bun run typecheck` | `tsrs --noEmit --fast` |
+| `bun run typecheck` | `bun check` (replaces `tsc --noEmit`) |
 | `bun run lint` | oxlint on `src` and `cloudflare.config.ts` |
 | `bun run audit` | Builds and serves the Worker, then runs axe-core and Lighthouse audits (results in `audit-results/`, gitignored) |
 | `bun run audit:a11y` / `bun run audit:lighthouse` | Run one audit half |
@@ -489,7 +489,7 @@ products appear automatically; add new static pages in `src/lib/site-index.ts`.
 
 ```bash
 bun run test:run        # 2 Vitest projects: client/jsdom and server/node
-bun run typecheck       # tsrs --noEmit --fast
+bun run typecheck       # bun check
 bun run lint            # oxlint
 bun run audit           # build + axe-core a11y + Lighthouse (needs Chromium)
 ```

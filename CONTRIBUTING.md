@@ -34,7 +34,7 @@ Run these before opening a PR:
 
 ```bash
 bun run test:run       # Vitest: client/jsdom + server/node projects
-bun run typecheck      # tsrs
+bun run typecheck      # bun check
 bun run lint           # oxlint
 ```
 

@@ -345,10 +345,10 @@ exercise Sentry (for example `MIX_ENV=dev mix sentry.send_test_event`).
 
 ```bash
 cd edge
-npm install
+bun install
 cp .dev.vars.example .dev.vars
 # Fill in DISCORD_PUBLIC_KEY, ORIGIN_URL=http://localhost:4000, and SENTRY_DSN
-npm run dev
+bun run dev
 ```
 
 Wrangler serves the Worker on http://localhost:8787. Point Discord's
@@ -360,7 +360,7 @@ Interactions Endpoint URL at a public tunnel to `http://localhost:8787/interacti
 ```bash
 mix test                 # Elixir: signature, interactions, bot API, OAuth callbacks, status gate, accounts, music
 mix precommit            # compile --warnings-as-errors, unused deps, format check, tests
-cd edge && npm run check # TypeScript typecheck + Vitest worker tests
+cd edge && bun run check # bun check typecheck + Vitest worker tests
 ```
 
 Tests use process-local fakes for outbound HTTP (`Kingdombot.TestHTTP`) and
@@ -458,11 +458,11 @@ restart.
 
 ```bash
 cd edge
-npm ci
-npx wrangler login
-npx wrangler secret put DISCORD_PUBLIC_KEY
-npx wrangler secret put SENTRY_DSN
-npm run deploy
+bun install --frozen-lockfile
+bunx wrangler login
+bunx wrangler secret put DISCORD_PUBLIC_KEY
+bunx wrangler secret put SENTRY_DSN
+bun run deploy
 ```
 
 Wrangler deploys the Worker and attaches the custom domain configured in

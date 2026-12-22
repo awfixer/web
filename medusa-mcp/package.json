@@ -9,7 +9,7 @@
     "dev": "bun run src/index.ts",
     "check": "bun run src/check.ts",
     "test": "bun test",
-    "typecheck": "../node_modules/.bin/tsrs --noEmit -p tsconfig.json"
+    "typecheck": "bun check --no-script -p tsconfig.json"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.3",

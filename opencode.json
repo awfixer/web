@@ -54,6 +54,10 @@
         "type": "remote",
         "url": "https://mcp.better-auth.com/mcp",
         "enabled": true
+      },
+      "bun-docs": {
+        "type": "remote",
+        "url": "https://bun.com/docs/mcp"
       }
     }
   },
