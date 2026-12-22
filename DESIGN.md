@@ -83,7 +83,10 @@ Defined in `:root` in `src/App.css`. Use tokens; never raw color literals.
   measure ~`72rem` (`~65ch`). The first paragraph of a Noise dispatch gets a
   drop cap on desktop (not document sheets or places).
 - Other rules: `text-transform: uppercase` only for micro/display; no
-  letter-spacing on serif; no italics on monospace; no text shadows.
+  letter-spacing on serif; no italics on monospace; no text shadows. Long
+  multi-line Pod headlines use `text-wrap: pretty` instead of `balance`:
+  balancing them was a measurable mobile layout cost, and `pretty` still
+  avoids orphans.
 
 ### Geometry & layout
 
@@ -189,6 +192,7 @@ without them. No new dependencies for UI effects.
 | `/things` | Spec card with sharp CSS wireframe grid preview that snaps on hover; no rounded card, glow, or shadow. |
 | `/places`, `/places/:slug` | Numbered ledger; document sheet with rail, display title, serif prose. |
 | `/noise`, `/noise/:slug` | Broadsheet masthead, featured dispatch, numbered rows, reading progress bar, drop-cap prose, shared rich blocks. |
+| `/pod`, `/pod/:slug` | `[the podcast]` broadsheet: bracketed mono masthead and section titles, monochrome redaction wipe, hairlines, inverted premise/trailer panels, numbered episode ledger, grayscale framed photos, serif reading copy. Episode sheet uses a spec `<dl>`, native audio when present, and hairline previous/next cells. |
 | `/shop`, `/shop/item/:slug`, `/cart` | Spec-sheet catalog cards and ledger cart; product media framed, grayscale, sharp controls. |
 | `/login`, `/signup` | Sharp split panel; form left, static radial wheel poster (reusing `navItems`) right. No fake profile cards, orbits, or glow. |
 | `/account` | Hairline panel grid with segmented headers and shared form/button primitives. |

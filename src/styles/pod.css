@@ -1,0 +1,1110 @@
+/* Pod — [the podcast] on the acw grid: mono masthead, serif reading copy, hairline bands. */
+
+.pod-page {
+  --pod-soft: var(--foreground-soft);
+  --pod-line: var(--border-soft);
+  --pod-chip: var(--chip);
+  width: 100%;
+  max-width: var(--page-max);
+  margin: 0 auto;
+  padding: var(--page-top) var(--gutter) var(--page-bottom);
+}
+
+.pod-wordmark {
+  display: inline-flex;
+  align-items: baseline;
+  white-space: nowrap;
+}
+
+.pod-bracket {
+  font-weight: 400;
+  opacity: 0.45;
+}
+
+.pod-bracket:first-child {
+  margin-right: 0.06em;
+}
+
+.pod-bracket:last-child {
+  margin-left: 0.06em;
+}
+
+/* Masthead -------------------------------------------------------------- */
+
+.pod-masthead {
+  padding-bottom: 2.4rem;
+  border-bottom: 3px double var(--foreground);
+}
+
+.pod-masthead-top {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.6rem 1.6rem;
+  padding-bottom: 1.2rem;
+  color: var(--foreground-soft);
+  font-size: 1.05rem;
+  letter-spacing: 0.16em;
+  border-bottom: 1px solid var(--border-soft);
+}
+
+.pod-masthead-main {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: clamp(3rem, 6vw, 6rem) 0 clamp(2.4rem, 4vw, 4rem);
+}
+
+.pod-wordmark-display {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: clamp(4rem, 12vw, 15rem);
+  font-weight: 900;
+  letter-spacing: -0.075em;
+  line-height: 0.8;
+}
+
+.pod-tagline {
+  max-width: 24ch;
+  margin: clamp(2rem, 4vw, 3.4rem) 0 0;
+  font-family: var(--font-serif);
+  font-size: clamp(2.2rem, 1.3rem + 1.8vw, 3.6rem);
+  font-weight: 400;
+  letter-spacing: -0.012em;
+  line-height: 1.25;
+  text-wrap: pretty;
+}
+
+.pod-tagline-quote {
+  color: var(--foreground-soft);
+}
+
+.pod-redaction {
+  position: relative;
+  display: inline-block;
+  isolation: isolate;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .pod-redaction::after {
+    position: absolute;
+    inset: -0.06em -0.08em -0.12em;
+    z-index: -1;
+    background: var(--foreground);
+    content: "";
+    pointer-events: none;
+    animation: pod-unredact 0.85s cubic-bezier(0.76, 0, 0.24, 1) 0.45s both;
+  }
+}
+
+@keyframes pod-unredact {
+  from {
+    clip-path: inset(0 0 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 100%);
+  }
+}
+
+.pod-lede {
+  max-width: 56ch;
+  margin: clamp(1.4rem, 2.4vw, 2rem) 0 0;
+  color: var(--foreground-soft);
+  font-family: var(--font-serif);
+  font-size: clamp(1.8rem, 1.65rem + 0.35vw, 2.1rem);
+  letter-spacing: 0;
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+
+.pod-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem 1.6rem;
+  margin-top: 2rem;
+}
+
+.pod-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.8rem;
+  min-height: 4.4rem;
+  padding: 0 1.5rem;
+  color: inherit;
+  font-family: var(--font-mono);
+  font-size: 1rem;
+  font-weight: 500;
+  line-height: 1.1;
+  letter-spacing: 0.14em;
+  text-align: center;
+  text-decoration: none;
+  text-transform: uppercase;
+  border: 1px solid currentColor;
+  border-radius: 0;
+  background-color: transparent;
+  transition:
+    background-color 0.2s var(--ease-fade),
+    color 0.2s var(--ease-fade),
+    border-color 0.2s var(--ease-fade),
+    opacity 0.2s var(--ease-fade);
+}
+
+.pod-button:hover:not(:disabled),
+.pod-button:focus-visible {
+  background-color: color-mix(in srgb, currentcolor 12%, transparent);
+}
+
+.pod-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.pod-button svg {
+  width: 1.5rem;
+  height: 1.5rem;
+  transition: transform 0.3s var(--ease-move);
+}
+
+.pod-button:hover:not(:disabled) svg,
+.pod-button:focus-visible svg {
+  transform: translate(0.15rem, -0.15rem);
+}
+
+.pod-button-primary {
+  color: var(--background);
+  font-weight: 700;
+  border-color: var(--foreground);
+  background-color: var(--foreground);
+}
+
+.pod-button-primary:hover:not(:disabled),
+.pod-button-primary:focus-visible {
+  color: var(--foreground);
+  background-color: transparent;
+}
+
+.pod-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 4.4rem;
+  padding: 0 0.1rem;
+  color: inherit;
+  font-family: var(--font-mono);
+  font-size: 1.05rem;
+  letter-spacing: 0.12em;
+  text-decoration: none;
+  text-transform: uppercase;
+  border-bottom: 1px solid var(--pod-line);
+  transition:
+    border-color 0.2s var(--ease-fade),
+    color 0.2s var(--ease-fade);
+}
+
+.pod-link:hover,
+.pod-link:focus-visible {
+  border-color: currentColor;
+}
+
+.pod-facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--border-soft);
+  border-bottom: 1px solid var(--border-soft);
+  color: var(--foreground-soft);
+  font-size: 1rem;
+  letter-spacing: 0.16em;
+}
+
+.pod-facts li {
+  padding: 1.2rem 1.4rem;
+  border-left: 1px solid var(--border-soft);
+}
+
+.pod-facts li:first-child {
+  padding-left: 0;
+  border-left: 0;
+}
+
+/* Bands ----------------------------------------------------------------- */
+
+.pod-section {
+  padding-block: clamp(5.4rem, 9vw, 9.6rem);
+  border-bottom: 1px solid var(--border-soft);
+  scroll-margin-top: 8rem;
+}
+
+.pod-section-invert {
+  --pod-soft: color-mix(in srgb, var(--background) 72%, transparent);
+  --pod-line: color-mix(in srgb, var(--background) 24%, transparent);
+  --pod-chip: color-mix(in srgb, var(--background) 12%, transparent);
+  padding-inline: clamp(1.8rem, 4vw, 4rem);
+  color: var(--background);
+  border-color: var(--pod-line);
+  background-color: var(--foreground);
+}
+
+.pod-section-invert ::selection {
+  color: var(--foreground);
+  background-color: var(--background);
+}
+
+.pod-section-invert :focus-visible {
+  outline-color: var(--background);
+}
+
+.pod-section-invert .pod-button-primary {
+  color: var(--foreground);
+  border-color: var(--background);
+  background-color: var(--background);
+}
+
+.pod-section-invert .pod-button-primary:hover:not(:disabled),
+.pod-section-invert .pod-button-primary:focus-visible {
+  color: var(--background);
+  background-color: transparent;
+}
+
+.pod-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem 2rem;
+  margin-bottom: clamp(2.8rem, 5vw, 4.6rem);
+  padding-bottom: 1.4rem;
+  border-bottom: 1px solid var(--pod-line);
+}
+
+.pod-section-title {
+  margin: 0;
+  color: inherit;
+  font-family: var(--font-mono);
+  font-size: clamp(2.2rem, 1.5rem + 1.6vw, 3.6rem);
+  font-weight: 800;
+  letter-spacing: -0.045em;
+  line-height: 0.95;
+}
+
+.pod-section-note {
+  margin: 0;
+  color: var(--pod-soft);
+  font-size: 1rem;
+  letter-spacing: 0.16em;
+}
+
+.pod-subhead {
+  margin: 0;
+  color: inherit;
+  font-family: var(--font-mono);
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  line-height: 1.35;
+  text-transform: uppercase;
+}
+
+.pod-lead {
+  max-width: 24ch;
+  margin: 0;
+  color: inherit;
+  font-family: var(--font-serif);
+  font-size: clamp(2.3rem, 1.5rem + 1.7vw, 3.6rem);
+  font-weight: 400;
+  letter-spacing: -0.018em;
+  line-height: 1.2;
+  text-wrap: pretty;
+}
+
+.pod-body {
+  max-width: 60ch;
+  margin: 0;
+  color: var(--pod-soft);
+  font-family: var(--font-serif);
+  font-size: clamp(1.8rem, 1.65rem + 0.3vw, 2rem);
+  letter-spacing: 0;
+  line-height: 1.6;
+  text-wrap: pretty;
+}
+
+.pod-prose {
+  max-width: 68ch;
+  color: var(--pod-soft);
+  font-family: var(--font-serif);
+  font-size: clamp(1.8rem, 1.65rem + 0.3vw, 2rem);
+  letter-spacing: 0;
+  line-height: 1.6;
+  text-wrap: pretty;
+}
+
+.pod-prose > p {
+  margin: 0;
+}
+
+.pod-prose > p + p {
+  margin-top: 1.2em;
+}
+
+.pod-prose a {
+  color: inherit;
+  text-underline-offset: 0.2em;
+}
+
+.pod-fine {
+  max-width: 62ch;
+  margin: 0;
+  color: var(--pod-soft);
+  font-family: var(--font-mono);
+  font-size: 1.05rem;
+  letter-spacing: 0.04em;
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+
+/* Premise --------------------------------------------------------------- */
+
+.pod-premise-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  gap: clamp(2.4rem, 6vw, 6.4rem);
+  align-items: start;
+}
+
+.pod-pullquote {
+  max-width: 24ch;
+  margin: 2.4rem 0 0;
+  padding-top: 1.4rem;
+  color: inherit;
+  font-family: var(--font-serif);
+  font-size: clamp(2rem, 1.5rem + 1vw, 2.6rem);
+  font-style: italic;
+  line-height: 1.35;
+  border-top: 1px solid var(--pod-line);
+}
+
+.pod-pullquote p {
+  margin: 0;
+}
+
+.pod-exhibits {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: clamp(3rem, 6vw, 5rem) 0 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--pod-line);
+  border-left: 1px solid var(--pod-line);
+}
+
+.pod-exhibit {
+  min-width: 0;
+  padding: 1.8rem;
+  border-right: 1px solid var(--pod-line);
+  border-bottom: 1px solid var(--pod-line);
+}
+
+.pod-exhibit-label {
+  display: block;
+  color: var(--pod-soft);
+  font-size: 1rem;
+  letter-spacing: 0.14em;
+}
+
+.pod-exhibit h3 {
+  margin: 0.8rem 0 0.5rem;
+  color: inherit;
+  font-family: var(--font-serif);
+  font-size: clamp(1.9rem, 1.6rem + 0.4vw, 2.3rem);
+  font-weight: 700;
+  letter-spacing: -0.012em;
+  line-height: 1.2;
+}
+
+.pod-exhibit p {
+  margin: 0;
+  color: var(--pod-soft);
+  font-family: var(--font-serif);
+  font-size: 1.6rem;
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+
+/* Episode ledger -------------------------------------------------------- */
+
+.pod-episode-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--pod-line);
+}
+
+.pod-episode-list > li {
+  border-bottom: 1px solid var(--pod-line);
+}
+
+.pod-episode {
+  position: relative;
+  display: grid;
+  grid-template-columns: 4rem minmax(0, 1fr) 4.4rem;
+  gap: 2rem;
+  align-items: start;
+  padding: 2.4rem 0.4rem;
+  transition: background-color 0.3s var(--ease-fade);
+}
+
+.pod-episode:hover,
+.pod-episode:focus-within {
+  background-color: var(--pod-chip);
+}
+
+.pod-episode-index {
+  padding-top: 0.35rem;
+  color: var(--pod-soft);
+  font-size: 1.1rem;
+  letter-spacing: 0.08em;
+}
+
+.pod-episode-main {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+  min-width: 0;
+  transition: transform 0.3s var(--ease-move);
+}
+
+.pod-episode:hover .pod-episode-main {
+  transform: translateX(0.35rem);
+}
+
+.pod-episode-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.2rem;
+  color: var(--pod-soft);
+  font-size: 1rem;
+  letter-spacing: 0.14em;
+}
+
+.pod-episode h3 {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: clamp(2.4rem, 1.8rem + 1.4vw, 3.6rem);
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  line-height: 1.04;
+  text-wrap: pretty;
+}
+
+.pod-episode-title {
+  color: inherit;
+  text-decoration: none;
+  text-underline-offset: 0.12em;
+  text-decoration-thickness: 0.05em;
+}
+
+/* One real link per row; its overlay makes the whole row clickable. */
+.pod-episode-title::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+}
+
+.pod-episode-title:hover,
+.pod-episode-title:focus-visible {
+  text-decoration: underline;
+}
+
+.pod-episode-dek {
+  max-width: 68ch;
+  margin: 0;
+  color: var(--pod-soft);
+  font-family: var(--font-serif);
+  font-size: 1.7rem;
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+
+.pod-episode-arrow {
+  display: grid;
+  justify-self: end;
+  place-items: center;
+  width: 4.4rem;
+  height: 4.4rem;
+  color: inherit;
+  border: 1px solid var(--pod-line);
+  border-radius: 50%;
+  transition:
+    background-color 0.3s var(--ease-fade),
+    color 0.3s var(--ease-fade),
+    border-color 0.3s var(--ease-fade);
+}
+
+.pod-episode-arrow svg {
+  width: 1.5rem;
+  height: 1.5rem;
+  transition: transform 0.35s var(--ease-move);
+}
+
+.pod-episode:hover .pod-episode-arrow,
+.pod-episode:focus-within .pod-episode-arrow {
+  color: var(--background);
+  border-color: var(--foreground);
+  background-color: var(--foreground);
+}
+
+.pod-episode:hover .pod-episode-arrow svg,
+.pod-episode:focus-within .pod-episode-arrow svg {
+  transform: translate(0.15rem, -0.15rem);
+}
+
+.pod-episodes-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.2rem 2rem;
+  margin-top: 2.4rem;
+}
+
+/* Splits ---------------------------------------------------------------- */
+
+.pod-split {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(3rem, 6vw, 8rem);
+  align-items: center;
+}
+
+.pod-split-reverse > .pod-frame {
+  order: -1;
+}
+
+.pod-split-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1.6rem;
+  min-width: 0;
+}
+
+.pod-split-copy .pod-section-title {
+  margin-bottom: 0.4rem;
+}
+
+.pod-frame {
+  max-height: 72rem;
+  margin: 0;
+  overflow: hidden;
+  aspect-ratio: 4 / 5;
+  border: 1px solid var(--pod-line);
+  background-color: var(--pod-chip);
+}
+
+.pod-frame img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: grayscale(1) contrast(1.04);
+  transition: filter 0.35s var(--ease-fade);
+}
+
+.pod-frame:hover img {
+  filter: grayscale(0);
+}
+
+.pod-rules {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  margin: 0.6rem 0 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--pod-line);
+}
+
+.pod-rule {
+  display: grid;
+  grid-template-columns: 4rem minmax(0, 1fr);
+  gap: 1rem;
+  padding: 1.6rem 0;
+  border-bottom: 1px solid var(--pod-line);
+}
+
+.pod-rule-number {
+  padding-top: 0.4rem;
+  color: var(--pod-soft);
+  font-size: 1.05rem;
+  letter-spacing: 0.08em;
+}
+
+.pod-rule h3 {
+  margin: 0 0 0.45rem;
+  color: inherit;
+  font-family: var(--font-serif);
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.pod-rule p {
+  margin: 0;
+  color: var(--pod-soft);
+  font-family: var(--font-serif);
+  font-size: 1.6rem;
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+
+.pod-paperwork {
+  margin-top: 0.4rem;
+  font-size: clamp(1.65rem, 1.55rem + 0.2vw, 1.85rem);
+}
+
+/* Updates --------------------------------------------------------------- */
+
+.pod-updates {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  gap: clamp(3rem, 6vw, 7rem);
+  align-items: start;
+}
+
+.pod-updates-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1.6rem;
+  min-width: 0;
+}
+
+.pod-updates-listen {
+  display: flex;
+  flex-direction: column;
+  gap: 1.4rem;
+  min-width: 0;
+  padding: 2rem;
+  border: 1px solid var(--border-soft);
+}
+
+.pod-platforms {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--border-soft);
+}
+
+.pod-platforms li {
+  border-bottom: 1px solid var(--border-soft);
+}
+
+.pod-platform {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.1rem 0;
+  color: var(--foreground-soft);
+  font-family: var(--font-mono);
+  font-size: 1.1rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.pod-platform small {
+  font-size: 0.95rem;
+  letter-spacing: 0.12em;
+}
+
+.pod-subscribe-guest {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1rem;
+  width: 100%;
+  max-width: 56rem;
+  padding-top: 1.6rem;
+  border-top: 1px solid var(--border-soft);
+}
+
+.pod-subscribe-guest .pod-actions {
+  margin-top: 0;
+}
+
+/* Colophon -------------------------------------------------------------- */
+
+.pod-colophon {
+  display: flex;
+  flex-direction: column;
+  gap: 1.4rem;
+  padding-top: 2.4rem;
+}
+
+.pod-colophon-meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.6rem 2rem;
+  margin: 0;
+  color: var(--foreground-soft);
+  font-size: 1rem;
+  letter-spacing: 0.16em;
+}
+
+/* Episode document ------------------------------------------------------ */
+
+.pod-episode-page {
+  max-width: 100rem;
+}
+
+.pod-episode-article {
+  padding-top: 3.4rem;
+}
+
+.pod-episode-header {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  max-width: 92rem;
+}
+
+.pod-episode-header h1 {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: clamp(4rem, 2rem + 4.2vw, 7.2rem);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 0.94;
+  text-wrap: pretty;
+}
+
+.pod-episode-meta {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 1.2rem 0 0;
+  border-top: 1px solid var(--border-soft);
+  border-bottom: 1px solid var(--border-soft);
+}
+
+.pod-episode-meta > div {
+  min-width: 0;
+  padding: 1.2rem 1.4rem;
+  border-left: 1px solid var(--border-soft);
+}
+
+.pod-episode-meta > div:first-child {
+  padding-left: 0;
+  border-left: 0;
+}
+
+.pod-episode-meta dt {
+  margin: 0 0 0.45rem;
+  color: var(--foreground-soft);
+  font-size: 0.95rem;
+  letter-spacing: 0.14em;
+}
+
+.pod-episode-meta dd {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 1.15rem;
+  letter-spacing: 0.06em;
+  overflow-wrap: anywhere;
+}
+
+.pod-episode-audio {
+  max-width: 72rem;
+  margin-top: 3.2rem;
+}
+
+.pod-audio {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  margin: 0;
+}
+
+.pod-audio audio {
+  display: block;
+  width: 100%;
+  max-width: 64rem;
+  min-height: 4.4rem;
+}
+
+.pod-audio-empty {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  max-width: 64rem;
+  padding: 1.6rem;
+  border: 1px solid var(--border-soft);
+}
+
+.pod-episode-section {
+  max-width: 72rem;
+  margin-top: 4.8rem;
+}
+
+.pod-episode-section > .pod-subhead {
+  margin-bottom: 2rem;
+  padding-bottom: 1.2rem;
+  border-bottom: 1px solid var(--border-soft);
+}
+
+.pod-points {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--border-soft);
+}
+
+.pod-point {
+  display: grid;
+  grid-template-columns: 4rem minmax(0, 1fr);
+  gap: 1rem;
+  padding: 1.5rem 0;
+  border-bottom: 1px solid var(--border-soft);
+}
+
+.pod-point p {
+  margin: 0;
+  color: var(--foreground-soft);
+  font-family: var(--font-serif);
+  font-size: clamp(1.7rem, 1.55rem + 0.3vw, 1.9rem);
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+
+.pod-point strong {
+  color: var(--foreground);
+  font-weight: 700;
+}
+
+.pod-transcript-section + .pod-transcript-section {
+  margin-top: 2.6rem;
+}
+
+.pod-transcript-section h3 {
+  margin: 0 0 1rem;
+  font-family: var(--font-serif);
+  font-size: 2.4rem;
+  line-height: 1.25;
+}
+
+.pod-episode-nav {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-top: 5rem;
+  border-top: 1px solid var(--border-soft);
+  border-left: 1px solid var(--border-soft);
+}
+
+.pod-episode-nav.is-single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.pod-episode-nav.is-single .pod-episode-nav-empty {
+  display: none;
+}
+
+.pod-episode-nav-link,
+.pod-episode-nav-empty {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+  min-width: 0;
+  padding: 1.8rem;
+  border-right: 1px solid var(--border-soft);
+  border-bottom: 1px solid var(--border-soft);
+}
+
+.pod-episode-nav-link {
+  color: inherit;
+  text-decoration: none;
+  transition: background-color 0.2s var(--ease-fade);
+}
+
+.pod-episode-nav-link:hover,
+.pod-episode-nav-link:focus-visible {
+  background-color: var(--chip);
+}
+
+.pod-episode-nav-next {
+  align-items: flex-end;
+  text-align: right;
+}
+
+.pod-episode-nav-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  color: var(--foreground-soft);
+  font-size: 1rem;
+  letter-spacing: 0.14em;
+}
+
+.pod-episode-nav-label svg {
+  width: 1.3rem;
+  height: 1.3rem;
+}
+
+.pod-episode-nav-title {
+  font-family: var(--font-serif);
+  font-size: clamp(1.9rem, 1.4rem + 0.8vw, 2.5rem);
+  font-weight: 700;
+  line-height: 1.22;
+  text-wrap: pretty;
+}
+
+.pod-episode-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.4rem;
+  margin-top: 5rem;
+  padding-top: 2rem;
+  border-top: 1px solid var(--border-soft);
+}
+
+.pod-episode-wordmark .pod-wordmark {
+  color: var(--foreground-soft);
+  font-family: var(--font-mono);
+  font-size: 1.3rem;
+  font-weight: 700;
+  letter-spacing: -0.04em;
+}
+
+/* Responsive ------------------------------------------------------------ */
+
+@media (max-width: 900px) {
+  .pod-section {
+    content-visibility: auto;
+    contain-intrinsic-block-size: auto 90rem;
+  }
+
+  .pod-premise-grid,
+  .pod-split,
+  .pod-updates {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .pod-premise-grid,
+  .pod-split,
+  .pod-updates {
+    gap: 3rem;
+  }
+
+  .pod-split-reverse > .pod-frame {
+    order: 0;
+  }
+
+  .pod-frame {
+    max-height: none;
+  }
+
+  .pod-lead {
+    max-width: 28ch;
+  }
+}
+
+@media (max-width: 700px) {
+  .pod-wordmark-display {
+    font-size: clamp(3.2rem, 10.6vw, 6rem);
+  }
+
+  .pod-tagline-break {
+    display: none;
+  }
+
+  .pod-facts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .pod-facts li {
+    padding: 1rem 0;
+    border-top: 1px solid var(--border-soft);
+    border-left: 0;
+  }
+
+  .pod-facts li:first-child {
+    border-top: 0;
+  }
+
+  .pod-exhibits {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .pod-episode {
+    grid-template-columns: 2.8rem minmax(0, 1fr) 4.4rem;
+    gap: 1rem;
+    padding: 1.8rem 0;
+  }
+
+  .pod-episode h3 {
+    font-size: 2.3rem;
+  }
+
+  .pod-episode-meta {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .pod-episode-meta > div,
+  .pod-episode-meta > div:first-child {
+    padding: 1.1rem;
+    border-left: 1px solid var(--border-soft);
+    border-bottom: 1px solid var(--border-soft);
+  }
+
+  .pod-episode-meta > div:nth-child(odd) {
+    border-left: 0;
+  }
+
+  .pod-episode-meta > div:nth-last-child(-n + 2) {
+    border-bottom: 0;
+  }
+
+  .pod-episode-nav {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .pod-episode-nav-next {
+    align-items: flex-start;
+    text-align: left;
+  }
+
+  .pod-episode-nav-empty {
+    display: none;
+  }
+
+  .pod-colophon-meta {
+    flex-direction: column;
+  }
+}
+
+@media (pointer: coarse) {
+  .pod-button,
+  .pod-link {
+    min-height: 5rem;
+  }
+
+  .pod-episode {
+    grid-template-columns: 4rem minmax(0, 1fr) 5rem;
+  }
+
+  .pod-episode-arrow {
+    width: 5rem;
+    height: 5rem;
+  }
+}
+
+@media (pointer: coarse) and (max-width: 700px) {
+  .pod-episode {
+    grid-template-columns: 2.8rem minmax(0, 1fr) 5rem;
+  }
+}

@@ -10,6 +10,7 @@ import { accountNotificationPreferences } from "./notification-schema";
 export interface StoredNotificationPreferences {
   productUpdates: boolean;
   newsletter: boolean;
+  podUpdates: boolean;
 }
 
 const notificationDb = drizzle(neon(env.DATABASE_URL), {
@@ -29,6 +30,7 @@ export async function findNotificationPreferences(
   return {
     productUpdates: row.productUpdates,
     newsletter: row.newsletter,
+    podUpdates: row.podUpdates,
   };
 }
 

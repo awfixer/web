@@ -4,6 +4,7 @@ const rawNavItems = [
   { to: "/noise", label: "3. Noise", title: "Noise" },
   { to: "/places", label: "4. Places", title: "Places" },
   { to: "/shop", label: "5. Shop", title: "Shop" },
+  { to: "/pod", label: "6. Pod", title: "Pod" },
   { to: "/cart", label: "Cart", title: "Cart" },
   { to: "/credits", label: "Credits", title: "Credits" },
   { to: "/who", label: "Who is ACW", title: "Who is ACW" },
@@ -22,11 +23,13 @@ export interface NavItem {
   slot: number;
 }
 
+const navSlotSize = 360 / rawNavItems.length;
+
 export const navItems: NavItem[] = rawNavItems.map((item, index) => ({
   ...item,
   index,
-  angle: 90 - index * 45,
-  slot: index * 45 - 90,
+  angle: 90 - index * navSlotSize,
+  slot: index * navSlotSize - 90,
 }));
 
 export function navItemForPath(pathname: string): NavItem | undefined {

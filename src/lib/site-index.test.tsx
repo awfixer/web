@@ -14,8 +14,18 @@ describe("site index", () => {
     expect(text.startsWith("# acw\n\n> ")).toBe(true);
     expect(text).toContain(`> ${siteSummary}`);
     expect(text).toContain("## Pages");
+    expect(text).toContain("## Pod episodes");
     expect(text).toContain(
       "- [Home](https://acw.rest/): the front door: acw, and a link to @awfixer on x.",
+    );
+    expect(text).toContain(
+      "- [Pod](https://acw.rest/pod): [the podcast]: a show about the fine print, the paperwork that takes rights away, and the people who walked away clean.",
+    );
+    expect(text).toContain(
+      "- [00 / The trailer](https://acw.rest/pod/trailer): Two minutes and eight seconds. The argument in one go. (trailer)",
+    );
+    expect(text).toContain(
+      "- [01 / Nobody read the clause. Everybody agreed to it.](https://acw.rest/pod/nobody-read-the-clause): A rental agreement that gave away rather more than the deposit. (52 min)",
     );
     expect(text).toContain(
       "- [4chan](https://acw.rest/places/4chan): 4chan is the origin of all internet culture. (website)",

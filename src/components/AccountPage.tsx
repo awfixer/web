@@ -114,6 +114,7 @@ function NotificationForm(props: { preferences: NotificationPreferences }) {
     save.mutate({
       productUpdates: data.get("productUpdates") === "on",
       newsletter: data.get("newsletter") === "on",
+      podUpdates: data.get("podUpdates") === "on",
     });
   }
 
@@ -130,6 +131,21 @@ function NotificationForm(props: { preferences: NotificationPreferences }) {
           <span class="account-toggle-title">Shop updates</span>
           <span class="account-toggle-copy">
             New products, restocks, and occasional notes from the shop.
+          </span>
+        </span>
+      </label>
+      <label class="account-toggle">
+        <input
+          type="checkbox"
+          name="podUpdates"
+          checked={props.preferences.podUpdates}
+          disabled={save.isPending}
+        />
+        <span>
+          <span class="account-toggle-title">The Podcast</span>
+          <span class="account-toggle-copy">
+            New episodes, transcripts, and corrections from [the podcast]. Low
+            volume.
           </span>
         </span>
       </label>

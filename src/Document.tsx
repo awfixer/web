@@ -22,6 +22,7 @@ function routeCssKey(pathname: string): string | undefined {
   if (path === "/places") return "places";
   if (path === "/legal") return "legal";
   if (path === "/noise" || path.startsWith("/noise/")) return "noise";
+  if (path === "/pod" || path.startsWith("/pod/")) return "pod";
   if (path === "/index") return "index";
   if (path === "/login" || path === "/signup") return "auth";
   if (path === "/account") return "account";

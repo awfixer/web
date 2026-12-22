@@ -31,6 +31,10 @@ function normalizePath(pathname) {
   return pathname;
 }
 
+function isLoopbackHost(hostname) {
+  return hostname === "localhost" || hostname === "127.0.0.1" || hostname === "[::1]";
+}
+
 export async function discoverRoutes(baseUrl) {
   const routes = new Set(CORE_ROUTES.map(normalizePath));
   try {
@@ -38,10 +42,19 @@ export async function discoverRoutes(baseUrl) {
     if (response.ok) {
       const text = await response.text();
       const origin = new URL(baseUrl).origin;
+      const base = new URL(baseUrl);
       for (const match of text.matchAll(/\]\((https?:\/\/[^)]+)\)/g)) {
         try {
           const url = new URL(match[1]);
-          if (url.origin !== origin) continue;
+          // The local preview renders llms.txt links with its own localhost
+          // origin while the audit proxy listens on a different loopback port.
+          // Treat loopback origins as the same audited site; external hosts
+          // are still ignored.
+          const sameLoopback =
+            url.origin !== origin &&
+            isLoopbackHost(url.hostname) &&
+            isLoopbackHost(base.hostname);
+          if (url.origin !== origin && !sameLoopback) continue;
           const path = normalizePath(url.pathname);
           if (SKIP_PATHS.has(path) || path.startsWith("/assets/")) continue;
           routes.add(path);

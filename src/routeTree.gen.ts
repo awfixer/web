@@ -19,6 +19,7 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as NoiseRouteImport } from './routes/noise'
 import { Route as PagesRouteImport } from './routes/pages'
 import { Route as PlacesRouteImport } from './routes/places'
+import { Route as PodRouteImport } from './routes/pod'
 import { Route as ShopRouteImport } from './routes/shop'
 import { Route as SignupRouteImport } from './routes/signup'
 import { Route as ThingsRouteImport } from './routes/things'
@@ -32,6 +33,8 @@ import { Route as PagesIndexRouteImport } from './routes/pages.index'
 import { Route as PagesSlugRouteImport } from './routes/pages.$slug'
 import { Route as PlacesIndexRouteImport } from './routes/places.index'
 import { Route as PlacesPlaceRouteImport } from './routes/places.$place'
+import { Route as PodIndexRouteImport } from './routes/pod.index'
+import { Route as PodSlugRouteImport } from './routes/pod.$slug'
 import { Route as ShopIndexRouteImport } from './routes/shop.index'
 import { Route as UsersIdRouteImport } from './routes/users.$id'
 import { Route as ShopItemHandleRouteImport } from './routes/shop.item.$handle'
@@ -84,6 +87,11 @@ const PagesRoute = PagesRouteImport.update({
 const PlacesRoute = PlacesRouteImport.update({
   id: '/places',
   path: '/places',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PodRoute = PodRouteImport.update({
+  id: '/pod',
+  path: '/pod',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ShopRoute = ShopRouteImport.update({
@@ -151,6 +159,16 @@ const PlacesPlaceRoute = PlacesPlaceRouteImport.update({
   path: '/$place',
   getParentRoute: () => PlacesRoute,
 } as any)
+const PodIndexRoute = PodIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => PodRoute,
+} as any)
+const PodSlugRoute = PodSlugRouteImport.update({
+  id: '/$slug',
+  path: '/$slug',
+  getParentRoute: () => PodRoute,
+} as any)
 const ShopIndexRoute = ShopIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -178,6 +196,7 @@ export interface FileRoutesByFullPath {
   '/noise': typeof NoiseRouteWithChildren
   '/pages': typeof PagesRouteWithChildren
   '/places': typeof PlacesRouteWithChildren
+  '/pod': typeof PodRouteWithChildren
   '/shop': typeof ShopRouteWithChildren
   '/signup': typeof SignupRoute
   '/things': typeof ThingsRoute
@@ -187,11 +206,13 @@ export interface FileRoutesByFullPath {
   '/noise/$slug': typeof NoiseSlugRoute
   '/pages/$slug': typeof PagesSlugRoute
   '/places/$place': typeof PlacesPlaceRoute
+  '/pod/$slug': typeof PodSlugRoute
   '/users/$id': typeof UsersIdRoute
   '/legal/': typeof LegalIndexRoute
   '/noise/': typeof NoiseIndexRoute
   '/pages/': typeof PagesIndexRoute
   '/places/': typeof PlacesIndexRoute
+  '/pod/': typeof PodIndexRoute
   '/shop/': typeof ShopIndexRoute
   '/shop/item/$handle': typeof ShopItemHandleRoute
 }
@@ -210,11 +231,13 @@ export interface FileRoutesByTo {
   '/noise/$slug': typeof NoiseSlugRoute
   '/pages/$slug': typeof PagesSlugRoute
   '/places/$place': typeof PlacesPlaceRoute
+  '/pod/$slug': typeof PodSlugRoute
   '/users/$id': typeof UsersIdRoute
   '/legal': typeof LegalIndexRoute
   '/noise': typeof NoiseIndexRoute
   '/pages': typeof PagesIndexRoute
   '/places': typeof PlacesIndexRoute
+  '/pod': typeof PodIndexRoute
   '/shop': typeof ShopIndexRoute
   '/shop/item/$handle': typeof ShopItemHandleRoute
 }
@@ -230,6 +253,7 @@ export interface FileRoutesById {
   '/noise': typeof NoiseRouteWithChildren
   '/pages': typeof PagesRouteWithChildren
   '/places': typeof PlacesRouteWithChildren
+  '/pod': typeof PodRouteWithChildren
   '/shop': typeof ShopRouteWithChildren
   '/signup': typeof SignupRoute
   '/things': typeof ThingsRoute
@@ -239,11 +263,13 @@ export interface FileRoutesById {
   '/noise/$slug': typeof NoiseSlugRoute
   '/pages/$slug': typeof PagesSlugRoute
   '/places/$place': typeof PlacesPlaceRoute
+  '/pod/$slug': typeof PodSlugRoute
   '/users/$id': typeof UsersIdRoute
   '/legal/': typeof LegalIndexRoute
   '/noise/': typeof NoiseIndexRoute
   '/pages/': typeof PagesIndexRoute
   '/places/': typeof PlacesIndexRoute
+  '/pod/': typeof PodIndexRoute
   '/shop/': typeof ShopIndexRoute
   '/shop/item/$handle': typeof ShopItemHandleRoute
 }
@@ -260,6 +286,7 @@ export interface FileRouteTypes {
     | '/noise'
     | '/pages'
     | '/places'
+    | '/pod'
     | '/shop'
     | '/signup'
     | '/things'
@@ -269,11 +296,13 @@ export interface FileRouteTypes {
     | '/noise/$slug'
     | '/pages/$slug'
     | '/places/$place'
+    | '/pod/$slug'
     | '/users/$id'
     | '/legal/'
     | '/noise/'
     | '/pages/'
     | '/places/'
+    | '/pod/'
     | '/shop/'
     | '/shop/item/$handle'
   fileRoutesByTo: FileRoutesByTo
@@ -292,11 +321,13 @@ export interface FileRouteTypes {
     | '/noise/$slug'
     | '/pages/$slug'
     | '/places/$place'
+    | '/pod/$slug'
     | '/users/$id'
     | '/legal'
     | '/noise'
     | '/pages'
     | '/places'
+    | '/pod'
     | '/shop'
     | '/shop/item/$handle'
   id:
@@ -311,6 +342,7 @@ export interface FileRouteTypes {
     | '/noise'
     | '/pages'
     | '/places'
+    | '/pod'
     | '/shop'
     | '/signup'
     | '/things'
@@ -320,11 +352,13 @@ export interface FileRouteTypes {
     | '/noise/$slug'
     | '/pages/$slug'
     | '/places/$place'
+    | '/pod/$slug'
     | '/users/$id'
     | '/legal/'
     | '/noise/'
     | '/pages/'
     | '/places/'
+    | '/pod/'
     | '/shop/'
     | '/shop/item/$handle'
   fileRoutesById: FileRoutesById
@@ -340,6 +374,7 @@ export interface RootRouteChildren {
   NoiseRoute: typeof NoiseRouteWithChildren
   PagesRoute: typeof PagesRouteWithChildren
   PlacesRoute: typeof PlacesRouteWithChildren
+  PodRoute: typeof PodRouteWithChildren
   ShopRoute: typeof ShopRouteWithChildren
   SignupRoute: typeof SignupRoute
   ThingsRoute: typeof ThingsRoute
@@ -417,6 +452,13 @@ declare module '@tanstack/solid-router' {
       path: '/places'
       fullPath: '/places'
       preLoaderRoute: typeof PlacesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/pod': {
+      id: '/pod'
+      path: '/pod'
+      fullPath: '/pod'
+      preLoaderRoute: typeof PodRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/shop': {
@@ -510,6 +552,20 @@ declare module '@tanstack/solid-router' {
       preLoaderRoute: typeof PlacesPlaceRouteImport
       parentRoute: typeof PlacesRoute
     }
+    '/pod/': {
+      id: '/pod/'
+      path: '/'
+      fullPath: '/pod/'
+      preLoaderRoute: typeof PodIndexRouteImport
+      parentRoute: typeof PodRoute
+    }
+    '/pod/$slug': {
+      id: '/pod/$slug'
+      path: '/$slug'
+      fullPath: '/pod/$slug'
+      preLoaderRoute: typeof PodSlugRouteImport
+      parentRoute: typeof PodRoute
+    }
     '/shop/': {
       id: '/shop/'
       path: '/'
@@ -583,6 +639,18 @@ const PlacesRouteChildren: PlacesRouteChildren = {
 const PlacesRouteWithChildren =
   PlacesRoute._addFileChildren(PlacesRouteChildren)
 
+interface PodRouteChildren {
+  PodSlugRoute: typeof PodSlugRoute
+  PodIndexRoute: typeof PodIndexRoute
+}
+
+const PodRouteChildren: PodRouteChildren = {
+  PodSlugRoute: PodSlugRoute,
+  PodIndexRoute: PodIndexRoute,
+}
+
+const PodRouteWithChildren = PodRoute._addFileChildren(PodRouteChildren)
+
 interface ShopRouteChildren {
   ShopIndexRoute: typeof ShopIndexRoute
   ShopItemHandleRoute: typeof ShopItemHandleRoute
@@ -616,6 +684,7 @@ const rootRouteChildren: RootRouteChildren = {
   NoiseRoute: NoiseRouteWithChildren,
   PagesRoute: PagesRouteWithChildren,
   PlacesRoute: PlacesRouteWithChildren,
+  PodRoute: PodRouteWithChildren,
   ShopRoute: ShopRouteWithChildren,
   SignupRoute: SignupRoute,
   ThingsRoute: ThingsRoute,

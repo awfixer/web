@@ -11,6 +11,7 @@ export const accountNotificationPreferences = pgTable(
       .references(() => user.id, { onDelete: "cascade" }),
     productUpdates: boolean("product_updates").default(false).notNull(),
     newsletter: boolean("newsletter").default(false).notNull(),
+    podUpdates: boolean("pod_updates").default(false).notNull(),
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()
       .notNull(),

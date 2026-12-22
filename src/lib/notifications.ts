@@ -9,11 +9,13 @@ import {
 export interface NotificationPreferences {
   productUpdates: boolean;
   newsletter: boolean;
+  podUpdates: boolean;
 }
 
 export const defaultNotificationPreferences: NotificationPreferences = {
   productUpdates: false,
   newsletter: false,
+  podUpdates: false,
 };
 
 function toBoolean(value: unknown, fallback: boolean): boolean {
@@ -34,6 +36,7 @@ export const getNotificationPreferences = GET(
 export async function updateNotificationPreferences(input: {
   productUpdates: boolean;
   newsletter: boolean;
+  podUpdates: boolean;
 }): Promise<NotificationPreferences> {
   "use server";
   const account = await requireAccount();
@@ -45,6 +48,10 @@ export async function updateNotificationPreferences(input: {
     newsletter: toBoolean(
       input?.newsletter,
       defaultNotificationPreferences.newsletter,
+    ),
+    podUpdates: toBoolean(
+      input?.podUpdates,
+      defaultNotificationPreferences.podUpdates,
     ),
   };
   await upsertNotificationPreferences(account.id, preferences);

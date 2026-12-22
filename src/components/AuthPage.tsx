@@ -57,7 +57,7 @@ function AuthWheel() {
       </div>
       <div class="auth-dial-foot caps">
         <span>acw / radial index</span>
-        <span>01 / 08</span>
+        <span>01 / {String(navItems.length).padStart(2, "0")}</span>
       </div>
     </aside>
   );

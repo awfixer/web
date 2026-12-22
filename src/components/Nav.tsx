@@ -379,6 +379,9 @@ export default function Nav() {
             <AppLink to="/noise" class="caps" onClick={closeDrawer}>
               Noise
             </AppLink>
+            <AppLink to="/pod" class="caps" onClick={closeDrawer}>
+              Pod
+            </AppLink>
             <AppLink to="/legal" class="caps" onClick={closeDrawer}>
               Legal
             </AppLink>

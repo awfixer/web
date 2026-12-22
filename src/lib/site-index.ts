@@ -1,6 +1,7 @@
 import aboutMarkdown from "../../content/about.md?raw";
 import { parseMarkdown } from "./markdown";
 import { places } from "./places";
+import { podEpisodes } from "./pod";
 import type { ShopProduct } from "./shop-types";
 
 export interface SiteIndexEntry {
@@ -79,11 +80,29 @@ const pagesSection: SiteIndexSection = {
         "privacy, terms, and other legal documents, managed in sanity. individual pages live at /legal/<slug>.",
     },
     {
+      title: "Pod",
+      href: "/pod",
+      description:
+        "[the podcast]: a show about the fine print, the paperwork that takes rights away, and the people who walked away clean.",
+    },
+    {
       title: "Who is ACW",
       href: "/who",
       description: "who acw is, in his own words.",
     },
   ],
+};
+
+const podSection: SiteIndexSection = {
+  id: "pod",
+  title: "Pod episodes",
+  description: "The trailer and season one episodes of [the podcast].",
+  entries: podEpisodes.map((episode) => ({
+    title: `${episode.number} / ${episode.title}`,
+    href: `/pod/${episode.slug}`,
+    description: episode.dek,
+    tag: episode.kind === "trailer" ? episode.tag : episode.runtime,
+  })),
 };
 
 const placesSection: SiteIndexSection = {
@@ -194,6 +213,7 @@ export function buildSiteIndex(products: readonly ShopProduct[] = []): SiteIndex
     note: "Every page on acw.rest, rendered for humans at /index and generated as markdown at /llms.txt.",
     sections: [
       pagesSection,
+      podSection,
       placesSection,
       ...(shopItems ? [shopItems] : []),
       accountSection,
