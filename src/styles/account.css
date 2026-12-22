@@ -908,3 +908,107 @@ details[open] > .account-order-summary .account-order-id::before {
   min-height: 5rem;
 }
 }
+
+/* Dashboard sections shared by Connections, Bot, and Overview. */
+.dash-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  align-items: center;
+}
+
+.dash-status-list {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  border-top: 1px solid var(--border-soft);
+}
+
+.dash-status-list > div {
+  display: grid;
+  grid-template-columns: minmax(12rem, 0.35fr) minmax(0, 1fr);
+  gap: 1rem;
+  padding: 1rem 0;
+  border-bottom: 1px solid var(--border-soft);
+}
+
+.dash-status-list dt {
+  color: var(--foreground-soft);
+}
+
+.dash-status-list dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.dash-mono {
+  font-family: var(--font-mono);
+  font-size: 1.05rem;
+}
+
+.dash-ok {
+  color: var(--foreground);
+}
+
+.dash-warn {
+  color: var(--foreground-soft);
+}
+
+.dash-now-playing {
+  display: flex;
+  gap: 1.6rem;
+  align-items: center;
+}
+
+.dash-cover {
+  flex: none;
+  width: 9.6rem;
+  height: 9.6rem;
+  object-fit: cover;
+  border: 1px solid var(--border-soft);
+  filter: grayscale(1);
+}
+
+.dash-now-title {
+  margin: 0 0 0.4rem;
+  font-family: var(--font-mono);
+  font-size: 1.3rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  overflow-wrap: anywhere;
+}
+
+.dash-now-title a {
+  color: var(--foreground);
+}
+
+.dash-command-list {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--border-soft);
+}
+
+.dash-command-list li {
+  display: grid;
+  grid-template-columns: minmax(9rem, 0.25fr) minmax(0, 1fr);
+  gap: 1rem;
+  padding: 1rem 0;
+  border-bottom: 1px solid var(--border-soft);
+}
+
+.dash-command-list code {
+  font-family: var(--font-mono);
+  font-size: 1.05rem;
+}
+
+@media (max-width: 620px) {
+  .dash-status-list > div,
+  .dash-command-list li {
+    grid-template-columns: 1fr;
+    gap: 0.3rem;
+  }
+}

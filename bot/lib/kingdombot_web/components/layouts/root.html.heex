@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en" class="dark-mode">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Kingdombot service status and runtime information."
+    />
+    <title>{assigns[:page_title] || "Kingdombot"}</title>
+    <link rel="icon" href={~p"/favicon.ico"} />
+    <link rel="stylesheet" href={~p"/assets/app.css"} />
+    <script>
+      (function () {
+        try {
+          var stored = localStorage.getItem("acw-theme");
+          var light = stored === "light";
+          document.documentElement.classList.toggle("light-mode", light);
+          document.documentElement.classList.toggle("dark-mode", !light);
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body>
+    {@inner_content}
+    <script>
+      (function () {
+        var button = document.querySelector("[data-theme-toggle]");
+        if (!button) return;
+        button.addEventListener("click", function () {
+          var root = document.documentElement;
+          var nextLight = !root.classList.contains("light-mode");
+          root.classList.toggle("light-mode", nextLight);
+          root.classList.toggle("dark-mode", !nextLight);
+          try {
+            localStorage.setItem("acw-theme", nextLight ? "light" : "dark");
+          } catch (e) {}
+        });
+      })();
+    </script>
+  </body>
+</html>

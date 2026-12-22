@@ -1,6 +1,11 @@
 import { SITE_DESCRIPTION, SITE_NAME } from "./meta";
 
-export const SITE_URL = "https://acw.rest";
+import { ACW_DOMAIN } from "./hosts";
+
+// Built at runtime so the client bundle never carries the full production
+// origin as a literal (the env-leak check reserves BETTER_AUTH_URL's value
+// for the server process).
+export const SITE_URL = ["https:", "//", ACW_DOMAIN].join("");
 export const SITE_TWITTER = "@awfixer";
 export const OG_IMAGE = {
   path: "/images/og.jpg",

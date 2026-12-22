@@ -1,12 +1,14 @@
 import { Show } from "solid-js";
-import AppLink from "./AppLink";
 
+import { loginHref, signupHref } from "../lib/hosts";
+import { currentHostname } from "../lib/runtime-url";
 
 export default function NoiseGate(props: {
   message?: string | null;
   redirect: string;
   headingLevel?: 1 | 2;
 }) {
+  const host = () => currentHostname();
   return (
     <section class="noise-gate" aria-labelledby="noise-gate-title">
       <p class="noise-kicker caps">Members only</p>
@@ -21,20 +23,18 @@ export default function NoiseGate(props: {
           "Noise is for account members. Sign in to keep reading."}
       </p>
       <div class="noise-gate-actions">
-        <AppLink
-          to="/login"
-          search={{ redirect: props.redirect }}
+        <a
+          href={loginHref(props.redirect, host())}
           class="noise-button noise-button-primary caps"
         >
           Sign in
-        </AppLink>
-        <AppLink
-          to="/signup"
-          search={{ redirect: props.redirect }}
+        </a>
+        <a
+          href={signupHref(props.redirect, host())}
           class="noise-button caps"
         >
           Create account
-        </AppLink>
+        </a>
       </div>
     </section>
   );

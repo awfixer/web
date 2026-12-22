@@ -10,7 +10,13 @@ export default defineConfig({
     name: "acwrest",
     entrypoint: "src/worker.ts",
     compatibilityDate: "2026-12-16",
-    domains: ["acw.rest", "www.acw.rest"],
+    domains: [
+      "acw.rest",
+      "www.acw.rest",
+      "accounts.acw.rest",
+      "dash.acw.rest",
+      "dash.bot.acw.rest",
+    ],
     // Every 5 minutes: remove unverified accounts older than 24h and send
     // any pending MFA/passkey requirement emails. Every minute: poll Resend's
     // Receiving API for owner replies to support tickets.
@@ -50,6 +56,10 @@ export default defineConfig({
       ACCOUNT_API_SECRET: bindings.secret(),
       CF_ACCESS_CLIENT_ID: bindings.secret(),
       CF_ACCESS_CLIENT_SECRET: bindings.secret(),
+      DISCORD_CLIENT_ID: bindings.secret(),
+      DISCORD_CLIENT_SECRET: bindings.secret(),
+      BOT_API_URL: bindings.secret(),
+      BOT_API_SECRET: bindings.secret(),
       SENTRY_DSN: bindings.secret(),
       CF_VERSION_METADATA: bindings.versionMetadata(),
     },

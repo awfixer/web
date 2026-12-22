@@ -1,0 +1,250 @@
+import Config
+
+# config/runtime.exs is executed for all environments, including
+# during releases. It is executed after compilation and before the
+# system starts, so it is typically used to load production configuration
+# and secrets from environment variables or elsewhere. Do not define
+# any compile-time configuration in here, as it won't be applied.
+
+# ## Using releases
+#
+# If you use `mix release`, you need to explicitly enable the server
+# by passing the PHX_SERVER=true when you start it:
+#
+#     PHX_SERVER=true bin/kingdombot start
+#
+# The release server script in rel/overlays/bin/server sets this automatically.
+if System.get_env("PHX_SERVER") do
+  config :kingdombot, KingdombotWeb.Endpoint, server: true
+end
+
+config :kingdombot, KingdombotWeb.Endpoint,
+  http: [port: String.to_integer(System.get_env("PORT", "4000"))]
+
+get_env = fn name ->
+  case System.get_env(name) do
+    value when value in [nil, ""] -> nil
+    value -> value
+  end
+end
+
+require_env = fn name, hint ->
+  get_env.(name) ||
+    raise """
+    environment variable #{name} is missing.
+    #{hint}
+    """
+end
+
+discord_token = get_env.("DISCORD_TOKEN")
+discord_public_key = get_env.("DISCORD_PUBLIC_KEY")
+discord_guild_id = get_env.("DISCORD_GUILD_ID")
+discord_owner_id = get_env.("DISCORD_OWNER_ID") || "940285292944961537"
+bot_api_secret = get_env.("BOT_API_SECRET")
+accounts_url = get_env.("ACCOUNTS_URL")
+status_url = get_env.("STATUS_URL")
+oauth_callback_base_url = get_env.("OAUTH_CALLBACK_BASE_URL")
+sticky_roles_file = get_env.("STICKY_ROLES_FILE")
+accounts_file = get_env.("ACCOUNTS_FILE")
+dashboard_url = get_env.("DASHBOARD_URL")
+
+spotify_playback_cache_seconds =
+  case get_env.("SPOTIFY_PLAYBACK_CACHE_SECONDS") do
+    nil ->
+      nil
+
+    value ->
+      case Integer.parse(String.trim(value)) do
+        {seconds, ""} when seconds >= 0 ->
+          seconds
+
+        _ ->
+          raise "SPOTIFY_PLAYBACK_CACHE_SECONDS must be a non-negative integer, got: #{inspect(value)}"
+      end
+  end
+
+discord_client_id = get_env.("DISCORD_CLIENT_ID") || get_env.("CLIENT_ID")
+discord_client_secret = get_env.("DISCORD_CLIENT_SECRET") || get_env.("CLIENT_SECRET")
+spotify_client_id = get_env.("SPOTIFY_CLIENT_ID")
+spotify_client_secret = get_env.("SPOTIFY_CLIENT_SECRET")
+github_client_id = get_env.("GITHUB_CLIENT_ID")
+github_client_secret = get_env.("GITHUB_CLIENT_SECRET")
+sentry_dsn = get_env.("SENTRY_DSN")
+sentry_release = get_env.("SENTRY_RELEASE")
+
+default_environment =
+  case config_env() do
+    :prod -> "production"
+    :dev -> "development"
+    :test -> "test"
+  end
+
+sentry_environment = get_env.("SENTRY_ENVIRONMENT") || default_environment
+
+parse_sentry_sample_rate = fn raw, default ->
+  case raw do
+    nil ->
+      default
+
+    value ->
+      case Float.parse(String.trim(value)) do
+        {rate, ""} when rate >= 0.0 and rate <= 1.0 ->
+          rate
+
+        _ ->
+          raise "SENTRY_TRACES_SAMPLE_RATE must be a number between 0.0 and 1.0, got: #{inspect(value)}"
+      end
+  end
+end
+
+discord_trigger_channel_ids =
+  get_env.("DISCORD_TRIGGER_CHANNEL_IDS") || get_env.("DISCORD_TRIGGER_CHANNEL_ID")
+
+config :kingdombot,
+  discord_trigger_channel_ids: discord_trigger_channel_ids,
+  discord_owner_id: discord_owner_id,
+  sticky_roles_file: sticky_roles_file,
+  accounts_file: accounts_file
+
+unless config_env() == :test do
+  default_traces_sample_rate = if config_env() == :prod, do: 0.2, else: 1.0
+
+  sentry_config = [
+    dsn: sentry_dsn,
+    environment_name: sentry_environment,
+    traces_sample_rate:
+      parse_sentry_sample_rate.(
+        get_env.("SENTRY_TRACES_SAMPLE_RATE"),
+        default_traces_sample_rate
+      ),
+    metrics: [runtime: [enabled: true, version_attributes: true]]
+  ]
+
+  sentry_config =
+    if sentry_release do
+      Keyword.put(sentry_config, :release, sentry_release)
+    else
+      sentry_config
+    end
+
+  config :sentry, sentry_config
+end
+
+# Allow environment variables to override config/{dev,test}.exs values locally.
+# Tests stay hermetic and never connect to Discord using shell/.env secrets.
+if config_env() != :test do
+  config :kingdombot,
+    discord_client_id: discord_client_id,
+    discord_client_secret: discord_client_secret,
+    spotify_client_id: spotify_client_id,
+    spotify_client_secret: spotify_client_secret,
+    github_client_id: github_client_id,
+    github_client_secret: github_client_secret
+
+  if discord_public_key do
+    config :kingdombot, discord_public_key: discord_public_key
+  end
+
+  if discord_guild_id do
+    config :kingdombot, discord_guild_id: discord_guild_id
+  end
+
+  if dashboard_url do
+    config :kingdombot, dashboard_url: dashboard_url
+  end
+
+  if accounts_url do
+    config :kingdombot, accounts_url: accounts_url
+  end
+
+  if status_url do
+    config :kingdombot, status_url: status_url
+  end
+
+  if oauth_callback_base_url do
+    config :kingdombot, oauth_callback_base_url: oauth_callback_base_url
+  end
+
+  if bot_api_secret do
+    config :kingdombot, bot_api_secret: bot_api_secret
+  end
+
+  if is_integer(spotify_playback_cache_seconds) do
+    config :kingdombot, spotify_playback_cache_seconds: spotify_playback_cache_seconds
+  end
+end
+
+# Nostrum is started explicitly by Kingdombot.Application only when a token is
+# configured. These options are shared by all environments.
+nostrum_options = [
+  ffmpeg: false,
+  youtubedl: false,
+  streamlink: false,
+  gateway_intents: [:guilds, :guild_members, :guild_messages, :message_content]
+]
+
+if config_env() == :prod do
+  secret_key_base =
+    require_env.(
+      "SECRET_KEY_BASE",
+      "You can generate one by calling: mix phx.gen.secret"
+    )
+
+  host = get_env.("PHX_HOST") || "discordbot.acw.rest"
+
+  discord_token =
+    discord_token ||
+      require_env.(
+        "DISCORD_TOKEN",
+        "Set it with: fly secrets set DISCORD_TOKEN=..."
+      )
+
+  discord_public_key =
+    discord_public_key ||
+      require_env.(
+        "DISCORD_PUBLIC_KEY",
+        "Set it with: fly secrets set DISCORD_PUBLIC_KEY=..."
+      )
+
+  discord_guild_id =
+    discord_guild_id ||
+      require_env.(
+        "DISCORD_GUILD_ID",
+        "Set it with: fly secrets set DISCORD_GUILD_ID=..."
+      )
+
+  config :kingdombot, KingdombotWeb.Endpoint,
+    url: [host: host, port: 443, scheme: "https"],
+    http: [
+      # Bind on all IPv6 interfaces. Fly.io routes private and public traffic
+      # to the Machine over IPv6 as well as IPv4.
+      ip: {0, 0, 0, 0, 0, 0, 0, 0}
+    ],
+    secret_key_base: secret_key_base
+
+  config :kingdombot,
+    start_discord_bot: true,
+    discord_public_key: discord_public_key,
+    discord_guild_id: discord_guild_id,
+    dashboard_url: dashboard_url || "https://dash.acw.rest",
+    accounts_url: accounts_url || "https://accounts.acw.rest",
+    status_url: status_url || "https://#{host}/",
+    oauth_callback_base_url: oauth_callback_base_url || "https://#{host}",
+    bot_api_secret: bot_api_secret
+
+  config :nostrum, [token: discord_token] ++ nostrum_options
+else
+  # Locally, start the gateway bot only when a token is available so the web
+  # app and test suite can run without Discord credentials. Tests always leave
+  # the gateway disabled so shell/.env secrets cannot leak into ExUnit.
+  if config_env() == :test do
+    config :kingdombot, start_discord_bot: false
+  else
+    if discord_token do
+      config :kingdombot, start_discord_bot: true
+      config :nostrum, [token: discord_token] ++ nostrum_options
+    else
+      config :kingdombot, start_discord_bot: false
+    end
+  end
+end

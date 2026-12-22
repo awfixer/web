@@ -20,6 +20,7 @@ import { registerFlightDataSource } from "@solidjs/web/server-functions/server";
 import { FLIGHT_DATA_SOURCE, dehydrateSettled } from "@tanstack/solid-query";
 import { loadFlightTarget } from "@tanstack/solid-router/ssr/server";
 
+import { surfaceForHost } from "./lib/hosts";
 import {
   planFlightCollection,
   runFlightRecipes,
@@ -45,7 +46,9 @@ registerFlightDataSource(FLIGHT_DATA_SOURCE, (event, outcome) => {
   const plan = planFlightCollection(outcome.request, outcome.revalidateKeys);
   setFlightGate(queryClient, plan.skip);
   return loadFlightTarget({
-    router: createAppRouter(queryClient),
+    router: createAppRouter(queryClient, undefined, {
+      surface: surfaceForHost(new URL(outcome.request.url).hostname),
+    }),
     event,
     outcome,
     async collect() {

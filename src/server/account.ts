@@ -11,7 +11,7 @@ import { auth } from "../lib/auth";
 import { authDb } from "../lib/auth-db";
 import { passkey } from "../lib/auth-schema";
 import type { AccountPasskey } from "../lib/account-types";
-import { accountIsMfaVerified } from "../lib/mfa";
+import { accountIsMfaVerified, hasFreshStepUp } from "../lib/mfa";
 
 export interface Account {
   id: string;
@@ -19,6 +19,8 @@ export interface Account {
   email: string;
   emailVerified: boolean;
   mfaVerified: boolean;
+  stepUpAt: string | null;
+  stepUpFresh: boolean;
   role: string;
   isAdmin: boolean;
   passkeys: AccountPasskey[];
@@ -81,6 +83,13 @@ export async function readAccount(): Promise<Account | null> {
     const sessionMfaVerified = Boolean(
       (session.session as { mfaVerified?: boolean }).mfaVerified,
     );
+    const rawStepUpAt = (session.session as { stepUpAt?: unknown }).stepUpAt;
+    const stepUpAt =
+      rawStepUpAt instanceof Date
+        ? rawStepUpAt.toISOString()
+        : typeof rawStepUpAt === "string" && rawStepUpAt.length > 0
+          ? rawStepUpAt
+          : null;
     const role =
       typeof (user as { role?: unknown }).role === "string"
         ? ((user as { role: string }).role ?? "user")
@@ -98,6 +107,8 @@ export async function readAccount(): Promise<Account | null> {
         sessionMfaVerified,
         passkeyCount: mappedPasskeys.length,
       }),
+      stepUpAt,
+      stepUpFresh: hasFreshStepUp(stepUpAt),
       role,
       isAdmin: isAdminAccount({ userId: user.id, role, adminUserIds }),
       passkeys: mappedPasskeys,
@@ -138,4 +149,18 @@ export async function requireAccount(): Promise<Account> {
  */
 export async function requireVerifiedAccount(): Promise<Account> {
   return requireAccount();
+}
+
+/**
+ * Throws unless the request carries an MFA-verified account whose last
+ * passkey assertion is fresh (15 minutes). Every dashboard data read and
+ * write uses this so the step-up rule holds server-side even if a page gate
+ * were bypassed.
+ */
+export async function requireStepUpAccount(): Promise<Account> {
+  const account = await requireAccount();
+  if (!account.stepUpFresh) {
+    throw new Error("Verify with your passkey to continue.");
+  }
+  return account;
 }

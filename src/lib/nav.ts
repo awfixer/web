@@ -10,7 +10,20 @@ const rawNavItems = [
   { to: "/who", label: "9. Who is ACW", title: "Who is ACW" },
 ] as const;
 
-export type NavTo = (typeof rawNavItems)[number]["to"];
+const rawDashNavItems = [
+  { to: "/dash", label: "1. Overview", title: "Overview" },
+  { to: "/dash/shop", label: "2. Shop", title: "Shop" },
+  { to: "/dash/connections", label: "3. Connections", title: "Connections" },
+  { to: "/dash/bot", label: "4. Bot", title: "Bot" },
+  { to: "/dash/notifications", label: "5. Notifications", title: "Notifications" },
+  { to: "/dash/security", label: "6. Security", title: "Security" },
+  { to: "/dash/developer", label: "7. Developer", title: "Developer" },
+  { to: "/dash/admin", label: "8. Admin", title: "Admin" },
+] as const;
+
+export type NavTo =
+  | (typeof rawNavItems)[number]["to"]
+  | (typeof rawDashNavItems)[number]["to"];
 
 export interface NavItem {
   to: NavTo;
@@ -23,14 +36,21 @@ export interface NavItem {
   slot: number;
 }
 
-const navSlotSize = 360 / rawNavItems.length;
+function withAngles(
+  items: ReadonlyArray<{ to: NavTo; label: string; title: string }>,
+): NavItem[] {
+  const slotSize = 360 / items.length;
+  return items.map((item, index) => ({
+    ...item,
+    index,
+    angle: 90 - index * slotSize,
+    slot: index * slotSize - 90,
+  }));
+}
 
-export const navItems: NavItem[] = rawNavItems.map((item, index) => ({
-  ...item,
-  index,
-  angle: 90 - index * navSlotSize,
-  slot: index * navSlotSize - 90,
-}));
+export const navItems: NavItem[] = withAngles(rawNavItems);
+
+export const dashNavItems: NavItem[] = withAngles(rawDashNavItems);
 
 export function navItemForPath(pathname: string): NavItem | undefined {
   const normalized = pathname === "/index" ? "/" : pathname;
@@ -38,6 +58,14 @@ export function navItemForPath(pathname: string): NavItem | undefined {
     (item) =>
       normalized === item.to ||
       (item.to !== "/" && normalized.startsWith(`${item.to}/`)),
+  );
+}
+
+export function dashNavItemForPath(pathname: string): NavItem | undefined {
+  return dashNavItems.find(
+    (item) =>
+      pathname === item.to ||
+      (item.to !== "/dash" && pathname.startsWith(`${item.to}/`)),
   );
 }
 
@@ -56,19 +84,27 @@ export function navTitleForPath(pathname: string): string {
   return navItemForPath(pathname)?.title ?? "acw";
 }
 
+export function dashTitleForPath(pathname: string): string {
+  if (pathname === "/dash" || pathname === "/dash/") return "Overview";
+  return dashNavItemForPath(pathname)?.title ?? "Dashboard";
+}
+
 export function nearestEquivalentAngle(from: number, target: number): number {
   return target + 360 * Math.round((from - target) / 360);
 }
 
-export function nearestNavItem(angle: number): {
+export function nearestNavItem(
+  angle: number,
+  items: NavItem[] = navItems,
+): {
   item: NavItem;
   angle: number;
 } {
-  let best = navItems[0]!;
+  let best = items[0]!;
   let bestAngle = nearestEquivalentAngle(angle, best.angle);
   let bestDistance = Math.abs(bestAngle - angle);
 
-  for (const item of navItems) {
+  for (const item of items) {
     const candidate = nearestEquivalentAngle(angle, item.angle);
     const distance = Math.abs(candidate - angle);
     if (distance < bestDistance) {

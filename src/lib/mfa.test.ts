@@ -1,8 +1,10 @@
 import { describe, expect, test } from "vitest";
 
 import {
+  STEP_UP_MAX_AGE_MS,
   accountIsMfaVerified,
   canRegisterPasskey,
+  hasFreshStepUp,
   isMfaVerifiedSessionPath,
   isPasskeySessionVerificationPath,
   isPendingMfaAllowedPath,
@@ -81,12 +83,38 @@ describe("mfa policy helpers", () => {
     ).toBe(false);
   });
 
-  test("redirect targets stay local", () => {
+  test("redirect targets stay local or on trusted acw hosts", () => {
     expect(safeRedirectTarget("/account?verified=1")).toBe(
       "/account?verified=1",
     );
+    expect(safeRedirectTarget("https://dash.acw.rest/orders")).toBe(
+      "https://dash.acw.rest/orders",
+    );
+    expect(safeRedirectTarget("https://accounts.acw.rest/device")).toBe(
+      "https://accounts.acw.rest/device",
+    );
+    expect(safeRedirectTarget("http://localhost:3000/dash")).toBe(
+      "http://localhost:3000/dash",
+    );
     expect(safeRedirectTarget("https://evil.example")).toBeUndefined();
+    expect(safeRedirectTarget("https://acw.rest.evil.example/")).toBeUndefined();
+    expect(safeRedirectTarget("http://acw.rest/")).toBeUndefined();
     expect(safeRedirectTarget("//evil.example")).toBeUndefined();
     expect(safeRedirectTarget("/\\evil.example")).toBeUndefined();
+  });
+
+  test("step-up freshness accepts only recent passkey assertions", () => {
+    const now = Date.parse("2026-12-22T12:00:00Z");
+    expect(hasFreshStepUp(new Date(now - 60_000), now)).toBe(true);
+    expect(hasFreshStepUp(new Date(now - STEP_UP_MAX_AGE_MS), now)).toBe(true);
+    expect(hasFreshStepUp(new Date(now - STEP_UP_MAX_AGE_MS - 1), now)).toBe(
+      false,
+    );
+    expect(hasFreshStepUp(new Date(now + 10 * 60_000), now)).toBe(false);
+    expect(hasFreshStepUp(new Date(now + 10_000), now)).toBe(true);
+    expect(hasFreshStepUp(null, now)).toBe(false);
+    expect(hasFreshStepUp(undefined, now)).toBe(false);
+    expect(hasFreshStepUp("not-a-date", now)).toBe(false);
+    expect(hasFreshStepUp(new Date(now - 1000).toISOString(), now)).toBe(true);
   });
 });

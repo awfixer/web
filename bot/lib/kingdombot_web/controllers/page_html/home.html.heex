@@ -1,0 +1,110 @@
+<header class="bar">
+  <a class="mark caps" href="https://acw.rest" aria-label="acw home">acw</a>
+  <nav class="bar-links caps" aria-label="Primary">
+    <a href="https://acw.rest">acw.rest</a>
+    <a href="https://dash.acw.rest">dashboard</a>
+    <span class="bar-current">status</span>
+    <button class="theme-toggle" type="button" data-theme-toggle>
+      <svg width="13" height="14" viewBox="0 0 13 14" fill="none" aria-hidden="true">
+        <rect x="0" y="0.2" width="12.8" height="12.8" fill="currentColor" />
+      </svg>
+      <span class="sr-only">Toggle dark mode</span>
+    </button>
+  </nav>
+</header>
+
+<main class="shell">
+  <header class="masthead">
+    <p class="caps micro">[bot] kingdombot</p>
+    <h1 class="display">Status</h1>
+    <p class="lede">
+      A single-server Discord bot running on Fly.io, with slash commands
+      verified at the Cloudflare edge.
+    </p>
+    <div class="rule-double" aria-hidden="true"></div>
+  </header>
+
+  <section class="ledger" aria-label="Runtime status">
+    <div class="ledger-row">
+      <span class="caps micro">Discord gateway</span>
+      <span class="ledger-value">
+        <span class={["dot", status_class(@summary.discord.state)]} aria-hidden="true"></span>
+        {status_label(@summary.discord.state)}
+      </span>
+      <span class="ledger-note">
+        <%= if @summary.discord.username do %>
+          Connected as {@summary.discord.username} · {@summary.discord.guilds} guild(s)
+        <% else %>
+          Bot enabled: {if @summary.discord.bot_enabled, do: "yes", else: "no"}
+        <% end %>
+      </span>
+    </div>
+
+    <div class="ledger-row">
+      <span class="caps micro">Uptime</span>
+      <span class="ledger-value mono">{format_uptime(@summary.uptime_seconds)}</span>
+      <span class="ledger-note">Phoenix {@phoenix_version} · Kingdombot v{@summary.version}</span>
+    </div>
+
+    <div class="ledger-row">
+      <span class="caps micro">Target server</span>
+      <span class="ledger-value">{configured_label(@summary.guild_configured)}</span>
+      <span class="ledger-note">Guild commands register on gateway READY.</span>
+    </div>
+
+    <div class="ledger-row">
+      <span class="caps micro">Interactions</span>
+      <span class="ledger-value">{configured_label(@summary.interactions_configured)}</span>
+      <span class="ledger-note">Ed25519 signature checks run at the edge and on Fly.</span>
+    </div>
+
+    <div class="ledger-row">
+      <span class="caps micro">Signed in</span>
+      <span class="ledger-value mono">
+        {@auth_user.email || @auth_user.name || "acw account"}
+      </span>
+      <span class="ledger-note">
+        <a href="https://dash.acw.rest">Open dashboard</a>
+        · sessions are gated by Better Auth passkey MFA
+      </span>
+    </div>
+  </section>
+
+  <section class="band" aria-labelledby="commands-heading">
+    <header class="band-head">
+      <h2 id="commands-heading" class="caps micro">Slash commands</h2>
+      <span class="caps micro">{length(@commands)} registered</span>
+    </header>
+    <ul class="command-list">
+      <%= for command <- @commands do %>
+        <li>
+          <code class="mono">/{command.name}</code>
+          <span>{command.description}</span>
+        </li>
+      <% end %>
+    </ul>
+  </section>
+
+  <section class="band" aria-labelledby="endpoints-heading">
+    <header class="band-head">
+      <h2 id="endpoints-heading" class="caps micro">Endpoints</h2>
+    </header>
+    <ul class="command-list">
+      <li>
+        <span class="method caps">GET</span>
+        <code class="mono">/health</code>
+        <a href={~p"/health"}>Open</a>
+      </li>
+      <li>
+        <span class="method caps">POST</span>
+        <code class="mono">/api/discord/interactions</code>
+        <span class="ledger-note">Discord → Cloudflare Worker → Fly.io</span>
+      </li>
+    </ul>
+  </section>
+
+  <footer class="footer caps micro">
+    <span>Kingdombot</span>
+    <span>Fly.io · Cloudflare Workers</span>
+  </footer>
+</main>

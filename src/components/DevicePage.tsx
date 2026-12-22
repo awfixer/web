@@ -2,9 +2,10 @@ import { Show, createSignal, onSettled } from "solid-js";
 import { useQuery } from "@tanstack/solid-query";
 
 import { authClient } from "../lib/auth-client";
+import { dashRedirectUrl } from "../lib/hosts";
 import { accountQuery } from "../lib/queries";
+import { currentHostname } from "../lib/runtime-url";
 import { captureException } from "../lib/sentry-client";
-import AppLink from "./AppLink";
 import RouteStyles from "../lib/route-styles";
 import authCss from "../styles/auth.css?raw";
 
@@ -265,7 +266,9 @@ export default function DevicePage(props: { initialCode?: string }) {
             </Show>
 
             <p class="auth-switch">
-              <AppLink to="/account">Back to account</AppLink>
+              <a href={dashRedirectUrl("/", currentHostname())}>
+                Back to dashboard
+              </a>
             </p>
           </div>
         </section>

@@ -1,5 +1,5 @@
 {
-  "exclude": ["medusa", "medusa-mcp", "studio", "node_modules", ".cloudflare", "dist"],
+  "exclude": ["bot", "medusa", "medusa-mcp", "studio", "node_modules", ".cloudflare", "dist"],
   "compilerOptions": {
     // General
     "jsx": "preserve",

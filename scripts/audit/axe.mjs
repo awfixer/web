@@ -253,7 +253,7 @@ export async function runAxeAudit({ baseUrl, routes }) {
 
     const redirectChecks = [];
     for (const [path, destination] of [
-      ["/account", "/login"],
+      ["/account", "/dash"],
       ["/cart", "/login"],
       ["/support", "/login"],
     ]) {

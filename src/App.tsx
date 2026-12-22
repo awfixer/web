@@ -4,6 +4,7 @@ import { QueryClientProvider } from "@tanstack/solid-query";
 
 import AppRouter from "./components/AppRouter";
 import { flightReporter } from "./lib/flight";
+import { surfaceForHost } from "./lib/hosts";
 import { createQueryClient } from "./lib/queries";
 import { createAppRouter } from "./router";
 
@@ -29,7 +30,13 @@ if (!isServer) {
 // Creating the router IS the hydration boot: it primes and commits matches
 // from the server's hydration registry — no load before hydrate, no loader
 // re-runs.
-const router = createAppRouter(queryClient);
+const router = createAppRouter(
+  queryClient,
+  undefined,
+  typeof window !== "undefined"
+    ? { surface: surfaceForHost(window.location.hostname) }
+    : {},
+);
 
 // Under SSR, src/setup.tsx renders a per-request pairing in App's place, so
 // this tree must mirror the one setup returns.

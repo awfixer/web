@@ -1,6 +1,6 @@
 import { GET } from "@solidjs/web/server-functions";
 
-import { requireVerifiedAccount } from "../server/account";
+import { requireStepUpAccount } from "../server/account";
 import {
   loadAccountAddresses,
   loadAccountGiftCards,
@@ -21,39 +21,39 @@ import type {
 export const getAccountStoreCredit = GET(
   async (): Promise<AccountStoreCreditView> => {
     "use server";
-    return loadAccountStoreCredit(await requireVerifiedAccount());
+    return loadAccountStoreCredit(await requireStepUpAccount());
   },
 );
 
 export const getAccountOrders = GET(async (): Promise<AccountOrdersView> => {
   "use server";
-  return loadAccountOrders(await requireVerifiedAccount());
+  return loadAccountOrders(await requireStepUpAccount());
 });
 
 export const getAccountSubscriptions = GET(
   async (): Promise<AccountSubscriptionsView> => {
     "use server";
-    return loadAccountSubscriptions(await requireVerifiedAccount());
+    return loadAccountSubscriptions(await requireStepUpAccount());
   },
 );
 
 export const getAccountGiftCards = GET(
   async (): Promise<AccountGiftCardsView> => {
     "use server";
-    return loadAccountGiftCards(await requireVerifiedAccount());
+    return loadAccountGiftCards(await requireStepUpAccount());
   },
 );
 
 export const getAccountAddresses = GET(
   async (): Promise<AccountAddressesView> => {
     "use server";
-    return loadAccountAddresses(await requireVerifiedAccount());
+    return loadAccountAddresses(await requireStepUpAccount());
   },
 );
 
 export const getAccountPaymentMethods = GET(
   async (): Promise<AccountPaymentMethodsView> => {
     "use server";
-    return loadAccountPaymentMethods(await requireVerifiedAccount());
+    return loadAccountPaymentMethods(await requireStepUpAccount());
   },
 );

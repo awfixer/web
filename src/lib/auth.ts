@@ -34,6 +34,7 @@ import {
 import {
   canRegisterPasskey,
   isMfaVerifiedSessionPath,
+  isPasskeySessionVerificationPath,
   isPendingMfaAllowedPath,
 } from "./mfa";
 
@@ -42,6 +43,52 @@ const turnstileHostnames = env.TURNSTILE_HOSTNAMES.split(",")
   .filter(Boolean);
 const adminUserIds = parseList(env.BETTER_AUTH_ADMIN_USER_IDS);
 const deviceClientIds = parseList(env.DEVICE_AUTH_CLIENT_IDS);
+
+// Production hosts share one Better Auth instance across acw.rest,
+// accounts.acw.rest, and dash.acw.rest (cross-subdomain session cookie on
+// .acw.rest, passkeys relying on the acw.rest RP ID). Local development keeps
+// one origin on localhost.
+function authHostname(): string {
+  try {
+    return new URL(env.BETTER_AUTH_URL).hostname.toLowerCase();
+  } catch {
+    return "acw.rest";
+  }
+}
+const authHost = authHostname();
+const sharedAcwHosts =
+  authHost === "acw.rest" || authHost.endsWith(".acw.rest");
+const trustedOrigins = sharedAcwHosts
+  ? [
+      "https://acw.rest",
+      "https://www.acw.rest",
+      "https://accounts.acw.rest",
+      "https://dash.acw.rest",
+      "https://discordbot.acw.rest",
+    ]
+  : [
+      "http://localhost:3000",
+      "http://127.0.0.1:3000",
+      "http://accounts.localhost:3000",
+      "http://dash.localhost:3000",
+    ];
+const passkeyOrigins = sharedAcwHosts
+  ? ["https://acw.rest", "https://accounts.acw.rest", "https://dash.acw.rest"]
+  : [
+      "http://localhost:3000",
+      "http://127.0.0.1:3000",
+      "http://accounts.localhost:3000",
+      "http://dash.localhost:3000",
+    ];
+const discordProvider =
+  env.DISCORD_CLIENT_ID && env.DISCORD_CLIENT_SECRET
+    ? {
+        discord: {
+          clientId: env.DISCORD_CLIENT_ID,
+          clientSecret: env.DISCORD_CLIENT_SECRET,
+        },
+      }
+    : undefined;
 
 function verificationPurpose(token: string): "signup" | "email-change" {
   try {
@@ -61,7 +108,15 @@ export const auth = betterAuth({
   appName: "acw",
   baseURL: env.BETTER_AUTH_URL,
   secret: env.BETTER_AUTH_SECRET,
-  trustedOrigins: ["https://www.acw.rest"],
+  trustedOrigins,
+  socialProviders: discordProvider,
+  account: {
+    // Discord can omit email for phone-only accounts; linking is explicit from
+    // a signed-in, MFA-verified session so a different email is fine.
+    accountLinking: {
+      allowDifferentEmails: true,
+    },
+  },
   database: drizzleAdapter(authDb, {
     provider: "pg",
     schema: authSchema,
@@ -115,17 +170,30 @@ export const auth = betterAuth({
         defaultValue: false,
         input: false,
       },
+      stepUpAt: {
+        type: "date",
+        required: false,
+        input: false,
+      },
     },
   },
   databaseHooks: {
     session: {
       create: {
-        before: async (session, context) => ({
-          data: {
-            ...session,
-            mfaVerified: isMfaVerifiedSessionPath(context?.path),
-          },
-        }),
+        before: async (session, context) => {
+          const path = context?.path;
+          return {
+            data: {
+              ...session,
+              mfaVerified: isMfaVerifiedSessionPath(path),
+              // Only a fresh passkey assertion unlocks the step-up surfaces
+              // (accounts.acw.rest and dash.acw.rest).
+              stepUpAt: isPasskeySessionVerificationPath(path)
+                ? new Date()
+                : null,
+            },
+          };
+        },
       },
     },
   },
@@ -185,12 +253,17 @@ export const auth = betterAuth({
       // to client-supplied headers like x-forwarded-for.
       ipAddressHeaders: ["cf-connecting-ip"],
     },
+    crossSubDomainCookies: sharedAcwHosts
+      ? { enabled: true, domain: ".acw.rest" }
+      : { enabled: false },
   },
   plugins: [
     dash({
       apiKey: env.BETTER_AUTH_API_KEY,
     }),
     passkey({
+      rpID: sharedAcwHosts ? "acw.rest" : "localhost",
+      origin: passkeyOrigins,
       rpName: "acw",
       authenticatorSelection: {
         userVerification: "required",

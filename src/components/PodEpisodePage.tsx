@@ -3,11 +3,14 @@ import { For, NoHydration, Show, createMemo } from "solid-js";
 import {
   getPodEpisode,
   podEpisodeNeighbours,
+  podEpisodeState,
   podShow,
   type PodEpisode,
 } from "../lib/pod";
 import { ArrowLeft, ArrowUpRight } from "./Arrow";
 import { PodWordmark } from "./PodChrome";
+
+const DOCKET_NUMERALS = ["i", "ii", "iii", "iv", "v", "vi"] as const;
 
 function audioLabel(episode: PodEpisode): string {
   return `${episode.title} audio`;
@@ -23,8 +26,8 @@ export function EpisodeBody(props: { episode: PodEpisode }) {
             <div class="pod-audio-empty">
               <p class="pod-subhead caps">Audio</p>
               <p class="pod-fine">
-                Audio at launch. The transcript goes up with it, not a week
-                later.
+                The tape does not exist. When it does, it plays here, and the
+                transcript goes up with it, not a week later.
               </p>
             </div>
           }
@@ -65,26 +68,30 @@ export function EpisodeBody(props: { episode: PodEpisode }) {
         </section>
       </Show>
 
-      <Show when={(props.episode.points?.length ?? 0) > 0}>
+      <Show when={(props.episode.docket?.length ?? 0) > 0}>
         <section
           class="pod-episode-section"
-          aria-labelledby="pod-episode-points"
+          aria-labelledby="pod-episode-docket"
         >
-          <h2 id="pod-episode-points" class="pod-subhead caps">
-            In this {props.episode.kind === "trailer" ? "trailer" : "episode"}
+          <h2 id="pod-episode-docket" class="pod-subhead caps">
+            The paperwork
           </h2>
           <ol class="pod-points">
-            <For each={props.episode.points ?? []}>
-              {(point) => (
+            <For each={props.episode.docket ?? []}>
+              {(item, index) => (
                 <li class="pod-point">
-                  <span class="pod-rule-number caps">{point.number}</span>
-                  <p>
-                    <strong>{point.title}</strong> {point.body}
-                  </p>
+                  <span class="pod-rule-number caps">
+                    [{DOCKET_NUMERALS[index()] ?? index() + 1}]
+                  </span>
+                  <p>{item}</p>
                 </li>
               )}
             </For>
           </ol>
+          <p class="pod-fine pod-docket-note">
+            Full citations go up with the audio. We do not publish half a
+            citation.
+          </p>
         </section>
       </Show>
 
@@ -167,12 +174,8 @@ function EpisodePage(props: { slug: string }) {
                   <dd>[{current().tag}]</dd>
                 </div>
                 <div>
-                  <dt class="caps">Runtime</dt>
-                  <dd>{current().runtime}</dd>
-                </div>
-                <div>
                   <dt class="caps">Audio</dt>
-                  <dd>{current().audioUrl ? "Available" : "At launch"}</dd>
+                  <dd>{podEpisodeState(current())}</dd>
                 </div>
               </dl>
             </header>

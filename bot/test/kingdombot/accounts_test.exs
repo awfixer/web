@@ -1,0 +1,195 @@
+defmodule Kingdombot.AccountsTest do
+  use ExUnit.Case, async: true
+
+  import Bitwise
+
+  alias Kingdombot.Accounts
+
+  defp start_accounts(opts \\ []) do
+    name = :"accounts_#{System.unique_integer([:positive])}"
+    spec = Supervisor.child_spec({Accounts, Keyword.put(opts, :name, name)}, id: name)
+    start_supervised!(spec)
+    name
+  end
+
+  defp spotify_link(overrides \\ %{}) do
+    Map.merge(
+      %{
+        account_id: "spotify-user",
+        display_name: "Listener",
+        access_token: "access-secret",
+        refresh_token: "refresh-secret",
+        expires_at: 2_000_000_000,
+        scopes: "user-read-currently-playing",
+        linked_at: "2026-12-22T00:00:00Z"
+      },
+      overrides
+    )
+  end
+
+  describe "in-memory links" do
+    test "stores links per user and strips tokens from public links" do
+      accounts = start_accounts()
+
+      assert :ok = Accounts.put_link(42, :spotify, spotify_link(), accounts)
+
+      assert :ok =
+               Accounts.put_link(
+                 "42",
+                 :github,
+                 %{login: "octocat", name: "Octo", access_token: "gh-secret"},
+                 accounts
+               )
+
+      assert :ok =
+               Accounts.put_link(43, :spotify, spotify_link(%{display_name: "Other"}), accounts)
+
+      assert Accounts.get_links(42, accounts) == %{
+               spotify: %{
+                 account_id: "spotify-user",
+                 display_name: "Listener",
+                 expires_at: 2_000_000_000,
+                 scopes: "user-read-currently-playing",
+                 linked_at: "2026-12-22T00:00:00Z"
+               },
+               github: %{
+                 login: "octocat",
+                 name: "Octo"
+               }
+             }
+
+      assert {:ok, link} = Accounts.get_link("42", :spotify, accounts)
+      assert link.access_token == "access-secret"
+      assert link.refresh_token == "refresh-secret"
+
+      assert Accounts.get_links(43, accounts) |> Map.keys() == [:spotify]
+      assert Accounts.get_links(43, accounts)[:spotify][:display_name] == "Other"
+      assert Accounts.get_links(999, accounts) == %{}
+      assert Accounts.get_links(nil, accounts) == %{}
+      assert Accounts.get_link(999, :spotify, accounts) == :error
+      assert Accounts.count(accounts) == 3
+    end
+
+    test "updates existing links and reports missing links" do
+      accounts = start_accounts()
+      :ok = Accounts.put_link(42, :spotify, spotify_link(), accounts)
+
+      assert :ok =
+               Accounts.update_link(
+                 42,
+                 :spotify,
+                 %{access_token: "new-access", expires_at: 3_000_000_000},
+                 accounts
+               )
+
+      assert {:ok, link} = Accounts.get_link(42, :spotify, accounts)
+      assert link.access_token == "new-access"
+      assert link.refresh_token == "refresh-secret"
+      assert link.expires_at == 3_000_000_000
+
+      assert {:error, :not_found} =
+               Accounts.update_link(42, :github, %{access_token: "x"}, accounts)
+
+      assert {:error, :not_found} =
+               Accounts.update_link(999, :spotify, %{access_token: "x"}, accounts)
+    end
+
+    test "deletes links and removes empty users" do
+      accounts = start_accounts()
+      :ok = Accounts.put_link(42, :spotify, spotify_link(), accounts)
+      :ok = Accounts.put_link(42, :github, %{login: "octocat"}, accounts)
+
+      assert :ok = Accounts.delete_link(42, :spotify, accounts)
+      assert :ok = Accounts.delete_link(42, :spotify, accounts)
+      assert Accounts.get_links(42, accounts) == %{github: %{login: "octocat"}}
+      assert Accounts.count(accounts) == 1
+
+      assert :ok = Accounts.delete_link(42, :github, accounts)
+      assert Accounts.get_links(42, accounts) == %{}
+      assert Accounts.count(accounts) == 0
+      assert :ok = Accounts.delete_link(nil, :spotify, accounts)
+    end
+  end
+
+  describe "file persistence" do
+    test "persists links atomically with encrypted tokens and reloads them" do
+      file =
+        Path.join(
+          System.tmp_dir!(),
+          "kingdombot_accounts_#{System.unique_integer([:positive])}.json"
+        )
+
+      on_exit(fn ->
+        File.rm(file)
+        File.rm(file <> ".tmp")
+      end)
+
+      accounts = start_accounts(file: file)
+      :ok = Accounts.put_link(42, :spotify, spotify_link(), accounts)
+
+      contents = File.read!(file)
+      refute contents =~ "access-secret"
+      refute contents =~ "refresh-secret"
+      assert contents =~ "enc:v1:"
+      assert contents =~ ~s("spotify-user")
+
+      assert {:ok, %File.Stat{mode: mode}} = File.stat(file)
+      assert (mode &&& 0o777) == 0o600
+
+      reloaded = start_accounts(file: file)
+
+      assert {:ok, link} = Accounts.get_link(42, :spotify, reloaded)
+      assert link.access_token == "access-secret"
+      assert link.refresh_token == "refresh-secret"
+      assert link.display_name == "Listener"
+      assert link.expires_at == 2_000_000_000
+
+      assert Accounts.get_links(42, reloaded)[:spotify][:display_name] == "Listener"
+      :ok = Accounts.delete_link(42, :spotify, reloaded)
+      assert Accounts.get_links(42, start_accounts(file: file)) == %{}
+    end
+
+    test "ignores invalid files and unreadable provider entries without crashing" do
+      file =
+        Path.join(
+          System.tmp_dir!(),
+          "kingdombot_accounts_invalid_#{System.unique_integer([:positive])}.json"
+        )
+
+      on_exit(fn -> File.rm(file) end)
+
+      File.write!(file, "not json")
+      assert Accounts.count(start_accounts(file: file)) == 0
+
+      File.write!(
+        file,
+        Jason.encode!(%{
+          "users" => %{
+            "42" => %{
+              "spotify" => %{"display_name" => "Broken", "access_token" => "enc:v1:invalid"},
+              "github" => %{"login" => "octocat", "access_token" => nil, "unknown" => "ignored"},
+              "youtube" => %{"display_name" => "Ignored"}
+            }
+          }
+        })
+      )
+
+      accounts = start_accounts(file: file)
+
+      assert Accounts.get_link(42, :spotify, accounts) == :error
+      assert {:ok, %{login: "octocat"}} = Accounts.get_link(42, :github, accounts)
+      assert Accounts.get_links(42, accounts) == %{github: %{login: "octocat"}}
+    end
+
+    test "keeps working in memory when the file cannot be written" do
+      # Make the parent path a regular file so mkdir_p fails.
+      file_path = Path.join(System.tmp_dir!(), "blocked_#{System.unique_integer([:positive])}")
+      File.write!(file_path, "blocked")
+      on_exit(fn -> File.rm(file_path) end)
+
+      accounts = start_accounts(file: Path.join(file_path, "accounts.json"))
+      :ok = Accounts.put_link(42, :spotify, spotify_link(), accounts)
+      assert {:ok, _link} = Accounts.get_link(42, :spotify, accounts)
+    end
+  end
+end

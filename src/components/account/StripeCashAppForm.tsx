@@ -2,6 +2,8 @@ import { Show, createSignal, onCleanup } from "solid-js";
 import { env } from "virtual:solid-env/client";
 
 import { createPaymentMethodSetup } from "../../lib/account-actions";
+import { dashRedirectUrl } from "../../lib/hosts";
+import { currentHostname } from "../../lib/runtime-url";
 import { captureException } from "../../lib/sentry-client";
 import {
   loadStripe,
@@ -146,7 +148,7 @@ export default function StripeCashAppForm(props: {
       const setup = await createPaymentMethodSetup("cashapp");
       clientSecret = setup.clientSecret;
       const returnUrl = new URL(
-        "/account?payment_setup=cashapp",
+        `${dashRedirectUrl("/shop", currentHostname())}?payment_setup=cashapp`,
         window.location.origin,
       ).toString();
       const result = await stripe.confirmCashappSetup(

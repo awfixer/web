@@ -69,15 +69,29 @@ export function accountIsMfaVerified(input: {
   );
 }
 
-/** Only local, single-slash paths are accepted as post-MFA redirects. */
-export function safeRedirectTarget(value: unknown): string | undefined {
-  if (
-    typeof value === "string" &&
-    value.startsWith("/") &&
-    !value.startsWith("//") &&
-    !value.startsWith("/\\")
-  ) {
-    return value;
-  }
-  return undefined;
+export { safeRedirectTarget } from "./hosts";
+
+/**
+ * How long a fresh passkey assertion unlocks accounts.acw.rest and
+ * dash.acw.rest before the step-up challenge is required again.
+ */
+export const STEP_UP_MAX_AGE_MS = 15 * 60 * 1000;
+
+/**
+ * True when the session's last passkey assertion is recent enough for the
+ * sensitive subdomains. Missing, malformed, or future timestamps fail closed.
+ */
+export function hasFreshStepUp(
+  stepUpAt: unknown,
+  now: number = Date.now(),
+): boolean {
+  const time =
+    stepUpAt instanceof Date
+      ? stepUpAt.getTime()
+      : typeof stepUpAt === "string" || typeof stepUpAt === "number"
+        ? new Date(stepUpAt).getTime()
+        : Number.NaN;
+  if (!Number.isFinite(time)) return false;
+  const age = now - time;
+  return age >= -60_000 && age <= STEP_UP_MAX_AGE_MS;
 }

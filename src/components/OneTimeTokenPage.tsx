@@ -1,8 +1,10 @@
 import { Show, createSignal, onSettled } from "solid-js";
 
 import { authClient } from "../lib/auth-client";
+import { dashRedirectUrl } from "../lib/hosts";
 import { safeRedirectTarget } from "../lib/mfa";
 import { captureException } from "../lib/sentry-client";
+import { currentHostname } from "../lib/runtime-url";
 import AppLink from "./AppLink";
 import RouteStyles from "../lib/route-styles";
 import authCss from "../styles/auth.css?raw";
@@ -40,7 +42,9 @@ export default function OneTimeTokenPage(props: {
         return;
       }
       setStage("done");
-      const target = safeRedirectTarget(props.redirect) ?? "/account";
+      const target =
+        safeRedirectTarget(props.redirect) ??
+        dashRedirectUrl("/", currentHostname());
       window.location.assign(target);
     } catch (cause) {
       captureException(cause, {

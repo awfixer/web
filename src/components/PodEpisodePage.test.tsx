@@ -15,25 +15,41 @@ describe("<PodEpisodePage />", () => {
     expect(
       getByRole("heading", { level: 1, name: "The trailer" }),
     ).toBeInTheDocument();
-    expect(container.textContent).toContain("Audio at launch.");
+    expect(container.textContent).toContain("The tape does not exist.");
+    // The audio state appears once on the page, not in small print twice.
+    expect(container.textContent.match(/not out yet/g)).toHaveLength(1);
     expect(container.querySelector("audio")).toBeNull();
-    expect(container.querySelectorAll(".pod-point")).toHaveLength(3);
-
+    // The trailer does not give away its own structure.
     expect(
-      queryByRole("link", { name: /previous/i }),
+      getByRole("heading", { level: 2, name: "About this trailer" }),
+    ).toBeInTheDocument();
+    expect(
+      queryByRole("heading", { name: /In this trailer/i }),
     ).toBeNull();
+    expect(container.querySelectorAll(".pod-point")).toHaveLength(0);
+
+    expect(queryByRole("link", { name: /previous/i })).toBeNull();
     const next = getByRole("link", { name: /01 \/ next/i });
     expect(next).toHaveAttribute("href", "/pod/nobody-read-the-clause");
 
     expect(getByRole("link", { name: "Pod" })).toHaveAttribute("href", "/pod");
   });
 
-  test("renders an episode with previous and next links", () => {
-    const { getByRole } = renderEpisode("signed-twice");
+  test("renders an episode with its paperwork and previous and next links", () => {
+    const { getByRole, container } = renderEpisode("signed-twice");
 
     expect(
       getByRole("heading", { level: 1, name: "You can’t sue if you signed twice." }),
     ).toBeInTheDocument();
+
+    // The episode shows the documents it reads out loud.
+    expect(
+      getByRole("heading", { level: 2, name: "The paperwork" }),
+    ).toBeInTheDocument();
+    const docket = container.querySelectorAll(".pod-points .pod-point");
+    expect(docket).toHaveLength(3);
+    expect(container.textContent).toContain("The second signature.");
+
     expect(getByRole("link", { name: /01 \/ previous/i })).toHaveAttribute(
       "href",
       "/pod/nobody-read-the-clause",
@@ -56,6 +72,15 @@ describe("<PodEpisodePage />", () => {
     );
   });
 
+  test("renders the spec sheet without an invented runtime", () => {
+    const { container } = renderEpisode("the-apology-had-a-lawyer");
+    const meta = container.querySelector(".pod-episode-meta");
+    expect(meta?.textContent).toContain("Episode");
+    expect(meta?.textContent).toContain("[statement]");
+    expect(meta?.textContent).toContain("not out yet");
+    expect(meta?.textContent).not.toContain("Runtime");
+  });
+
   test("renders native audio and transcript sections when the data has them", () => {
     const { getByRole, container } = render(() => (
       <EpisodeBody
@@ -66,7 +91,6 @@ describe("<PodEpisodePage />", () => {
           title: "An episode with audio.",
           dek: "It has a player.",
           tag: "contract",
-          runtime: "30 min",
           audioUrl: "https://example.com/episode.mp3",
           about: ["About the episode."],
           transcript: [

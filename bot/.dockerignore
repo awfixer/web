@@ -1,0 +1,17 @@
+.dockerignore
+.env
+.env.*
+.git
+.elixir_ls
+.github
+.vscode
+/cover/
+/doc/
+/edge/
+/test/
+/tmp/
+/_build/
+/deps/
+*.ez
+erl_crash.dump
+.DS_Store

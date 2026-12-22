@@ -8,6 +8,7 @@ import { QueryClient, queryOptions } from "@tanstack/solid-query";
 
 import { flightGateSkips, serverQueryFn } from "./flight";
 import { getAccount } from "./account";
+import { getBotDashboard } from "./bot";
 import {
   getAccountAddresses,
   getAccountGiftCards,
@@ -37,6 +38,12 @@ export const usersQuery = () =>
 
 export const userQuery = (id: string) =>
   queryOptions({ queryKey: ["users", id], queryFn: () => getUser(id) });
+
+export const botDashboardQuery = () =>
+  queryOptions({
+    queryKey: ["bot", "dashboard"],
+    ...serverQueryFn(getBotDashboard),
+  });
 
 export const accountQuery = () =>
   queryOptions({

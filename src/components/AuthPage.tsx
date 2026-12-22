@@ -1,12 +1,13 @@
 import { For, Show, createMemo, createSignal, onSettled } from "solid-js";
 import { useQueryClient } from "@tanstack/solid-query";
-import { useNavigate } from "@tanstack/solid-router";
 
 import { authClient } from "../lib/auth-client";
+import { dashHref, siteHref } from "../lib/hosts";
 import { checkPasswordBreached } from "../lib/hibp";
 import { captureException, setSentryUser } from "../lib/sentry-client";
 import { safeRedirectTarget } from "../lib/mfa";
 import { navItems } from "../lib/nav";
+import { currentHostname } from "../lib/runtime-url";
 import TurnstileWidget from "./TurnstileWidget";
 import AppLink from "./AppLink";
 import RouteStyles from "../lib/route-styles";
@@ -151,7 +152,12 @@ function SignupSuccess(props: { email: string; redirect?: string }) {
       </Show>
       <p class="auth-switch">
         Already verified?{" "}
-        <AppLink to="/login" search={{ redirect: props.redirect ?? "/account" }}>
+        <AppLink
+          to="/login"
+          search={{
+            redirect: props.redirect ?? dashHref("/", currentHostname()),
+          }}
+        >
           Sign in
         </AppLink>
       </p>
@@ -160,7 +166,6 @@ function SignupSuccess(props: { email: string; redirect?: string }) {
 }
 
 export default function AuthPage(props: { mode: AuthMode; redirect?: string }) {
-  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const isSignup = createMemo(() => props.mode === "signup");
   const redirectTarget = () => safeRedirectTarget(props.redirect);
@@ -378,7 +383,10 @@ export default function AuthPage(props: { mode: AuthMode; redirect?: string }) {
       if (target) {
         window.location.assign(target);
       } else {
-        navigate({ to: "/" });
+        const dash = dashHref("/", currentHostname());
+        window.location.assign(
+          new URL(dash, window.location.origin).toString(),
+        );
       }
     } catch (cause) {
       captureException(cause, {
@@ -654,7 +662,7 @@ export default function AuthPage(props: { mode: AuthMode; redirect?: string }) {
               <span class="sr-only"> (opens in a new tab)</span>
             </a>
             {" / "}
-            <AppLink to="/legal">Legal</AppLink>
+            <a href={siteHref("/legal", currentHostname())}>Legal</a>
           </footer>
         </section>
 

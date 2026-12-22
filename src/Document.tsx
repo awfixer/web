@@ -4,6 +4,7 @@ import { HydrationScript, getRequestEvent } from "@solidjs/web";
 
 import { appCss, routeCss, themeScript } from "virtual:document-assets";
 
+import { dashPublicToInternal, surfaceForHost } from "./lib/hosts";
 import { routeCssKey } from "./lib/route-css";
 
 // The document shell (the index.html replacement), picked up by the
@@ -23,7 +24,14 @@ export default function Document(props: ParentProps) {
   if (import.meta.env.SSR) {
     const event = getRequestEvent();
     if (event) {
-      routeKey = routeCssKey(new URL(event.request.url).pathname);
+      const url = new URL(event.request.url);
+      const pathname =
+        surfaceForHost(url.hostname) === "dash" &&
+        url.pathname !== "/dash" &&
+        !url.pathname.startsWith("/dash/")
+          ? dashPublicToInternal(url.pathname)
+          : url.pathname;
+      routeKey = routeCssKey(pathname);
       if (routeKey) routeStyle = routeCss[routeKey] ?? "";
     }
   }
