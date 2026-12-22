@@ -1,4 +1,4 @@
-import { requireVerifiedAccount } from "../server/account";
+import { requireStepUpAccount } from "../server/account";
 import {
   createAccountAddress as createAddress,
   createAccountPaymentMethodSetup,
@@ -39,7 +39,7 @@ export async function createAccountAddress(
   input: AccountAddressInput,
 ): Promise<AccountAddressesView> {
   "use server";
-  return createAddress(await requireVerifiedAccount(), input);
+  return createAddress(await requireStepUpAccount(), input);
 }
 
 export async function updateAccountAddress(
@@ -48,7 +48,7 @@ export async function updateAccountAddress(
 ): Promise<AccountAddressesView> {
   "use server";
   return updateAddress(
-    await requireVerifiedAccount(),
+    await requireStepUpAccount(),
     requireAddressId(addressId),
     input,
   );
@@ -59,7 +59,7 @@ export async function deleteAccountAddress(
 ): Promise<AccountAddressesView> {
   "use server";
   return deleteAddress(
-    await requireVerifiedAccount(),
+    await requireStepUpAccount(),
     requireAddressId(addressId),
   );
 }
@@ -71,7 +71,7 @@ export async function createPaymentMethodSetup(
 }> {
   "use server";
   return createAccountPaymentMethodSetup(
-    await requireVerifiedAccount(),
+    await requireStepUpAccount(),
     requirePaymentMethodSetupType(type),
   );
 }
@@ -81,7 +81,7 @@ export async function deleteAccountPaymentMethodAction(
 ): Promise<AccountPaymentMethodsView> {
   "use server";
   return deleteAccountPaymentMethod(
-    await requireVerifiedAccount(),
+    await requireStepUpAccount(),
     requirePaymentMethodId(paymentMethodId),
   );
 }
@@ -91,7 +91,7 @@ export async function setDefaultAccountPaymentMethodAction(
 ): Promise<AccountPaymentMethodsView> {
   "use server";
   return setDefaultAccountPaymentMethod(
-    await requireVerifiedAccount(),
+    await requireStepUpAccount(),
     requirePaymentMethodId(paymentMethodId),
   );
 }

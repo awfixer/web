@@ -1,7 +1,7 @@
 import aboutMarkdown from "../../content/about.md?raw";
 import { parseMarkdown } from "./markdown";
 import { places } from "./places";
-import { podEpisodes } from "./pod";
+import { podEpisodeState, podEpisodes } from "./pod";
 import type { ShopProduct } from "./shop-types";
 
 export interface SiteIndexEntry {
@@ -101,7 +101,7 @@ const podSection: SiteIndexSection = {
     title: `${episode.number} / ${episode.title}`,
     href: `/pod/${episode.slug}`,
     description: episode.dek,
-    tag: episode.kind === "trailer" ? episode.tag : episode.runtime,
+    tag: podEpisodeState(episode),
   })),
 };
 
@@ -123,26 +123,26 @@ const accountSection: SiteIndexSection = {
   description: "Sign-in and account-gated pages.",
   entries: [
     {
-      title: "Account",
-      href: "/account",
+      title: "Dashboard",
+      href: "https://dash.acw.rest/",
       description:
-        "manage your profile, email verification, security, API keys, JWTs, one-time sign-in links, notification preferences, store credit, orders, addresses, saved cards, Cash App Pay, subscriptions, and gift cards.",
+        "manage your profile, email verification, security, API keys, JWTs, one-time sign-in links, notification preferences, store credit, orders, addresses, saved cards, Cash App Pay, subscriptions, gift cards, and Kingdombot connections.",
     },
     {
       title: "Sign in",
-      href: "/login",
+      href: "https://accounts.acw.rest/login",
       description:
         "sign in with email and password or a passkey; protected by turnstile and passkey MFA.",
     },
     {
       title: "Device authorization",
-      href: "/device",
+      href: "https://accounts.acw.rest/device",
       description:
         "approve or deny a CLI or app sign-in request with a device code.",
     },
     {
       title: "Sign up",
-      href: "/signup",
+      href: "https://accounts.acw.rest/signup",
       description: "create an acw account.",
     },
     {

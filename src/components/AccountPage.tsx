@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/solid-query";
 import { useNavigate } from "@tanstack/solid-router";
 
 import { authClient } from "../lib/auth-client";
+import { dashRedirectUrl, loginHref, siteHref } from "../lib/hosts";
 import {
   defaultNotificationPreferences,
   updateNotificationPreferences,
@@ -12,9 +13,9 @@ import {
   accountQuery,
   notificationPreferencesQuery,
 } from "../lib/queries";
+import { currentHostname, currentPublicUrl } from "../lib/runtime-url";
 import { captureException } from "../lib/sentry-client";
 import { syncSentryUser } from "../lib/sentry";
-import AppLink from "./AppLink";
 import RouteStyles from "../lib/route-styles";
 import AdminPanel from "./account/AdminPanel";
 import AddressesPanel from "./account/AddressesPanel";
@@ -199,18 +200,30 @@ function NotificationForm(props: { preferences: NotificationPreferences }) {
   );
 }
 
+export type AccountSection =
+  | "shop"
+  | "notifications"
+  | "security"
+  | "developer"
+  | "admin";
+
 function AccountContent(props: {
   verified?: string;
   error?: string;
   emailChanged?: string;
   paymentSetupType?: string;
   paymentSetupStatus?: string;
+  section?: AccountSection;
 }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const account = useQuery(accountQuery);
   const preferences = useQuery(notificationPreferencesQuery);
   syncSentryUser(() => account.data);
+  const section = () => props.section;
+  const show = (target: AccountSection) =>
+    !section() || section() === target;
+  const host = () => currentHostname();
 
   const [emailChangeSent, setEmailChangeSent] = createSignal<string | null>(
     null,
@@ -239,7 +252,7 @@ function AccountContent(props: {
     mutationFn: async (newEmail: string) => {
       const result = await authClient.changeEmail({
         newEmail,
-        callbackURL: "/account?emailChanged=1",
+        callbackURL: `${dashRedirectUrl("/security", host())}?emailChanged=1`,
       });
       if (result.error) {
         throw new Error(result.error.message || "Could not change your email.");
@@ -298,7 +311,11 @@ function AccountContent(props: {
       queryClient.removeQueries({ queryKey: ["account"] });
       queryClient.setQueryData(accountQuery().queryKey, null);
       queryClient.removeQueries({ queryKey: ["shop", "cart"] });
-      navigate({ to: "/" });
+      if (typeof window !== "undefined") {
+        window.location.assign(siteHref("/", host()));
+      } else {
+        navigate({ to: "/" });
+      }
     } catch (cause) {
       captureException(cause, {
         tags: { area: "auth", operation: "signOut" },
@@ -329,7 +346,11 @@ function AccountContent(props: {
         return;
       }
       queryClient.clear();
-      navigate({ to: "/" });
+      if (typeof window !== "undefined") {
+        window.location.assign(siteHref("/", host()));
+      } else {
+        navigate({ to: "/" });
+      }
     } catch (cause) {
       captureException(cause, {
         tags: { area: "auth", operation: "deleteAccount" },
@@ -348,10 +369,7 @@ function AccountContent(props: {
       fallback={
         <p class="shop-status">
           Your session ended.{" "}
-          <AppLink to="/login" search={{ redirect: "/account" }}>
-            Sign in again
-          </AppLink>
-          .
+          <a href={loginHref(currentPublicUrl(), host())}>Sign in again</a>.
         </p>
       }
     >
@@ -375,6 +393,7 @@ function AccountContent(props: {
             )}
           </Show>
 
+          <Show when={show("shop")}>
           <section class="account-band" aria-labelledby="account-shop">
             <header class="account-band-head">
               <h2 id="account-shop">Shop</h2>
@@ -391,12 +410,22 @@ function AccountContent(props: {
               <GiftCardsPanel />
             </div>
           </section>
+          </Show>
 
           <section class="account-band" aria-labelledby="account-settings">
             <header class="account-band-head">
-              <h2 id="account-settings">Account settings</h2>
+              <h2 id="account-settings">
+                {section() === "notifications"
+                  ? "Notifications"
+                  : section() === "developer"
+                    ? "Developer"
+                    : section() === "security"
+                      ? "Security"
+                      : "Account settings"}
+              </h2>
             </header>
             <div class="account-layout">
+          <Show when={show("security")}>
             <section class="account-panel" aria-labelledby="account-profile">
               <header class="account-panel-head">
                 <h3 id="account-profile">Profile</h3>
@@ -474,7 +503,9 @@ function AccountContent(props: {
                 </div>
               </form>
             </section>
+          </Show>
 
+          <Show when={show("security")}>
             <section class="account-panel" aria-labelledby="account-email">
               <header class="account-panel-head">
                 <h3 id="account-email">Email address</h3>
@@ -530,7 +561,9 @@ function AccountContent(props: {
                 </div>
               </form>
             </section>
+          </Show>
 
+          <Show when={show("notifications")}>
             <section class="account-panel" aria-labelledby="account-notifications">
               <header class="account-panel-head">
                 <h3 id="account-notifications">Notifications</h3>
@@ -555,7 +588,9 @@ function AccountContent(props: {
                 )}
               </Show>
             </section>
+          </Show>
 
+          <Show when={show("security")}>
             <section class="account-panel" aria-labelledby="account-security">
               <header class="account-panel-head">
                 <h3 id="account-security">Security</h3>
@@ -624,13 +659,15 @@ function AccountContent(props: {
                 </div>
               </form>
             </section>
+          </Show>
 
-            <PasskeysPanel />
+            <Show when={show("security")}><PasskeysPanel /></Show>
 
-            <DeveloperPanel />
+            <Show when={show("developer")}><DeveloperPanel /></Show>
 
-            <OneTimeTokenPanel />
+            <Show when={show("developer")}><OneTimeTokenPanel /></Show>
 
+          <Show when={show("security")}>
             <section class="account-panel" aria-labelledby="account-support">
               <header class="account-panel-head">
                 <h3 id="account-support">Support</h3>
@@ -639,11 +676,13 @@ function AccountContent(props: {
                 Open a support ticket and follow replies from acw in one
                 thread.
               </p>
-              <AppLink to="/support" class="account-button">
+              <a href={siteHref("/support", host())} class="account-button">
                 Open support
-              </AppLink>
+              </a>
             </section>
+          </Show>
 
+          <Show when={show("security")}>
             <section class="account-panel" aria-labelledby="account-session">
               <header class="account-panel-head">
                 <h3 id="account-session">Session</h3>
@@ -660,7 +699,9 @@ function AccountContent(props: {
                 {signOutPending() ? "Signing out…" : "Sign out"}
               </button>
             </section>
+          </Show>
 
+          <Show when={show("security")}>
             <section
               class="account-panel account-panel-danger"
               aria-labelledby="account-delete"
@@ -712,10 +753,12 @@ function AccountContent(props: {
                 </div>
               </form>
             </section>
+          </Show>
             </div>
           </section>
 
-          <Show when={current().isAdmin}>
+          <Show when={show("admin")}>
+          <Show when={current().isAdmin} fallback={<p class="shop-status">Admins only.</p>}>
             <section class="account-band" aria-labelledby="account-admin-band">
               <header class="account-band-head">
                 <h2 id="account-admin-band">Administration</h2>
@@ -724,6 +767,7 @@ function AccountContent(props: {
                 <AdminPanel currentUserId={current().id} />
               </div>
             </section>
+          </Show>
           </Show>
         </>
       )}
@@ -737,17 +781,41 @@ export default function AccountPage(props: {
   emailChanged?: string;
   paymentSetupType?: string;
   paymentSetupStatus?: string;
+  section?: AccountSection;
 }) {
+  const title = () =>
+    props.section === "shop"
+      ? "Shop"
+      : props.section === "notifications"
+        ? "Notifications"
+        : props.section === "developer"
+          ? "Developer"
+          : props.section === "security"
+            ? "Security"
+            : props.section === "admin"
+              ? "Administration"
+              : "Your account";
+  const lede = () =>
+    props.section === "shop"
+      ? "Store credit, orders, addresses, payment methods, subscriptions, and gift cards."
+      : props.section === "notifications"
+        ? "Optional email updates — transactional account and order mail is always sent."
+        : props.section === "developer"
+          ? "API keys, JWTs, and one-time sign-in links."
+          : props.section === "security"
+            ? "Profile, email, passkeys, password, sessions, and account deletion."
+            : props.section === "admin"
+              ? "User administration for account admins."
+              : "Store credit, orders, addresses, payment methods, subscriptions, gift cards, and account settings.";
   return (
     <main class="account-page">
       <RouteStyles id="account" css={accountCss} />
       <header class="shop-header">
-        <p class="shop-kicker caps">Account</p>
-        <h1>Your account</h1>
-        <p class="shop-lede">
-          Store credit, orders, addresses, payment methods, subscriptions, gift
-          cards, and account settings.
+        <p class="shop-kicker caps">
+          {props.section ? `Dashboard / ${props.section}` : "Account"}
         </p>
+        <h1>{title()}</h1>
+        <p class="shop-lede">{lede()}</p>
       </header>
       <Loading fallback={<p class="shop-status">Loading your account…</p>}>
         <AccountContent
@@ -756,6 +824,7 @@ export default function AccountPage(props: {
           emailChanged={props.emailChanged}
           paymentSetupType={props.paymentSetupType}
           paymentSetupStatus={props.paymentSetupStatus}
+          section={props.section}
         />
       </Loading>
     </main>

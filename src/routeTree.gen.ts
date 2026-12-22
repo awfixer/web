@@ -14,6 +14,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AccountRouteImport } from './routes/account'
 import { Route as CartRouteImport } from './routes/cart'
 import { Route as CreditsRouteImport } from './routes/credits'
+import { Route as DashRouteImport } from './routes/dash'
 import { Route as DeviceRouteImport } from './routes/device'
 import { Route as LegalRouteImport } from './routes/legal'
 import { Route as LoginRouteImport } from './routes/login'
@@ -29,6 +30,14 @@ import { Route as SupportRouteImport } from './routes/support'
 import { Route as ThingsRouteImport } from './routes/things'
 import { Route as UsersRouteImport } from './routes/users'
 import { Route as WhoRouteImport } from './routes/who'
+import { Route as DashIndexRouteImport } from './routes/dash.index'
+import { Route as DashAdminRouteImport } from './routes/dash.admin'
+import { Route as DashBotRouteImport } from './routes/dash.bot'
+import { Route as DashConnectionsRouteImport } from './routes/dash.connections'
+import { Route as DashDeveloperRouteImport } from './routes/dash.developer'
+import { Route as DashNotificationsRouteImport } from './routes/dash.notifications'
+import { Route as DashSecurityRouteImport } from './routes/dash.security'
+import { Route as DashShopRouteImport } from './routes/dash.shop'
 import { Route as LegalIndexRouteImport } from './routes/legal.index'
 import { Route as LegalSlugRouteImport } from './routes/legal.$slug'
 import { Route as NoiseIndexRouteImport } from './routes/noise.index'
@@ -66,6 +75,11 @@ const CartRoute = CartRouteImport.update({
 const CreditsRoute = CreditsRouteImport.update({
   id: '/credits',
   path: '/credits',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DashRoute = DashRouteImport.update({
+  id: '/dash',
+  path: '/dash',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DeviceRoute = DeviceRouteImport.update({
@@ -143,6 +157,46 @@ const WhoRoute = WhoRouteImport.update({
   path: '/who',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DashIndexRoute = DashIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => DashRoute,
+} as any)
+const DashAdminRoute = DashAdminRouteImport.update({
+  id: '/admin',
+  path: '/admin',
+  getParentRoute: () => DashRoute,
+} as any)
+const DashBotRoute = DashBotRouteImport.update({
+  id: '/bot',
+  path: '/bot',
+  getParentRoute: () => DashRoute,
+} as any)
+const DashConnectionsRoute = DashConnectionsRouteImport.update({
+  id: '/connections',
+  path: '/connections',
+  getParentRoute: () => DashRoute,
+} as any)
+const DashDeveloperRoute = DashDeveloperRouteImport.update({
+  id: '/developer',
+  path: '/developer',
+  getParentRoute: () => DashRoute,
+} as any)
+const DashNotificationsRoute = DashNotificationsRouteImport.update({
+  id: '/notifications',
+  path: '/notifications',
+  getParentRoute: () => DashRoute,
+} as any)
+const DashSecurityRoute = DashSecurityRouteImport.update({
+  id: '/security',
+  path: '/security',
+  getParentRoute: () => DashRoute,
+} as any)
+const DashShopRoute = DashShopRouteImport.update({
+  id: '/shop',
+  path: '/shop',
+  getParentRoute: () => DashRoute,
+} as any)
 const LegalIndexRoute = LegalIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -214,6 +268,7 @@ export interface FileRoutesByFullPath {
   '/account': typeof AccountRoute
   '/cart': typeof CartRoute
   '/credits': typeof CreditsRoute
+  '/dash': typeof DashRouteWithChildren
   '/device': typeof DeviceRoute
   '/index': typeof Char91indexChar93Route
   '/legal': typeof LegalRouteWithChildren
@@ -230,12 +285,20 @@ export interface FileRoutesByFullPath {
   '/things': typeof ThingsRoute
   '/users': typeof UsersRouteWithChildren
   '/who': typeof WhoRoute
+  '/dash/admin': typeof DashAdminRoute
+  '/dash/bot': typeof DashBotRoute
+  '/dash/connections': typeof DashConnectionsRoute
+  '/dash/developer': typeof DashDeveloperRoute
+  '/dash/notifications': typeof DashNotificationsRoute
+  '/dash/security': typeof DashSecurityRoute
+  '/dash/shop': typeof DashShopRoute
   '/legal/$slug': typeof LegalSlugRoute
   '/noise/$slug': typeof NoiseSlugRoute
   '/pages/$slug': typeof PagesSlugRoute
   '/places/$place': typeof PlacesPlaceRoute
   '/pod/$slug': typeof PodSlugRoute
   '/users/$id': typeof UsersIdRoute
+  '/dash/': typeof DashIndexRoute
   '/legal/': typeof LegalIndexRoute
   '/noise/': typeof NoiseIndexRoute
   '/pages/': typeof PagesIndexRoute
@@ -259,12 +322,20 @@ export interface FileRoutesByTo {
   '/things': typeof ThingsRoute
   '/users': typeof UsersRouteWithChildren
   '/who': typeof WhoRoute
+  '/dash/admin': typeof DashAdminRoute
+  '/dash/bot': typeof DashBotRoute
+  '/dash/connections': typeof DashConnectionsRoute
+  '/dash/developer': typeof DashDeveloperRoute
+  '/dash/notifications': typeof DashNotificationsRoute
+  '/dash/security': typeof DashSecurityRoute
+  '/dash/shop': typeof DashShopRoute
   '/legal/$slug': typeof LegalSlugRoute
   '/noise/$slug': typeof NoiseSlugRoute
   '/pages/$slug': typeof PagesSlugRoute
   '/places/$place': typeof PlacesPlaceRoute
   '/pod/$slug': typeof PodSlugRoute
   '/users/$id': typeof UsersIdRoute
+  '/dash': typeof DashIndexRoute
   '/legal': typeof LegalIndexRoute
   '/noise': typeof NoiseIndexRoute
   '/pages': typeof PagesIndexRoute
@@ -279,6 +350,7 @@ export interface FileRoutesById {
   '/account': typeof AccountRoute
   '/cart': typeof CartRoute
   '/credits': typeof CreditsRoute
+  '/dash': typeof DashRouteWithChildren
   '/device': typeof DeviceRoute
   '/index': typeof Char91indexChar93Route
   '/legal': typeof LegalRouteWithChildren
@@ -295,12 +367,20 @@ export interface FileRoutesById {
   '/things': typeof ThingsRoute
   '/users': typeof UsersRouteWithChildren
   '/who': typeof WhoRoute
+  '/dash/admin': typeof DashAdminRoute
+  '/dash/bot': typeof DashBotRoute
+  '/dash/connections': typeof DashConnectionsRoute
+  '/dash/developer': typeof DashDeveloperRoute
+  '/dash/notifications': typeof DashNotificationsRoute
+  '/dash/security': typeof DashSecurityRoute
+  '/dash/shop': typeof DashShopRoute
   '/legal/$slug': typeof LegalSlugRoute
   '/noise/$slug': typeof NoiseSlugRoute
   '/pages/$slug': typeof PagesSlugRoute
   '/places/$place': typeof PlacesPlaceRoute
   '/pod/$slug': typeof PodSlugRoute
   '/users/$id': typeof UsersIdRoute
+  '/dash/': typeof DashIndexRoute
   '/legal/': typeof LegalIndexRoute
   '/noise/': typeof NoiseIndexRoute
   '/pages/': typeof PagesIndexRoute
@@ -316,6 +396,7 @@ export interface FileRouteTypes {
     | '/account'
     | '/cart'
     | '/credits'
+    | '/dash'
     | '/device'
     | '/index'
     | '/legal'
@@ -332,12 +413,20 @@ export interface FileRouteTypes {
     | '/things'
     | '/users'
     | '/who'
+    | '/dash/admin'
+    | '/dash/bot'
+    | '/dash/connections'
+    | '/dash/developer'
+    | '/dash/notifications'
+    | '/dash/security'
+    | '/dash/shop'
     | '/legal/$slug'
     | '/noise/$slug'
     | '/pages/$slug'
     | '/places/$place'
     | '/pod/$slug'
     | '/users/$id'
+    | '/dash/'
     | '/legal/'
     | '/noise/'
     | '/pages/'
@@ -361,12 +450,20 @@ export interface FileRouteTypes {
     | '/things'
     | '/users'
     | '/who'
+    | '/dash/admin'
+    | '/dash/bot'
+    | '/dash/connections'
+    | '/dash/developer'
+    | '/dash/notifications'
+    | '/dash/security'
+    | '/dash/shop'
     | '/legal/$slug'
     | '/noise/$slug'
     | '/pages/$slug'
     | '/places/$place'
     | '/pod/$slug'
     | '/users/$id'
+    | '/dash'
     | '/legal'
     | '/noise'
     | '/pages'
@@ -380,6 +477,7 @@ export interface FileRouteTypes {
     | '/account'
     | '/cart'
     | '/credits'
+    | '/dash'
     | '/device'
     | '/index'
     | '/legal'
@@ -396,12 +494,20 @@ export interface FileRouteTypes {
     | '/things'
     | '/users'
     | '/who'
+    | '/dash/admin'
+    | '/dash/bot'
+    | '/dash/connections'
+    | '/dash/developer'
+    | '/dash/notifications'
+    | '/dash/security'
+    | '/dash/shop'
     | '/legal/$slug'
     | '/noise/$slug'
     | '/pages/$slug'
     | '/places/$place'
     | '/pod/$slug'
     | '/users/$id'
+    | '/dash/'
     | '/legal/'
     | '/noise/'
     | '/pages/'
@@ -416,6 +522,7 @@ export interface RootRouteChildren {
   AccountRoute: typeof AccountRoute
   CartRoute: typeof CartRoute
   CreditsRoute: typeof CreditsRoute
+  DashRoute: typeof DashRouteWithChildren
   DeviceRoute: typeof DeviceRoute
   Char91indexChar93Route: typeof Char91indexChar93Route
   LegalRoute: typeof LegalRouteWithChildren
@@ -469,6 +576,13 @@ declare module '@tanstack/solid-router' {
       path: '/credits'
       fullPath: '/credits'
       preLoaderRoute: typeof CreditsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/dash': {
+      id: '/dash'
+      path: '/dash'
+      fullPath: '/dash'
+      preLoaderRoute: typeof DashRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/device': {
@@ -576,6 +690,62 @@ declare module '@tanstack/solid-router' {
       preLoaderRoute: typeof WhoRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/dash/': {
+      id: '/dash/'
+      path: '/'
+      fullPath: '/dash/'
+      preLoaderRoute: typeof DashIndexRouteImport
+      parentRoute: typeof DashRoute
+    }
+    '/dash/admin': {
+      id: '/dash/admin'
+      path: '/admin'
+      fullPath: '/dash/admin'
+      preLoaderRoute: typeof DashAdminRouteImport
+      parentRoute: typeof DashRoute
+    }
+    '/dash/bot': {
+      id: '/dash/bot'
+      path: '/bot'
+      fullPath: '/dash/bot'
+      preLoaderRoute: typeof DashBotRouteImport
+      parentRoute: typeof DashRoute
+    }
+    '/dash/connections': {
+      id: '/dash/connections'
+      path: '/connections'
+      fullPath: '/dash/connections'
+      preLoaderRoute: typeof DashConnectionsRouteImport
+      parentRoute: typeof DashRoute
+    }
+    '/dash/developer': {
+      id: '/dash/developer'
+      path: '/developer'
+      fullPath: '/dash/developer'
+      preLoaderRoute: typeof DashDeveloperRouteImport
+      parentRoute: typeof DashRoute
+    }
+    '/dash/notifications': {
+      id: '/dash/notifications'
+      path: '/notifications'
+      fullPath: '/dash/notifications'
+      preLoaderRoute: typeof DashNotificationsRouteImport
+      parentRoute: typeof DashRoute
+    }
+    '/dash/security': {
+      id: '/dash/security'
+      path: '/security'
+      fullPath: '/dash/security'
+      preLoaderRoute: typeof DashSecurityRouteImport
+      parentRoute: typeof DashRoute
+    }
+    '/dash/shop': {
+      id: '/dash/shop'
+      path: '/shop'
+      fullPath: '/dash/shop'
+      preLoaderRoute: typeof DashShopRouteImport
+      parentRoute: typeof DashRoute
+    }
     '/legal/': {
       id: '/legal/'
       path: '/'
@@ -670,6 +840,30 @@ declare module '@tanstack/solid-router' {
   }
 }
 
+interface DashRouteChildren {
+  DashAdminRoute: typeof DashAdminRoute
+  DashBotRoute: typeof DashBotRoute
+  DashConnectionsRoute: typeof DashConnectionsRoute
+  DashDeveloperRoute: typeof DashDeveloperRoute
+  DashNotificationsRoute: typeof DashNotificationsRoute
+  DashSecurityRoute: typeof DashSecurityRoute
+  DashShopRoute: typeof DashShopRoute
+  DashIndexRoute: typeof DashIndexRoute
+}
+
+const DashRouteChildren: DashRouteChildren = {
+  DashAdminRoute: DashAdminRoute,
+  DashBotRoute: DashBotRoute,
+  DashConnectionsRoute: DashConnectionsRoute,
+  DashDeveloperRoute: DashDeveloperRoute,
+  DashNotificationsRoute: DashNotificationsRoute,
+  DashSecurityRoute: DashSecurityRoute,
+  DashShopRoute: DashShopRoute,
+  DashIndexRoute: DashIndexRoute,
+}
+
+const DashRouteWithChildren = DashRoute._addFileChildren(DashRouteChildren)
+
 interface LegalRouteChildren {
   LegalSlugRoute: typeof LegalSlugRoute
   LegalIndexRoute: typeof LegalIndexRoute
@@ -758,6 +952,7 @@ const rootRouteChildren: RootRouteChildren = {
   AccountRoute: AccountRoute,
   CartRoute: CartRoute,
   CreditsRoute: CreditsRoute,
+  DashRoute: DashRouteWithChildren,
   DeviceRoute: DeviceRoute,
   Char91indexChar93Route: Char91indexChar93Route,
   LegalRoute: LegalRouteWithChildren,

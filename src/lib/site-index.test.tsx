@@ -22,10 +22,10 @@ describe("site index", () => {
       "- [Pod](https://acw.rest/pod): [the podcast]: a show about the fine print, the paperwork that takes rights away, and the people who walked away clean.",
     );
     expect(text).toContain(
-      "- [00 / The trailer](https://acw.rest/pod/trailer): Two minutes and eight seconds. The argument in one go. (trailer)",
+      "- [00 / The trailer](https://acw.rest/pod/trailer): Two minutes and eight seconds. The argument in one go. (not out yet)",
     );
     expect(text).toContain(
-      "- [01 / Nobody read the clause. Everybody agreed to it.](https://acw.rest/pod/nobody-read-the-clause): A rental agreement that gave away rather more than the deposit. (52 min)",
+      "- [01 / Nobody read the clause. Everybody agreed to it.](https://acw.rest/pod/nobody-read-the-clause): A rental agreement that gave away rather more than the deposit. (not out yet)",
     );
     expect(text).toContain(
       "- [4chan](https://acw.rest/places/4chan): 4chan is the origin of all internet culture. (website)",

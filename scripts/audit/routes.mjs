@@ -13,14 +13,14 @@ const CORE_ROUTES = [
   "/index",
   "/who",
   "/credits",
-  "/users",
-  "/users/1",
+  "/pod",
 ];
 
 const SKIP_PATHS = new Set([
   "/account",
   "/cart",
   "/support",
+  "/dash",
   "/llms.txt",
   "/robots.txt",
   "/favicon.ico",
@@ -57,7 +57,13 @@ export async function discoverRoutes(baseUrl) {
             isLoopbackHost(base.hostname);
           if (url.origin !== origin && !sameLoopback) continue;
           const path = normalizePath(url.pathname);
-          if (SKIP_PATHS.has(path) || path.startsWith("/assets/")) continue;
+          if (
+            SKIP_PATHS.has(path) ||
+            path.startsWith("/assets/") ||
+            path.startsWith("/dash/")
+          ) {
+            continue;
+          }
           routes.add(path);
         } catch {
           // Ignore malformed links in generated content.

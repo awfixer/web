@@ -24,6 +24,8 @@ const account: Account = {
   email: "ada@example.com",
   emailVerified: true,
   mfaVerified: true,
+    stepUpAt: null,
+    stepUpFresh: true,
   role: "user",
   isAdmin: false,
   passkeys: [

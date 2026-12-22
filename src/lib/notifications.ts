@@ -1,6 +1,6 @@
 import { GET } from "@solidjs/web/server-functions";
 
-import { requireAccount } from "../server/account";
+import { requireStepUpAccount } from "../server/account";
 import {
   findNotificationPreferences,
   upsertNotificationPreferences,
@@ -25,7 +25,7 @@ function toBoolean(value: unknown, fallback: boolean): boolean {
 export const getNotificationPreferences = GET(
   async (): Promise<NotificationPreferences> => {
     "use server";
-    const account = await requireAccount();
+    const account = await requireStepUpAccount();
     return (
       (await findNotificationPreferences(account.id)) ??
       defaultNotificationPreferences
@@ -39,7 +39,7 @@ export async function updateNotificationPreferences(input: {
   podUpdates: boolean;
 }): Promise<NotificationPreferences> {
   "use server";
-  const account = await requireAccount();
+  const account = await requireStepUpAccount();
   const preferences: NotificationPreferences = {
     productUpdates: toBoolean(
       input?.productUpdates,

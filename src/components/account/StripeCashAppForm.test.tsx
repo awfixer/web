@@ -77,7 +77,7 @@ describe("<StripeCashAppForm />", () => {
       {
         payment_method: { type: "cashapp" },
         return_url: expect.stringMatching(
-          /^http:\/\/localhost:\d+\/account\?payment_setup=cashapp$/,
+          /^http:\/\/localhost:\d+\/dash\/shop\?payment_setup=cashapp$/,
         ),
       },
       { handleActions: false },
