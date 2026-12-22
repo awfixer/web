@@ -192,7 +192,7 @@ without them. No new dependencies for UI effects.
 | `/things` | Spec card with sharp CSS wireframe grid preview that snaps on hover; no rounded card, glow, or shadow. |
 | `/places`, `/places/:slug` | Numbered ledger; document sheet with rail, display title, serif prose. |
 | `/noise`, `/noise/:slug` | Broadsheet masthead, featured dispatch, numbered rows, reading progress bar, drop-cap prose, shared rich blocks. |
-| `/pod`, `/pod/:slug` | `[the podcast]` broadsheet: bracketed mono masthead and section titles, monochrome redaction wipe, hairlines, inverted premise/trailer panels, numbered episode ledger, grayscale framed photos, serif reading copy. Episode sheet uses a spec `<dl>`, native audio when present, and hairline previous/next cells. |
+| `/pod`, `/pod/:slug` | `[the podcast]` broadsheet: bracketed mono masthead and section titles, monochrome redaction wipe, hairlines, inverted premise/trailer panels, numbered episode ledger, CSS document specimens (a clause and a signature block — no photographs, so nothing pretends to be evidence), serif reading copy. Episode sheet uses a spec `<dl>`, the episode's docket, native audio when present, and hairline previous/next cells. |
 | `/shop`, `/shop/item/:slug`, `/cart` | Spec-sheet catalog cards and ledger cart; product media framed, grayscale, sharp controls. |
 | `/login`, `/signup` | Sharp split panel; form left, static radial wheel poster (reusing `navItems`) right. No fake profile cards, orbits, or glow. |
 | `/account` | Hairline panel grid with segmented headers and shared form/button primitives. |
@@ -257,3 +257,29 @@ rules, and content carry it.
   classes in `src/App.css`; do not invent one-off colors, radii, or shadows.
 - If a browser feature is added, add the feature detection/fallback note here.
 - When in doubt, open the nav and copy what it would do.
+
+## Subdomains, bot status page, and Discord
+
+- **accounts.acw.rest** — minimal auth shell (`AuthChrome` in
+  `src/components/AuthChrome.tsx`): a fixed hairline bar with the lowercase
+  `acw` mark, an `accounts` label, a link back to `acw.rest`, and the square
+  theme toggle. No radial wheel. The existing AuthPage/MfaPage/DevicePage/
+  OneTimeTokenPage split-panel and poster compositions keep their tokens and
+  zero-radius controls.
+- **dash.acw.rest** — the merged dashboard reuses the site's radial wheel
+  (`<Nav variant="dash" />`, 8 sections at 45°: Overview, Shop, Connections,
+  Bot, Notifications, Security, Developer, Admin), toolbar, acw mark, theme
+  toggle, drawer, and info pane. Drawer links point back to acw.rest. Pages use
+  the `account.css` panel grid, the `shop-header` masthead pattern, `caps`
+  micro labels, zero radius, and hairlines. New panels (`ConnectionsPage`,
+  `BotPage`, `DashOverviewPage`) use only existing tokens and the
+  `account-*`/`dash-*` classes — no accent colors, shadows, or new radii.
+- **Bot status page** (`bot/priv/static/assets/app.css`, checked in) mirrors the
+  same contract without a build step: `light-dark()` tokens, hairline ledger
+  rows, mono display next to a serif lede, square theme toggle, bracketed
+  `[bot] kingdombot` micro label. No webfonts, no icon libraries beyond inline
+  SVG geometry, no rounded cards or shadows.
+- **Discord embeds/messages** — no embed color strip (monochrome), bracketed
+  mono labels in backticks (`[track]`, `[album]`, `[artist]`, `[episode]`,
+  `[pong]`, `[status]`, `[not linked]`, `[expired]`, ...), terse acw voice.
+  Spotify attribution icon stays per Spotify's Design Guidelines.

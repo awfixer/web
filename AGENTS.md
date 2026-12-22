@@ -108,6 +108,18 @@ Also:
 
 # Project
 
+## Hosts, login gate, dashboard, and bot (current architecture)
+
+- One Cloudflare Worker (`acwrest`, `cloudflare.config.ts`) serves `acw.rest`, `www.acw.rest`, `accounts.acw.rest`, and `dash.acw.rest`. `src/lib/hosts.ts` owns surface detection, the public allowlist, cross-host hrefs/redirects, and `safeRedirectTarget`; `src/middleware.ts` (`hostGate`) enforces it before SSR.
+- Public without login on acw.rest: `/`, `/pod`, `/pod/:slug`, Noise (`/noise`, `/noise/:slug` — gated only by the existing NoiseGate `noiseSettings.loginGating` / per-post `membersOnly`), `/legal*`, `/robots.txt`, `/llms.txt`, `/index`, `/shop`, `/shop/item/*`, `/who`, `/things`, `/places*`, `/credits`, `/pages/*`, static assets, `/api/auth/*`, `/api/webhooks/*`, `/_server`, `/health`. Everything else (`/cart`, `/support`, `/users*`, unknown paths) requires an MFA-verified Better Auth session and redirects to `accounts.acw.rest/login?redirect=<url>` (pending MFA → `/mfa`). `/account` 308s to `dash.acw.rest`; old auth paths (`/login`, `/signup`, `/mfa`, `/device`, `/one-time-token`) 308 to `accounts.acw.rest`.
+- `accounts.acw.rest` hosts auth only: login, signup, MFA/verification, step-up challenge, device approval, one-time token. Minimal chrome (`AuthChrome`: acw mark, theme toggle, back link; no wheel).
+- `dash.acw.rest` is the merged dashboard: internal routes `/dash`, `/dash/shop`, `/dash/connections`, `/dash/bot`, `/dash/notifications`, `/dash/security`, `/dash/developer`, `/dash/admin` (reusing `AccountPage` sections and account panels) mapped to clean URLs by middleware + TanStack Router `rewrite` (`router.tsx`). It has its own 8-item radial wheel (`dashNavItems` in `src/lib/nav.ts`, `<Nav variant="dash" />`). Local dev serves the dashboard at `/dash/*` on localhost and auth pages in place; `hosts.ts` builders keep links single-origin on localhost and cross-host in production. Where older notes below say `/account`, read the matching `dash.acw.rest` section.
+- Step-up: `session.step_up_at` (schema + `scripts/auth-step-up-migration.sql`) is set when a passkey sign-in/verification creates a session (`isPasskeySessionVerificationPath`). `hasFreshStepUp` (15 minutes, `src/lib/mfa.ts`) gates dash.acw.rest and signed-in accounts.acw.rest pages (middleware + dash layout guard + `requireStepUpAccount()` in every dashboard server function). Stale step-up redirects to `accounts.acw.rest/mfa?stepup=1&redirect=...`; the MfaPage re-verifies the passkey (creating a new session) and returns to the redirect.
+- Better Auth: baseURL is `accounts.acw.rest` in production; cross-subdomain cookies on `.acw.rest`; trusted origins acw.rest/www/accounts/dash/discordbot (localhost origins in dev); passkey rpID `acw.rest` with explicit origins; Discord social provider (optional `DISCORD_CLIENT_ID`/`DISCORD_CLIENT_SECRET`, same app as the bot, link-only via `authClient.linkSocial` from dash Connections; `allowDifferentEmails`); `stepUpAt` session field. The `account` row with `providerId: "discord"` stores the Discord user ID used by the bot integration.
+- Bot integration: `src/server/bot.ts` (`linkedDiscordId`, `botApi`) signs Worker → bot requests with `BOT_API_SECRET` HMAC (`timestamp\nmethod\npath\ndiscordId`); `src/lib/bot.ts` exposes `getBotDashboard`, `startBotLink`, `unlinkBotLink` (all `requireStepUpAccount`). The bot's `/api/bot/*` API, stateless OAuth callbacks, gated status page, and restyled Discord embeds are documented in the Bot section below.
+- Design: accounts/dash follow DESIGN.md; see the "Subdomains, bot status page, and Discord" section in DESIGN.md. `AuthChrome` and dash pages use only existing tokens, zero radius, hairline rules, no shadows/accents.
+- `bun run build`/`test:run`/`typecheck`/`lint` cover the site; bot checks run in `bot/` (`mix precommit`) and `bot/edge` (`npm run check`). `tsconfig.json` excludes `bot`.
+
 ## Design
 
 Read [DESIGN.md](./DESIGN.md) before any UI, styling, or page work. It is imported here:
@@ -127,7 +139,7 @@ Read [DESIGN.md](./DESIGN.md) before any UI, styling, or page work. It is import
 - Content: markdown files live in `content/` (`content/about.md`, `content/places/*.md`) and are imported at build time (`?raw` / `import.meta.glob`) and rendered with `src/lib/markdown.ts` + `src/components/Markdown.tsx`. Place frontmatter supplies `place` and `type`.
 - Index/llms.txt: `src/lib/site-index.ts` is the shared catalog for both the human-readable `/index` page (`src/routes/[index].tsx` + `src/components/IndexPage.tsx`) and the generated `/llms.txt` (`src/middleware.ts`). It combines the curated static page list, the summary from `content/about.md`, every place in `content/places/*.md`, and live shop products from `loadShopCatalog()` (products are omitted if Medusa is unreachable). `src/Document.tsx` links `/index` (`rel="index"`) and `/llms.txt` (`rel="alternate" type="text/markdown"`) from every page head, and the home page links both. New places and products appear automatically; add new static pages to `src/lib/site-index.ts`.
 - Noise & Sanity: `/noise` is a Sanity-backed blog/newspaper (`dsjkd3nk` / `production`, public dataset read over GROQ in `src/server/noise.ts` through `src/lib/noise.ts` + TanStack queries). Routes: `src/routes/noise.tsx` (layout), `src/routes/noise.index.tsx` (`src/components/NoiseHomePage.tsx`), `src/routes/noise.$slug.tsx` (`src/components/NoisePostPage.tsx`); Portable Text and custom blocks render in `src/components/NoiseBlocks.tsx` (product embeds linking to `/shop/item/$handle` with test-item badges, sponsored-links widget, pull quotes, yells, image blocks). `noiseSettings` singleton (edited in Studio) controls `loginGating` / `loginGateMessage` plus the home sponsored-links widget; individual posts can also set `membersOnly`. Signed-out readers see `src/components/NoiseGate.tsx` with links to `/login`/`/signup` carrying a redirect back. Studio source lives in `studio/` (Sanity Studio v7, schema types `post`, `noiseSettings`, read-only Medusa mirror `product`, and blocks `imageBlock`/`productEmbed`/`sponsoredLinks`/`pullQuote`/`yell`; `sponsoredLink` objects) and deploys as an assets-only Cloudflare Worker `acw-studio` at `s.acw.rest` (`cd studio && bun run build && cf deploy ./dist`; `Total Upload: 0.00 KiB`, served from static assets). `s.acw.rest` shares the Cloudflare Access app `acw admin` with `a.acw.rest` (Cloudflare-account-member allow policy + Worker service-token policy); CORS allows `https://s.acw.rest` with credentials and `http://localhost:3333`. Deploy schema metadata to Content Lake when schema changes with `SANITY_AUTH_TOKEN=<developer-or-deploySchema token> ./node_modules/.bin/sanity schemas deploy --workspace default` from `studio/` (Studio itself bundles its schema at build time; Medusa's editor robot token does not need deploy grants).
-- Pod: `/pod` and `/pod/:slug` are `[the podcast]` inside the acw design language — bracketed wordmark/section labels, monochrome redaction wipe, episode ledger, inverted premise/trailer panels, grayscale framed photos, and native `<audio controls>` only when an episode has an `audioUrl`. Content is static and typed in `src/lib/pod.ts` (`podEpisodes`: trailer `00` + five season-one episodes; optional `audioUrl`, `about`, `points`, `transcript` fields); the show is in production, so audio/transcript UI shows honest “at launch” states until data exists. Routes: `src/routes/pod.tsx` (layout + `RouteStyles`), `pod.index.tsx` (`src/components/PodHomePage.tsx`), `pod.$slug.tsx` (`src/components/PodEpisodePage.tsx`); chrome and the account CTA in the `[updates]` panel live in `src/components/PodChrome.tsx` / `PodSubscribe.tsx` (the CTA routes to Account → Notifications; the `[updates]` panel adds no queries or inline mutation). Styles are `src/styles/pod.css` (mapped to `pod` in `Document.tsx`); there are no pod webfonts, print texture, red accent, or reveal scripts. Both pod pages render under `<NoHydration>` with native `<a>` links (not `AppLink`) and native audio, so they add no hydration work on first load; the global nav still hydrates, client navigation into `/pod` still renders the routes, and links inside a hydrated `/pod` do full-page navigation. Keep pod page markup free of `AppLink`/query hooks unless a subsection is deliberately re-enabled with `<Hydration>`. Under 900px, `.pod-section` uses `content-visibility: auto` + `contain-intrinsic-block-size: auto 90rem` so offscreen bands skip initial layout; pod copy uses `text-wrap: pretty` rather than `balance` because balancing the long multi-line headlines blew the mobile Lighthouse TBT budget. Photos `public/pod/{mic,studio}.webp` (34/46 KB) come from `../thepod` with credits in the `/pod` colophon. Episodes are listed in `site-index.ts`/`/llms.txt` and automatically enter the browser audit.
+- Pod: `/pod` and `/pod/:slug` are `[the podcast]` inside the acw design language — bracketed wordmark/section labels, monochrome redaction wipe, episode ledger, inverted premise/trailer panels, CSS document specimens (`PodDocumentArt` in `PodChrome.tsx`: a clause with a named redaction and a signature block — deliberately not photographs, so nothing on the page pretends to be evidence), and native `<audio controls>` only when an episode has an `audioUrl`. Content is static and typed in `src/lib/pod.ts` (`podEpisodes`: trailer `00` + five season-one episodes; optional `audioUrl`, `about`, `docket`, `transcript` fields; `runtime` only on the trailer — invented runtimes are not honest about unreleased audio). The comedy is deadpan: bureaucratically precise copy that admits what does not exist yet (`podEpisodeState` renders "out now"/"not out yet" on cards, the spec `<dl>`, and `/llms.txt`; `podProgress()` composes the 5-of-10 counter under the episode list), a flat "no season two" limited-series commitment, and the one declared sponsor, Bill from Rights (`[sponsor]` band in the `[updates]` section). Attribution points at `/who` instead of inventing a host. Routes: `src/routes/pod.tsx` (layout + `RouteStyles`), `pod.index.tsx` (`src/components/PodHomePage.tsx`), `pod.$slug.tsx` (`src/components/PodEpisodePage.tsx`; episode pages carry the episode's `docket` under a "The paperwork" heading plus a single audio-state notice); chrome and the account CTA in the `[updates]` panel live in `src/components/PodChrome.tsx` / `PodSubscribe.tsx` (one button into Account → Notifications; the `[updates]` panel adds no queries or inline mutation). Styles are `src/styles/pod.css` (mapped to `pod` in `Document.tsx`); there are no pod webfonts, print texture, red accent, or reveal scripts. Both pod pages render under `<NoHydration>` with native `<a>` links (not `AppLink`) and native audio, so they add no hydration work on first load; the global nav still hydrates, client navigation into `/pod` still renders the routes, and links inside a hydrated `/pod` do full-page navigation. Keep pod page markup free of `AppLink`/query hooks unless a subsection is deliberately re-enabled with `<Hydration>`. Under 900px, `.pod-section` uses `content-visibility: auto` + `contain-intrinsic-block-size: auto 90rem` so offscreen bands skip initial layout; pod copy uses `text-wrap: pretty` rather than `balance` because balancing the long multi-line headlines blew the mobile Lighthouse TBT budget. Episodes are listed in `site-index.ts`/`/llms.txt` and automatically enter the browser audit.
 - Sanity legal & marketing pages: two more Sanity document types share the Noise rich body blocks (`studio/schemaTypes/content.ts` `contentBodyField`): `legalPage` (title, slug, dek, required `updatedAt`, optional `order`, body) and `page` (marketing/product page: title, slug, kicker, dek, `updatedAt`, cover image with alt/caption, body). Public routes: `src/routes/legal.tsx` layout + `legal.index.tsx` (`src/components/LegalIndexPage.tsx`, lists published legal pages sorted by `order` then title) + `legal.$slug.tsx` (`src/components/LegalDocumentPage.tsx`); `src/routes/pages.tsx` layout + `pages.index.tsx` redirects `/pages` (and `/pages/`) to `/shop` — also enforced by `redirectPagesToShop` in `src/middleware.ts` — while `pages.$slug.tsx` (`src/components/MarketingPage.tsx`) renders direct-link marketing/product pages with cover image, rich body, and product embeds linking to the purchase pages at `/shop/item/<handle>` (purchase pages remain unchanged). Data flows through `src/server/sanity.ts` (shared `sanityQuery` + `CONTENT_BODY_PROJECTION`), `src/server/pages.ts`, `src/lib/pages.ts`, and queries `legalIndexQuery`/`legalPageQuery`/`marketingPageQuery` in `src/lib/queries.ts`; both document types have Studio production URLs and lists (`Legal pages`, `Marketing pages`). `/legal` is linked from the drawer and site index (`src/lib/site-index.ts`), and auth pages link to `/legal` in the support footer. Marketing pages are not listed anywhere; they are direct-link only.
 - Medusa → Sanity product sync: one-way, Medusa is the source of truth. `medusa/src/lib/sanity-sync.ts` writes/removes `product` documents with stable `_id` `medusa-product-<medusaId>`; `medusa/src/subscribers/product-sanity-sync.ts` listens to `product.created`, `product.updated`, and `product.deleted`; `medusa/src/scripts/sync-products-to-sanity.ts` (`bun run sanity:sync`) backfills. Env: `SANITY_PROJECT_ID` (default `dsjkd3nk`), `SANITY_DATASET` (default `production`), and `SANITY_API_WRITE_TOKEN` (Sanity project robot token with `editor` role; stored in `medusa/.env` and as the Fly secret on `acw-medusa`). The synced product doc carries title, handle, description, thumbnail, lowest variant price/currency, status, `isTestItem` from `metadata.test_item`, and timestamps; Medusa remains authoritative for price/cart. Maintenance script `medusa/src/scripts/delete-all-products.ts` clears all Medusa products (categories/regions/settings kept).
 - Auth: Better Auth (`src/lib/auth.ts`, email/password enabled) with `@better-auth/infra` `dash()`, `@better-auth/passkey` (required MFA; `userVerification: "required"`), `captcha()` (Turnstile), `haveIBeenPwned()` (k-anonymity password checks on sign-up/change/reset), `emailHarmony()` from `better-auth-harmony` (normalizes emails into `user.normalized_email`, blocks disposable domains; free/local, no API), `admin()` (roles/ban/sessions; optional `BETTER_AUTH_ADMIN_USER_IDS` bootstrap), `apiKey()` from `@better-auth/api-key` (hashed keys, `acw_` prefix, required names, 60/min default rate limit), `lastLoginMethod()` (cookie + client hint; `/passkey/verify-registration` resolves as `passkey`), `oneTimeToken({ storeToken: "hashed", expiresIn: 5 })`, `jwt({ disableSettingJwtHeader: true })` (`/api/auth/token` + `/api/auth/jwks`; header disabled so `/get-session` stays cheap), `deviceAuthorization({ verificationUri: "/device", validateClient })` (RFC 8628; client ids from `DEVICE_AUTH_CLIENT_IDS`, default `acw-cli,acw-mcp`), and `bearer()`. Handler mounted at `/api/auth/*` via `src/api/auth/[...all].ts`; client in `src/lib/auth-client.ts` (`better-auth/client` + `dashClient`, `passkeyClient`, `adminClient`, `apiKeyClient`, `deviceAuthorizationClient`, `jwtClient`, `lastLoginMethodClient`, `oneTimeTokenClient`; since `better-auth/solid` imports the removed `solid-js/store` subpath). `testUtils()` stays out of production: `src/server/auth-test-utils.test.ts` builds a memory-adapter test-only auth instance. Email verification is required (`emailAndPassword.requireEmailVerification`, `emailVerification.sendOnSignUp/sendOnSignIn`, `autoSignInAfterVerification`); verification links call back to `/mfa?verified=1` and `onExistingUserSignUp` warns existing users. Change-email and delete-user are enabled. `session.mfaVerified` (Better Auth additional field, stored as `session.mfa_verified`) defaults false and is set true only by the database hook for `/passkey/verify-authentication`, `/passkey/verify-registration`, and `/device/token` (a device code can only be approved by an MFA-verified browser session); password/email-verification sessions stay pending. `hooks.before` blocks pending sessions from all auth endpoints except the allowlist in `src/lib/mfa.ts` (sign-in, sign-out, verification, passkey challenge, first-passkey registration, one-time-token verify), blocks adding extra passkeys before MFA verification, and blocks deleting the last passkey (`LAST_PASSKEY`). Auth secrets/URL/API key and optional `BETTER_AUTH_ADMIN_USER_IDS` / `DEVICE_AUTH_CLIENT_IDS` are validated in `env.ts`. Database: Neon Postgres over the HTTP driver (`@neondatabase/serverless` + `drizzle-orm/neon-http`, `src/lib/auth-db.ts`), schema in `src/lib/auth-schema.ts` (`user.mfaReminderSentAt`, `role`, `banned`, `banReason`, `banExpires`, `normalizedEmail`; `session.mfaVerified`, `impersonatedBy`; `passkey`, `jwks`, `deviceCode` → `device_code`, `apikey` tables; migration SQL in `scripts/auth-mfa-migration.sql` + `scripts/auth-plugins-migration.sql`, the latter also backfills `normalized_email`), plus `src/lib/notification-schema.ts` for account notification preferences, connection string in `DATABASE_URL`. Auth UI: `/login` and `/signup` render `src/components/AuthPage.tsx` (password + `Sign in with a passkey`, last-login-method line/badge, device-code link; signup shows live Have I Been Pwned status via `src/lib/hibp.ts` — only the 5-char SHA-1 prefix leaves the browser — and blocks breached passwords before submit while the server plugin enforces it), `/mfa` renders `src/components/MfaPage.tsx` (email verification prompt → first passkey setup or passkey challenge), `/device` (`src/routes/device.tsx` + `src/components/DevicePage.tsx`) is the signed-in device-code approval page, `/one-time-token` (`src/components/OneTimeTokenPage.tsx`) verifies single-use sign-in links, and `/account` (`src/routes/account.tsx` + `src/components/AccountPage.tsx`) is the signed-in account area. `src/routes/__root.tsx` `beforeLoad` redirects any signed-in account without verified email + passkey MFA to `/mfa?redirect=...`; `src/server/account.ts` `readAccount` returns `mfaVerified`, `role`, `isAdmin` (via `src/lib/admin.ts`), and mapped passkeys, and `requireAccount`/`requireVerifiedAccount` reject pending sessions.
@@ -193,3 +205,212 @@ Read the framework's performance guidance before optimizing reactive UI: `https:
 
 - Update `AGENTS.md` as the project changes.
 - Remove anything that is no longer true. An old, outdated, or stale `AGENTS.md` is worse than no `AGENTS.md` at all.
+
+---
+
+# Bot (`bot/`) — Elixir/Phoenix Discord bot
+
+<!-- spotify notice -->
+When building with the Spotify Web API on a Personal app:
+- Use the app's confirmed tier. If the tier is unknown, start with Personal.
+  If the tier affects what you can build, ask the developer to select the app
+  and check its Web API tier at https://developer.spotify.com/dashboard.
+  A Client ID alone doesn't identify the tier. Find the matching guide and
+  spec at https://developer.spotify.com/llms.txt.
+- Use the OpenAPI spec as the source of truth for paths, parameters and schemas:
+  https://developer.spotify.com/reference/web-api/open-api-schema-personal.yaml
+  Use only the endpoints in this spec. Others aren't available to Personal
+  apps. Don't guess.
+- Personal apps are for personal, non-commercial use. Only the app owner and
+  up to 5 users added on the app's User Management page can use the app.
+  Anyone else gets a 403, even after signing in successfully.
+- Personal apps share request quotas across the developer account and also
+  have rate limits. If the developer needs commercial use or a wider audience,
+  point them to https://developer.spotify.com/business/apply and keep using
+  the app's current tier while the application is pending.
+- The app owner needs Spotify Premium, or every request returns 403. Users
+  who sign in don't need Premium, except to control playback.
+- For user data, use Authorization Code with PKCE, or Authorization Code if
+  there's a secure backend. Use Client Credentials only for public data.
+- Redirect URIs must use HTTPS, except loopback addresses like
+  http://127.0.0.1:PORT/callback. Never use localhost or wildcards. Register
+  loopback URIs with a port; with PKCE, any port works if the path matches.
+  Tell the user the exact redirect URI to add, and how: open
+  https://developer.spotify.com/dashboard, select their app, and add it under
+  Redirect URIs in the app's settings.
+- Request only the scopes the app needs.
+- If the app needs the Client Secret, create a .env file with a placeholder and
+  ask the user to add the secret there. Never ask the user to paste the secret
+  into the chat, and never expose it client-side.
+- Store tokens securely, refresh them, and re-authorize when the refresh fails.
+- On a 429, check the reason field in the response body. If it is
+  QUOTA_EXCEEDED, stop calling the affected endpoints and don't retry
+  automatically. Otherwise, wait for the time in the Retry-After header and
+  retry a few times at most. Cache responses to stay within the quota.
+- On a 403, tell the user the likely cause: the user isn't on the allowlist,
+  the app owner isn't Premium, a scope is missing, or (for playback) the
+  user isn't Premium.
+- Handle every documented HTTP error and show a clear message to the user.
+- Follow the Developer Terms (https://developer.spotify.com/terms): store or
+  cache Spotify content only as strictly necessary, and never use it to train
+  or feed a machine learning or AI model.
+- Attribute Spotify content with the Spotify logo, as described in the Design
+  Guidelines (https://developer.spotify.com/documentation/design).
+<!--- end notice -->
+
+## What this is
+
+Elixir/Phoenix Discord bot for a single server, deployed to Fly.io, with a
+Cloudflare Worker (`bot/edge/`) as the public Discord interactions endpoint.
+The bot lives inside the acwrest repo as `bot/` (see the repo-level section
+above for the account/dashboard split; `bot/README.md` has the full operator
+reference).
+
+- Gateway: Nostrum (`lib/kingdombot/discord/consumer.ex`), started explicitly by
+  `Kingdombot.Application` only when a token is configured.
+- Slash commands: `lib/kingdombot/discord/commands.ex` (definitions + handlers);
+  registered as guild commands on gateway READY.
+- Automatic message replies: `priv/discord/responses.json` (phrase -> response
+  list, loaded at boot by `Kingdombot.Discord.Triggers`), filtered and routed by
+  `Kingdombot.Discord.AutoResponder`. Gateway intents include `:message_content`
+  (privileged; enabled in the Developer Portal). Optional
+  `DISCORD_TRIGGER_CHANNEL_ID`/`DISCORD_TRIGGER_CHANNEL_IDS` limits replies to
+  specific channels; bots, webhooks, DMs, and other guilds are ignored.
+- Presence: `Kingdombot.Discord.Presence` sends a modern gateway presence update
+  (opcode 3, `activities` array) on READY/RESUMED for DND "Watching You".
+- Music commands: `/track`, `/album`, `/artist` (`TrackCommands`) call
+  `Kingdombot.Music` to resolve the invoker's linked Spotify account. Embeds
+  follow the acw voice: no embed color, bracketed mono labels (`[track]`,
+  `[album]`, `[artist]`, `[episode]`), Spotify attribution icon from
+  `STATUS_URL` + `/assets/spotify-icon.png`. Ephemeral errors are bracketed
+  (`[not linked]`, `[expired]`, `[nothing playing]`, `[not shareable]`,
+  `[quota]`, `[forbidden]`, etc.) and link to `DASHBOARD_URL/connections`.
+  Spotify Personal-tier limits, 403/429 handling, 5s playback cache
+  (`spotify_playback_cache_seconds`) stay as documented in `bot/README.md`.
+- Owner-only role commands: `/create-role` and `/manage-role` are guarded by
+  `Kingdombot.Discord.Owner` (`DISCORD_OWNER_ID`, default
+  `940285292944961537`) with `default_member_permissions: "0"`.
+  `RoleCommands`/`Permissions` build the modals (52 permissions split across
+  three selects; color is a text input). Sticky roles live in
+  `Kingdombot.Discord.RoleKeeper` (`STICKY_ROLES_FILE`, Fly
+  `/data/sticky_roles.json`); `RoleEnforcer` restores them on member updates /
+  joins / READY. Gateway intents include `:guild_members`.
+- Linked accounts: `Kingdombot.Accounts` GenServer persists `ACCOUNTS_FILE`
+  (`/data/accounts.json`) with AES-256-GCM encrypted tokens
+  (`Accounts.TokenVault`, key derived from `SECRET_KEY_BASE`). Providers:
+  Spotify + GitHub (`Accounts.Providers`; add provider token keys to
+  `Accounts` and register in `Providers`). Outbound calls use
+  `Kingdombot.HTTP` (Finch pool; tests swap `:http_adapter` to
+  `Kingdombot.TestHTTP`).
+- Bot API (`/api/bot/*`): `Kingdombot.BotApi` verifies the Worker's HMAC
+  envelope (`x-acw-bot-timestamp`, `x-acw-bot-signature` over
+  `timestamp\nmethod\npath\ndiscordId`, 5 min window, `BOT_API_SECRET`;
+  missing secret = 503). `BotController` exposes public `GET /api/bot/status`
+  and HMAC-protected `GET /api/bot/users/:discord_id` (membership via
+  `DiscordApi.get_member/2`, profile via `DiscordApi.get_user/1`, provider
+  summaries, playback summary), `POST .../links/:provider/start` (signed
+  stateless state), `DELETE .../links/:provider`. `BotServiceAuth` plug guards
+  the user routes. The Worker side is `src/server/bot.ts` + `src/lib/bot.ts`.
+- Bot-owned OAuth: `BotApi.sign_state/2` creates a signed, 10-minute state
+  carrying Discord id + provider; callbacks are
+  `GET /auth/:provider/callback` on `OAUTH_CALLBACK_BASE_URL`
+  (`https://discordbot.acw.rest` prod, `http://127.0.0.1:4000` dev) handled by
+  `OAuthCallbackController` (no Phoenix session); success redirects to
+  `DASHBOARD_URL/connections?linked=<provider>`, errors to `?error=...`.
+  Redirect URIs to register: `https://discordbot.acw.rest/auth/{spotify,github,discord}/callback`.
+  Better Auth's own Discord linking callback is
+  `https://accounts.acw.rest/api/auth/callback/discord`.
+- Status page: `GET /` is gated by `KingdombotWeb.Plugs.RequireBetterAuth`,
+  which validates the shared Better Auth cookie against
+  `<ACCOUNTS_URL>/api/auth/get-session` and requires `session.mfaVerified`;
+  failures redirect to `accounts.acw.rest/login?redirect=<STATUS_URL>` and
+  accounts outages fail closed with 503. `/health` stays public. The page is
+  restyled to acw DESIGN.md (`priv/static/assets/app.css`, inline theme
+  bootstrap, monochrome hairlines, no radius/shadow/accent).
+- No Phoenix dashboard, no session cookie, no `ForwardedHost` plug: the old
+  `dash.*` host routes and `Dashboard.*` modules were removed when the
+  dashboard moved to `dash.acw.rest` in the Solid app.
+- Observability: Sentry Elixir SDK 14 + OpenTelemetry; `Kingdombot.Sentry`
+  scrubs events/logs/metrics and adds Discord context (never tokens/content);
+  Worker uses `@sentry/cloudflare` with redaction in `bot/edge/src/sentry.ts`.
+- No database, no asset build pipeline (`priv/static/assets/app.css` checked
+  in directly).
+
+## Commands
+
+```bash
+cd bot
+mix setup
+mix phx.server
+mix test
+mix precommit            # compile --warnings-as-errors, deps.unlock --unused, format check, test
+
+cd bot/edge
+npm run check            # tsc --noEmit + vitest run
+npm run dev              # wrangler dev
+npm run deploy           # wrangler deploy
+
+fly deploy --ha=false --remote-only   # from bot/
+```
+
+## Rules of thumb
+
+- Always run `mix precommit` in `bot/` (or at least `mix compile
+  --warnings-as-errors`, `mix format --check-formatted`, `mix test`) and
+  `npm run check` in `bot/edge` before finishing. `config/runtime.exs` keeps
+  the test env hermetic (no gateway, no Sentry network sends).
+- Keep the bot on a single Fly Machine: never add a second gateway connection.
+  `fly.toml` uses `auto_stop_machines = "off"` and `strategy = "immediate"`.
+- Never log or expose secrets (`DISCORD_TOKEN`, `SECRET_KEY_BASE`,
+  `BOT_API_SECRET`, OAuth tokens/codes). Runtime config env vars are read in
+  `config/runtime.exs`. Linked-account tokens go through `Accounts`/`TokenVault`;
+  `HTTP` spans/breadcrumbs omit query strings, headers, bodies.
+- `DISCORD_PUBLIC_KEY` must be configured for interactions; the endpoint fails
+  closed with 503 when missing and 401 on invalid signatures. Worker and
+  Phoenix keep raw-body handling compatible (Worker forwards original body +
+  signature headers; `KingdombotWeb.Parsers` skips parsing for the route).
+- `BOT_API_SECRET` must match on the Worker and Fly; `/api/bot/users/*` fails
+  closed without it. The Worker only calls the bot API after Better Auth +
+  passkey step-up; the acting Discord id comes from Better Auth's linked
+  `discord` account row, never from the browser.
+- Status page auth must keep failing closed (503 on accounts outage, redirect
+  on missing/non-MFA session); `/health` must stay public for Fly checks.
+- Follow Phoenix 1.8 conventions: HEEx templates (`~H` / `.html.heex`, never
+  `~E`), no nested modules in one file, no `String.to_atom/1` on user input,
+  no `Process.sleep/1` in tests (use `start_supervised!`, monitors, or
+  `:sys.get_state/1`).
+- Add tests for new commands, interaction types, API routes, OAuth state
+  handling, and Worker route behavior. Keep dependencies minimal; don't add
+  Ecto/Postgres or a JS asset pipeline unless the task requires persistence or
+  richer UI.
+- Status page/bot visual changes follow `../DESIGN.md` (tokens, zero radius,
+  hairlines, mono/serif, no accent colors/shadows/webfonts).
+
+## Deployment notes
+
+- Production URLs: Worker `https://discordbot.acw.rest` (interactions endpoint
+  `/interactions`, gated status page `/`, `/health` public); Fly origin
+  `https://kingdombot.fly.dev`; dashboard `https://dash.acw.rest` and accounts
+  `https://accounts.acw.rest` (served by the acwrest Worker, not this app).
+  `PHX_HOST=discordbot.acw.rest` in `fly.toml`; `ACCOUNTS_FILE` and
+  `STICKY_ROLES_FILE` live on the `kingdombot_data` volume at `/data`.
+- Discord Interactions Endpoint URL is
+  `https://discordbot.acw.rest/interactions`; guild `/ping`, `/status`,
+  `/track`, `/album`, `/artist`, `/create-role`, `/manage-role` register on
+  gateway READY.
+- Cloudflare zone `acw.rest` firewall blocks cloud-hosted IPs except hosts
+  listed in the rule. Keep exemptions for `discordbot.acw.rest`,
+  `accounts.acw.rest`, and `dash.acw.rest` (Fly must reach accounts.acw.rest to
+  validate sessions; Discord/uptime/cloud users must reach the others).
+- Worker secrets: `DISCORD_PUBLIC_KEY`, `SENTRY_DSN`. Fly secrets:
+  `SECRET_KEY_BASE`, `DISCORD_TOKEN`, `DISCORD_PUBLIC_KEY`, `DISCORD_GUILD_ID`,
+  `BOT_API_SECRET`, `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`,
+  `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET`, `GITHUB_CLIENT_ID`,
+  `GITHUB_CLIENT_SECRET`, `SENTRY_DSN`. Local `bot/.env` holds the same values
+  (plus `PUBLIC_KEY`/`CLIENT_ID`/`CLIENT_SECRET` fallbacks) and is preserved
+  across repo changes; `bot/edge/.dev.vars` is gitignored.
+- Worker routes: only `discordbot.acw.rest` in `bot/edge/wrangler.jsonc`;
+  `dash.bot.acw.rest` is retired (redirect to `dash.acw.rest` at the zone).
+- GitHub Actions: root `.github/workflows/bot-ci.yml` and `bot-deploy.yml`
+  run in `bot/` / `bot/edge/` with `FLY_API_TOKEN`, `CLOUDFLARE_API_TOKEN`,
+  `CLOUDFLARE_ACCOUNT_ID` secrets.

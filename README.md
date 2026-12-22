@@ -3,8 +3,11 @@
 Source code for [acw.rest](https://acw.rest): a personal site, a newspaper-style
 publication called **Noise**, a small shop, and the account system behind it.
 It is one fullstack app — a Solid 2 site running as a Cloudflare Worker — plus
-two supporting services kept in this repo: a Medusa v2 commerce backend and a
-Sanity Studio.
+supporting services kept in this repo: a Medusa v2 commerce backend, a Sanity
+Studio, and the Elixir/Phoenix Discord bot (`bot/`). The same Worker serves
+`acw.rest`, `accounts.acw.rest` (auth only), and `dash.acw.rest` (the merged
+account + bot dashboard); the bot's public surface is `discordbot.acw.rest`
+(Discord interactions, public `/health`, and a Better Auth-gated status page).
 
 This is the real production site, not a starter template. A few defaults
 (domains, Sanity project, payment configuration, Sentry org) are intentionally
@@ -52,12 +55,14 @@ you want to adapt it. Licensed under [MIT](./LICENSE).
   + Lighthouse audit over every route.
 
 > Upgrading an existing deployment? Apply `scripts/auth-mfa-migration.sql`,
-> `scripts/auth-plugins-migration.sql`, and `scripts/support-migration.sql` to
-> the auth Postgres database before deploying the new Worker (adds the passkey
-> MFA and plugin tables/columns, including `normalized_email` backfill, plus
-> support tickets/messages). The Worker cron then deletes unverified accounts
-> after 24 hours, emails verified accounts that still need a passkey, and polls
-> Resend every minute for owner replies to support tickets.
+> `scripts/auth-plugins-migration.sql`, `scripts/support-migration.sql`, and
+> `scripts/auth-step-up-migration.sql` to the auth Postgres database before
+> deploying the new Worker (adds the passkey MFA and plugin tables/columns,
+> including `normalized_email` backfill, support tickets/messages, and
+> `session.step_up_at` for the 15-minute passkey step-up that unlocks
+> `accounts.acw.rest` and `dash.acw.rest`). The Worker cron then deletes
+> unverified accounts after 24 hours, emails verified accounts that still need
+> a passkey, and polls Resend every minute for owner replies to support tickets.
 
 ## Repository layout
 
@@ -68,11 +73,45 @@ you want to adapt it. Licensed under [MIT](./LICENSE).
 | `medusa/` | Medusa v2 commerce backend (separate Node 22 service with Postgres + Redis) |
 | `medusa-mcp/` | Local stdio MCP server for managing the Medusa Admin API (wired into `.mcp.json` + `opencode.json`) |
 | `studio/` | Sanity Studio v7 for Noise, legal/marketing pages, and the product mirror |
+| `bot/` | Elixir/Phoenix Discord bot (Fly.io + `bot/edge/` Cloudflare Worker): gateway, slash commands, `/track` music embeds, sticky roles, bot API, gated status page; see `bot/README.md` |
 | `scripts/audit.mjs` + `scripts/` | Route discovery, axe-core accessibility, and Lighthouse audits |
 | `public/` | Static assets (`favicon.ico`, `robots.txt`, and `images/` for the favicon/touch/PWA icons, `og.jpg` social card, and `site.webmanifest`) |
 | `DESIGN.md` | Design language and tokens derived from the radial nav wheel |
 | `AGENTS.md` | Detailed engineering conventions, invariants, and operations notes |
 | `.env.example` / `env.ts` | Root environment template and typed validation schema |
+
+### Hosts and the login gate
+
+- **`acw.rest` / `www.acw.rest`** — public without login: `/`, `/pod`,
+  `/pod/:slug`, Noise (`/noise`, `/noise/:slug` — gated only by the existing
+  NoiseGate `loginGating` / per-post `membersOnly` rules), `/legal*`,
+  `/robots.txt`, `/llms.txt`, `/index`, `/shop`, `/shop/item/*`, `/who`,
+  `/things`, `/places*`, `/credits`, `/pages/*`, static assets, auth/webhook
+  APIs, and `/_server`. Everything else (`/cart`, `/support`, `/users*`)
+  requires an MFA-verified Better Auth session and redirects to
+  `accounts.acw.rest/login?redirect=<url>`.
+- **`accounts.acw.rest`** — auth only: `/login`, `/signup`, `/mfa` (email
+  verification, passkey setup/challenge, and the step-up passkey check),
+  `/device`, `/one-time-token`. Minimal acw shell (`AuthChrome`). Old
+  `acw.rest` auth paths 308-redirect here.
+- **`dash.acw.rest`** — the merged dashboard replacing the old `acw.rest/account`
+  and `dash.bot.acw.rest`. Requires a signed-in session plus a passkey
+  assertion from the last 15 minutes (stale step-up redirects to
+  `accounts.acw.rest/mfa?stepup=1&redirect=...`). Sections: Overview, Shop
+  (store credit, orders, addresses, payment methods, subscriptions, gift
+  cards), Connections (Discord/Spotify/GitHub), Bot (status, membership, now
+  playing), Notifications, Security, Developer, Admin. Uses a dashboard variant
+  of the radial nav wheel.
+- **`discordbot.acw.rest`** — the bot's edge Worker: Discord interactions
+  (`/interactions`), public `/health`, GET/HEAD proxied to Fly for the restyled
+  status page (Better Auth-gated, MFA session required) and the stateless
+  OAuth callbacks `/auth/:provider/callback`.
+- The bot talks to the dashboard through a service-authenticated JSON API
+  (`/api/bot/*`, HMAC with `BOT_API_SECRET`); the Worker never sends a
+  browser-supplied Discord id and only calls it after Better Auth + step-up.
+  Discord linking uses Better Auth's Discord provider (`linkSocial`, same app
+  as the bot) and the `account` row with `providerId: "discord"` is the
+  identity bridge to the bot's linked-account store.
 
 ### Routes
 
@@ -83,15 +122,15 @@ you want to adapt it. Licensed under [MIT](./LICENSE).
 | `/noise`, `/noise/<slug>` | Sanity-backed publication; may be gated or members-only |
 | `/places`, `/places/<place>` | Markdown-logged places |
 | `/shop`, `/shop/item/<handle>` | Medusa storefront; accepts handles or `prod_` ids |
-| `/cart` | Account-gated cart (redirects to `/login?redirect=/cart`) |
+| `/cart` | Account-gated cart (login-gated by the middleware, redirects to `accounts.acw.rest/login?redirect=...`) |
 | `/legal`, `/legal/<slug>` | Legal documents managed in Sanity |
 | `/pages/<slug>` | Direct-link marketing pages (`/pages` and `/pages/` redirect to `/shop`) |
-| `/login`, `/signup` | Auth forms (password sign-in, passkey sign-in, HIBP check, last-login hint, device-code link) |
-| `/mfa` | Required email verification → passkey MFA setup/challenge gate |
-| `/device` | Signed-in device authorization approval page (`user_code`) |
+| `/login`, `/signup` | Auth forms on `accounts.acw.rest` (password sign-in, passkey sign-in, HIBP check, last-login hint, device-code link); `acw.rest/login` 308s there |
+| `/mfa` | Required email verification → passkey MFA setup/challenge gate, plus the step-up passkey check (`?stepup=1`) |
+| `/device` | Signed-in device authorization approval page (`user_code`; requires a fresh passkey step-up) |
 | `/one-time-token` | Verifies a single-use sign-in link and redirects |
-| `/account` | Account dashboard: shop panels, addresses, payment methods, passkeys, API keys/JWT, one-time links, support link, admin tools, profile, security |
-| `/support` | Account-gated support tickets and email-backed reply threads |
+| `/dash/*` | Internal dashboard routes (`/dash`, `/dash/shop`, `/dash/connections`, `/dash/bot`, `/dash/notifications`, `/dash/security`, `/dash/developer`, `/dash/admin`); `dash.acw.rest/<section>` maps to them in production, localhost serves `/dash/*`. `acw.rest/account` 308s to `dash.acw.rest` |
+| `/support` | Account-gated support tickets and email-backed reply threads (stays on acw.rest behind the global gate) |
 | `/who`, `/credits` | About page (`content/about.md`) and colophon |
 | `/index`, `/llms.txt` | Human-readable and markdown site indexes |
 | `/users`, `/users/<id>` | Demo user directory from the fullstack template |
@@ -127,12 +166,22 @@ in `env.ts`):
 
 - **Auth/session secrets**: `SESSION_SECRET` (comma-separated rotation list;
   generate with `openssl rand -base64 32`), `BETTER_AUTH_SECRET`,
-  `BETTER_AUTH_URL` (`http://localhost:3000` locally),
-  `BETTER_AUTH_API_KEY`, and optional `BETTER_AUTH_ADMIN_USER_IDS` (bootstrap
-  admin user ids) / `DEVICE_AUTH_CLIENT_IDS` (default `acw-cli,acw-mcp`)
+  `BETTER_AUTH_URL` (`http://localhost:3000` locally,
+  `https://accounts.acw.rest` in production — the auth origin, with the
+  session cookie shared across `.acw.rest`), `BETTER_AUTH_API_KEY`, and
+  optional `BETTER_AUTH_ADMIN_USER_IDS` (bootstrap admin user ids) /
+  `DEVICE_AUTH_CLIENT_IDS` (default `acw-cli,acw-mcp`)
+- **Discord linking** (optional): `DISCORD_CLIENT_ID` / `DISCORD_CLIENT_SECRET`
+  for the same Discord app as the bot (Better Auth Discord provider, link-only
+  from `dash.acw.rest/connections`; redirect URL
+  `https://accounts.acw.rest/api/auth/callback/discord`)
+- **Bot API** (optional): `BOT_API_URL` (Fly origin, e.g.
+  `https://kingdombot.fly.dev`) and `BOT_API_SECRET` (shared HMAC secret, same
+  value as the Fly secret on `bot/`)
 - **Database**: `DATABASE_URL` — Neon Postgres connection string for the Better
   Auth / account / cart tables
-- **Turnstile**: `TURNSTILE_SECRET`, `TURNSTILE_HOSTNAMES`, and the public
+- **Turnstile**: `TURNSTILE_SECRET`, `TURNSTILE_HOSTNAMES` (include
+  `accounts.acw.rest` in production), and the public
   `VITE_TURNSTILE_SITE_KEY` (the `VITE_` prefix means baked into the client
   bundle; never put secrets there)
 - **Email**: `RESEND_API_KEY` (sending), `RESEND_RECEIVING_API_KEY`
@@ -472,12 +521,21 @@ bun run audit           # build + axe-core a11y + Lighthouse (needs Chromium)
 
 ## Deployment overview
 
-- **Web app**: Cloudflare Worker `acwrest` serving `acw.rest` and
-  `www.acw.rest` (www 308-redirects to the apex in `src/middleware.ts`). Deploy
-  with `bun run deploy`, which builds and applies the Worker plus the secrets
-  in `.env.production.json`. Worker secrets are declared in
-  `cloudflare.config.ts`; Cloudflare DNS keeps the Resend/mail records while the
-  Worker owns the custom domains.
+- **Web app**: Cloudflare Worker `acwrest` serving `acw.rest`,
+  `www.acw.rest`, `accounts.acw.rest`, and `dash.acw.rest` (www 308-redirects
+  to the apex; the host gate lives in `src/middleware.ts`). Deploy with
+  `bun run deploy`, which builds and applies the Worker plus the secrets in
+  `.env.production.json`. Worker secrets are declared in `cloudflare.config.ts`
+  and include `DISCORD_CLIENT_ID`/`DISCORD_CLIENT_SECRET` and
+  `BOT_API_URL`/`BOT_API_SECRET` for the bot integration; Cloudflare DNS keeps
+  the Resend/mail records while the Worker owns the custom domains. Add
+  `accounts.acw.rest` and `dash.acw.rest` to the `acw.rest custom firewall`
+  cloud-IP exemptions (like `discordbot.acw.rest`) and redirect the retired
+  `dash.bot.acw.rest` to `dash.acw.rest` at the zone.
+- **Bot**: Fly app `kingdombot` (`bot/`, one always-on Machine) plus the
+  `kingdombot-edge` Worker on `discordbot.acw.rest`; see `bot/README.md`.
+  Root workflows `.github/workflows/bot-ci.yml` and `bot-deploy.yml` test and
+  deploy `bot/` and `bot/edge/`.
 - **Shop backend**: Medusa runs on Fly app `acw-medusa` at `https://a.acw.rest`
   (`medusa/fly.toml`, `medusa/Dockerfile`), backed by its own Neon database and
   Upstash Redis. `a.acw.rest` is protected by Cloudflare Access (account-member
@@ -501,9 +559,11 @@ The MIT license lets you reuse and adapt this code, but it is built around
 `acw.rest`'s live accounts. Before deploying your own copy, replace the
 site-specific values and use your own credentials:
 
-- **Domains**: `acw.rest` / `www.acw.rest` in `cloudflare.config.ts`,
-  `src/middleware.ts`, `src/lib/auth.ts` (`trustedOrigins`),
-  `studio/sanity.config.ts`, and email/CORS defaults in env templates.
+- **Domains**: `acw.rest`, `www.acw.rest`, `accounts.acw.rest`, and
+  `dash.acw.rest` in `cloudflare.config.ts`, `src/lib/hosts.ts` (surface rules
+  and origins), `src/lib/auth.ts` (`trustedOrigins`, passkey rpID/origins),
+  `studio/sanity.config.ts`, `bot/` config, and email/CORS defaults in env
+  templates.
 - **Sanity project**: `dsjkd3nk` / `production` in `src/server/sanity.ts`,
   `studio/sanity.config.ts`, `studio/sanity.cli.ts`, and the defaults in
   `medusa/src/lib/sanity-sync.ts` / `medusa/.env.template`.
