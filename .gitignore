@@ -11,8 +11,10 @@ app.config.timestamp_*.js
 .env
 .env.*
 !.env.example
+!bot/.env.example
 !medusa/.env.template
 .dev.vars*
+!bot/edge/.dev.vars.example
 
 # dependencies
 /node_modules

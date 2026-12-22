@@ -45,12 +45,16 @@
         "type": "local",
         "command": ["bun", "run", "src/index.ts"],
         "cwd": "medusa-mcp"
+      },
+      "discord": {
+        "type": "remote",
+        "url": "https://docs.discord.com/mcp"
+      },
+      "better-auth": {
+        "type": "remote",
+        "url": "https://mcp.better-auth.com/mcp",
+        "enabled": true
       }
-    },
-    "better-auth": {
-      "type": "remote",
-      "url": "https://mcp.better-auth.com/mcp",
-      "enabled": true
     }
   },
   "$schema": "https://opencode.ai/config.json"
