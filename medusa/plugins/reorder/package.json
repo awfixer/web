@@ -38,7 +38,7 @@
     "test:e2e": "npx playwright test"
   },
   "dependencies": {
-    "@hookform/resolvers": "6.0.0",
+    "@hookform/resolvers": "6.0.2",
     "@medusajs/js-sdk": "2.25.0",
     "@tanstack/react-table": "9.3.1",
     "react-hook-form": "7.92.0",
