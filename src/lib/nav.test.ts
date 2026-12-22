@@ -1,0 +1,41 @@
+import { describe, expect, test } from "vitest";
+
+import {
+  nearestEquivalentAngle,
+  nearestNavItem,
+  navItemForPath,
+  navItems,
+  navTitleForPath,
+} from "./nav";
+
+describe("nav map", () => {
+  test("has unique routes and 45-degree slots", () => {
+    expect(new Set(navItems.map((item) => item.to)).size).toBe(navItems.length);
+    expect(navItems[0]).toMatchObject({ to: "/", angle: 90, slot: -90 });
+    expect(navItems[1]).toMatchObject({ to: "/things", angle: 45, slot: -45 });
+  });
+
+  test("resolves nested routes and titles", () => {
+    expect(navItemForPath("/places/4chan")?.to).toBe("/places");
+    expect(navItemForPath("/index")?.to).toBe("/");
+    expect(navItemForPath("/login")).toBeUndefined();
+    expect(navTitleForPath("/login")).toBe("Sign in");
+    expect(navTitleForPath("/signup")).toBe("Sign up");
+    expect(navTitleForPath("/index")).toBe("Index");
+    expect(navTitleForPath("/legal/privacy")).toBe("Legal");
+    expect(navTitleForPath("/pages/thing")).toBe("Pages");
+    expect(navTitleForPath("/unknown")).toBe("acw");
+  });
+
+  test("snaps rotation to the nearest nav item without spinning", () => {
+    expect(nearestEquivalentAngle(450, 90)).toBe(450);
+    expect(nearestNavItem(80)).toMatchObject({
+      item: { to: "/" },
+      angle: 90,
+    });
+    expect(nearestNavItem(44)).toMatchObject({
+      item: { to: "/things" },
+      angle: 45,
+    });
+  });
+});

@@ -1,0 +1,22 @@
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: acw-medusa-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: medusa
+      POSTGRES_PASSWORD: medusa
+      POSTGRES_DB: medusa
+    ports:
+      - "5432:5432"
+    volumes:
+      - medusa-postgres:/var/lib/postgresql/data
+  redis:
+    image: redis:7-alpine
+    container_name: acw-medusa-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+
+volumes:
+  medusa-postgres:

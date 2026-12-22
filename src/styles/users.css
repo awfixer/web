@@ -1,0 +1,80 @@
+/* Users — demo directory in the document sheet pattern. */
+
+.users-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.8rem 1.8rem;
+  margin-top: 2.4rem;
+  font-size: 1.15rem;
+  letter-spacing: 0.08em;
+}
+
+.users-nav a {
+  color: var(--foreground);
+  text-underline-offset: 0.22em;
+}
+
+.users-user {
+  margin-top: 3rem;
+  padding-top: 2rem;
+  border-top: 1px solid var(--border-soft);
+}
+
+.users-user h2 {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: clamp(2.8rem, 1.8rem + 2.4vw, 4.6rem);
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  line-height: 1;
+}
+
+.users-user p {
+  margin: 0.8rem 0 1.6rem;
+  color: var(--foreground-soft);
+  font-family: var(--font-serif);
+  font-size: 1.7rem;
+  letter-spacing: 0;
+}
+
+.users-user form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.8rem;
+}
+
+.users-user input {
+  min-height: 4.4rem;
+  padding: 0 1.2rem;
+  color: var(--foreground);
+  font: inherit;
+  background-color: transparent;
+  border: 1px solid var(--border-soft);
+  border-radius: 0;
+}
+
+.users-user input:focus-visible {
+  border-color: var(--foreground);
+  outline: 2px solid var(--foreground);
+  outline-offset: 2px;
+}
+
+.users-user button {
+  min-height: 4.4rem;
+  padding: 0 1.4rem;
+  color: var(--background);
+  font-family: var(--font-mono);
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  border: 1px solid var(--foreground);
+  border-radius: 0;
+  background-color: var(--foreground);
+}
+
+.users-user button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

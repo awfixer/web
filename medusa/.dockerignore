@@ -1,0 +1,11 @@
+node_modules
+.medusa
+.env
+.env.*
+.git
+.cache
+coverage
+dist
+build
+bun.lockb
+.DS_Store

@@ -1,0 +1,336 @@
+/* Things — spec card with the sharp CSS wireframe preview. */
+
+.things-page {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  width: 100%;
+  max-width: 100rem;
+  min-height: 100dvh;
+  margin: 0 auto;
+  padding: var(--page-top) var(--gutter) var(--page-bottom);
+  gap: 2.4rem;
+}
+
+.things-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 2rem;
+  padding-bottom: 2rem;
+  border-bottom: 3px double var(--foreground);
+}
+
+.things-kicker {
+  margin: 0 0 1rem;
+  color: var(--foreground-soft);
+  font-size: 1.05rem;
+  letter-spacing: 0.2em;
+}
+
+.things-head h1 {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: clamp(4.4rem, 1.5rem + 7vw, 8.6rem);
+  font-weight: 900;
+  letter-spacing: -0.06em;
+  line-height: 0.82;
+  text-transform: uppercase;
+}
+
+.things-head > p {
+  margin: 0;
+  max-width: 26ch;
+  color: var(--foreground-soft);
+  font-family: var(--font-serif);
+  font-size: 1.6rem;
+  line-height: 1.35;
+  letter-spacing: 0;
+  text-align: right;
+}
+
+.things-list {
+  display: grid;
+  gap: 2rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.thing-link {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+  container-type: inline-size;
+}
+
+.thing-link:focus-visible {
+  outline: 2px solid var(--foreground);
+  outline-offset: 4px;
+}
+
+.thing-card {
+  display: grid;
+  grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.18fr);
+  overflow: hidden;
+  border: 1px solid var(--border-soft);
+  background-color: transparent;
+  transition:
+  border-color 0.3s var(--ease-fade),
+  background-color 0.3s var(--ease-fade);
+}
+
+.thing-link:hover .thing-card,
+.thing-link:focus-visible .thing-card {
+  border-color: var(--foreground);
+  background-color: color-mix(in srgb, var(--foreground) 2.5%, transparent);
+}
+
+.thing-wire {
+  position: relative;
+  min-height: 34rem;
+  overflow: hidden;
+  border-right: 1px solid var(--border-soft);
+  background-color: transparent;
+  background-image:
+  linear-gradient(
+  color-mix(in srgb, var(--foreground) 8%, transparent) 1px,
+  transparent 1px
+  ),
+  linear-gradient(
+  90deg,
+  color-mix(in srgb, var(--foreground) 8%, transparent) 1px,
+  transparent 1px
+  );
+  background-position: center;
+  background-size: 2.4rem 2.4rem;
+}
+
+.thing-wire-window {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border-strong);
+  background-color: var(--background);
+  transition:
+  transform 0.55s var(--ease-move),
+  border-color 0.3s var(--ease-fade);
+}
+
+.thing-wire-chrome {
+  flex: none;
+  height: 1.8rem;
+  border-bottom: 1px solid var(--border-soft);
+  background-image:
+  radial-gradient(
+  circle at 1rem 50%,
+  var(--foreground-soft) 0 0.18rem,
+  transparent 0.2rem
+  ),
+  radial-gradient(
+  circle at 1.8rem 50%,
+  var(--foreground-soft) 0 0.18rem,
+  transparent 0.2rem
+  ),
+  radial-gradient(
+  circle at 2.6rem 50%,
+  var(--foreground-soft) 0 0.18rem,
+  transparent 0.2rem
+  );
+}
+
+.thing-wire-lines {
+  flex: 1;
+  margin: 1rem;
+  background-image: repeating-linear-gradient(
+  to bottom,
+  var(--border-soft) 0 1px,
+  transparent 1px 1.1rem
+  );
+}
+
+.thing-wire-a {
+  top: 3.4rem;
+  left: 2.6rem;
+  width: 17rem;
+  height: 11rem;
+  transform: rotate(-3deg);
+}
+
+.thing-wire-b {
+  right: 2.8rem;
+  bottom: 3.6rem;
+  width: 19rem;
+  height: 12.5rem;
+  transform: rotate(1.8deg);
+}
+
+.thing-wire-c {
+  bottom: 3rem;
+  left: 4.4rem;
+  width: 13rem;
+  height: 9rem;
+  transform: rotate(-1deg);
+}
+
+.thing-link:hover .thing-wire-window,
+.thing-link:focus-visible .thing-wire-window {
+  border-color: var(--foreground);
+}
+
+.thing-link:hover .thing-wire-a,
+.thing-link:focus-visible .thing-wire-a {
+  transform: translate(0.6rem, -0.8rem) rotate(0deg);
+}
+
+.thing-link:hover .thing-wire-b,
+.thing-link:focus-visible .thing-wire-b {
+  transform: translate(-0.6rem, 0.4rem) rotate(0deg);
+}
+
+.thing-link:hover .thing-wire-c,
+.thing-link:focus-visible .thing-wire-c {
+  transform: translate(0.4rem, -0.4rem) rotate(0deg);
+}
+
+.thing-copy {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1.5rem;
+  min-width: 0;
+  padding: 3.2rem;
+}
+
+.thing-kicker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.2rem;
+  margin: 0;
+  color: var(--foreground-soft);
+  font-size: 1.05rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.thing-kicker > span:first-child {
+  color: var(--foreground);
+}
+
+.thing-kicker > span + span::before {
+  margin-right: 1.2rem;
+  opacity: 0.45;
+  content: "/";
+}
+
+.thing-copy h2 {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: clamp(4.4rem, 8vw, 7rem);
+  font-weight: 900;
+  letter-spacing: -0.06em;
+  line-height: 0.8;
+  -webkit-text-stroke: 0.02em currentColor;
+}
+
+.thing-desc {
+  max-width: 42ch;
+  margin: 0;
+  color: var(--foreground-soft);
+  font-family: var(--font-serif);
+  font-size: 1.7rem;
+  line-height: 1.45;
+  letter-spacing: 0;
+  text-wrap: pretty;
+}
+
+.thing-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.6rem;
+  margin-top: 0.6rem;
+  padding-top: 1.4rem;
+  border-top: 1px solid var(--border-soft);
+  color: var(--foreground-soft);
+  font-size: 1.15rem;
+  letter-spacing: 0.04em;
+}
+
+.thing-url {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.thing-arrow {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 4rem;
+  height: 4rem;
+  color: var(--foreground);
+  font-size: 1.5rem;
+  text-decoration: none;
+  border: 1px solid var(--border-soft);
+  border-radius: 50%;
+  transition:
+  background-color 0.3s var(--ease-fade),
+  color 0.3s var(--ease-fade),
+  border-color 0.3s var(--ease-fade);
+}
+
+.thing-arrow svg {
+  width: 1.5rem;
+  height: 1.5rem;
+  transition: transform 0.35s var(--ease-move);
+}
+
+.thing-link:hover .thing-arrow,
+.thing-link:focus-visible .thing-arrow {
+  border-color: var(--foreground);
+  background-color: var(--foreground);
+  color: var(--background);
+}
+
+.thing-link:hover .thing-arrow svg,
+.thing-link:focus-visible .thing-arrow svg {
+  transform: translate(0.15rem, -0.15rem);
+}
+
+@container (max-width: 620px) {
+.thing-card {
+  grid-template-columns: 1fr;
+}
+.thing-wire {
+  min-height: 26rem;
+  border-right: 0;
+  border-bottom: 1px solid var(--border-soft);
+}
+.thing-copy {
+  padding: 2.4rem;
+}
+}
+
+@media (max-width: 640px) {
+.things-page {
+  padding: var(--page-top) var(--gutter) var(--page-bottom);
+}
+}
+
+@media (max-width: 620px) {
+.things-page {
+  padding: 10rem 2rem 9rem;
+}
+}
+
+@media (max-width: 520px) {
+.things-head {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.8rem;
+}
+.things-head > p {
+  text-align: left;
+}
+}

@@ -1,0 +1,94 @@
+# acw Medusa backend
+
+Medusa v2 (`2.25.0`) commerce backend for the acw shop. It runs on Node.js with
+Postgres and Redis; it is a separate long-running service, not part of the
+Cloudflare Worker.
+
+## Local setup
+
+From the repository root:
+
+```bash
+bun run medusa:up
+cp medusa/.env.template medusa/.env
+# Fill JWT_SECRET, COOKIE_SECRET, and AUTH_MFA_ENCRYPTION_KEY in medusa/.env
+cd medusa
+bun install
+bun run db:migrate
+bun run seed:demo # optional extra demo products
+bun run dev       # http://localhost:9000 (admin at /app)
+```
+
+The migration seed creates the store, Europe region, publishable API key,
+shipping options, and four starter products. Get the publishable API key token
+from the `api_key` table or the admin dashboard (**Settings → Publishable API
+Keys**) and set `MEDUSA_PUBLISHABLE_KEY` in the root `.env` next to
+`MEDUSA_BACKEND_URL=http://localhost:9000`.
+
+## Storefront integration
+
+The Solid storefront talks to Medusa only from the server (`src/lib/medusa.ts`)
+using `@medusajs/js-sdk` and `@medusajs/types`. `GET /shop` lists products, and
+`/cart` is account-gated through Better Auth:
+
+- every cart server function checks the Better Auth session;
+- the Medusa cart id lives in the `account_cart` table keyed by Better Auth user
+  id and is never accepted from the client;
+- a Medusa customer is created automatically for each Better Auth user on first
+  cart use, using credentials derived from `MEDUSA_CUSTOMER_SECRET` — users only
+  sign in to Better Auth.
+
+## Integrations
+
+- **Search**: the Search Module uses the built-in PostgreSQL provider and `src/search/product.ts` defines the `product` index (title, description, option values, category, labels, test items, and EUR/USD price fields). `src/api/middlewares.ts` exposes it via `configureStoreSearch` on `POST /store/search`; the storefront shop search widget calls this through the Worker.
+- **Resend notifications**: `src/modules/resend` implements the Notification Module provider used for email, and `src/workflows/send-order-confirmation.ts` / `src/subscribers/order-placed.ts` send the `order-placed` template on `order.placed`. Configure `RESEND_API_KEY` and `EMAIL_FROM` (optional `RESEND_REPLY_TO`); set them locally in `medusa/.env` and on Fly as secrets.
+- **Stripe payments**: when `STRIPE_API_KEY` (or `STRIPE_SECRET_KEY`) is set, `medusa-config.ts` registers `@medusajs/medusa/payment-stripe` with dynamic payment methods and the account-level Default Payment Method Configuration (`STRIPE_PAYMENT_METHOD_CONFIGURATION`, default `pmc_1TygbAIWyzmMy2KjCuFyh6H0`). That configuration has cards, Link, Apple/Google Pay, Klarna/Affirm/Amazon Pay, and Stripe Stablecoins & Crypto enabled. Webhook endpoint: `https://a.acw.rest/hooks/payment/stripe_stripe` with `payment_intent.amount_capturable_updated`, `payment_intent.succeeded`, `payment_intent.payment_failed`, and `payment_intent.partially_funded`. Set `STRIPE_API_KEY` and `STRIPE_WEBHOOK_SECRET` in `medusa/.env` and Fly secrets; `src/migration-scripts/enable-stripe-payment-provider.ts` adds `pp_stripe_stripe` to regions once the provider is registered.
+- **Sanity product sync (one-way)**: Medusa is the source of truth for products; the Noise Sanity project (`dsjkd3nk` / `production`) receives a read-only product mirror used for product cards in blog posts. `src/lib/sanity-sync.ts` writes `product` documents with `_id` `medusa-product-<medusaId>` (title, handle, description, thumbnail, lowest variant USD price/currency, status, `isTestItem` from `metadata.test_item`, timestamps) via the Sanity Mutation API, and `src/subscribers/product-sanity-sync.ts` keeps them in sync on `product.created`, `product.updated`, and `product.deleted`. Set `SANITY_PROJECT_ID=dsjkd3nk`, `SANITY_DATASET=production`, and `SANITY_API_WRITE_TOKEN=<Sanity editor robot token>` in `medusa/.env` (see `.env.template`) and store `SANITY_API_WRITE_TOKEN` as a Fly secret. Backfill with `bun run sanity:sync` (runs the compiled `src/scripts/sync-products-to-sanity.ts` via `medusa exec`). If the token is unset, sync is skipped without failing product writes. `src/scripts/delete-all-products.ts` is a maintenance script that deletes every Medusa product while keeping categories, regions, and settings (`medusa exec ./src/scripts/delete-all-products.ts`).
+
+## Production
+
+The production deployment is Fly app `acw-medusa` (`medusa/fly.toml` +
+`medusa/Dockerfile`), with one Machine in `iad` and one in `sjc`, serving
+`https://a.acw.rest`. The app uses the separate Neon database `medusa` in the
+`acwrest` project and Upstash Redis (`acw-medusa`) through `REDIS_URL`; the
+Redis-backed event bus, workflow engine, locking, and caching modules are
+configured in `medusa/medusa-config.ts` when `REDIS_URL` is set.
+
+Fly secrets: `DATABASE_URL`, `REDIS_URL` (`rediss://...`), `JWT_SECRET`,
+`COOKIE_SECRET`, `AUTH_MFA_ENCRYPTION_KEY`, `SENTRY_DSN`, `RESEND_API_KEY`,
+`EMAIL_FROM`, `SANITY_API_WRITE_TOKEN`, and (when Stripe is enabled)
+`STRIPE_API_KEY` and `STRIPE_WEBHOOK_SECRET`. `SANITY_PROJECT_ID` and
+`SANITY_DATASET` default to `dsjkd3nk` / `production` in `src/lib/sanity-sync.ts`.
+Non-secret settings (including `STORE_CORS`, `ADMIN_CORS`, `AUTH_CORS`, and
+`MEDUSA_FF_CACHING`) live in `fly.toml`. The release command runs
+`./node_modules/.bin/medusa db:migrate`; the initial seed is idempotent and
+skips once a store exists. Deploy from `medusa/` with:
+
+```bash
+fly deploy --local-only -a acw-medusa --config fly.toml
+```
+
+For the second region, clone the app Machine once (`fly machine clone <id>
+--region sjc -a acw-medusa`) and keep two Machines running.
+
+`a.acw.rest` is proxied through Cloudflare and guarded by a Cloudflare Access
+self-hosted application: the allow policy uses the Cloudflare Account Member
+selector for the acwrest Cloudflare account and the Cloudflare identity provider
+(restricted to account members, no OneLogin), and a `non_identity` policy
+allows the Worker's service token. The Worker sends
+`CF-Access-Client-Id` and `CF-Access-Client-Secret` with every Medusa request
+via SDK `globalHeaders`; set those plus `MEDUSA_BACKEND_URL`,
+`MEDUSA_PUBLISHABLE_KEY`, `MEDUSA_CUSTOMER_SECRET`, and `SENTRY_DSN` in the root
+`.env.production.json` and run `bun run deploy`. The Medusa admin is at
+`https://a.acw.rest/app` (Access login first). Seeded products have
+`metadata.test_item = true`, which the storefront renders as a "Test item"
+badge.
+
+## Sentry
+
+`medusa/instrumentation.ts` is loaded automatically by Medusa at startup. When
+`SENTRY_DSN` is set it registers OpenTelemetry tracing (HTTP, workflows, query,
+db, cache) exported to Sentry's OTLP endpoint and initializes `@sentry/node`
+with the OpenTelemetry integration. `src/api/middlewares.ts` captures every
+error reaching Medusa's HTTP error handler in Sentry, then delegates to the
+default handler. Reports land in the `acwrest-medusa` Sentry project.

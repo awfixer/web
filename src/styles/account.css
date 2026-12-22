@@ -1,0 +1,238 @@
+/* Account — hairline panel grid. */
+
+.account-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.8rem;
+  min-height: 4.2rem;
+  padding: 0 1.4rem;
+  color: var(--foreground);
+  font-family: var(--font-mono);
+  font-size: 1rem;
+  font-weight: 500;
+  line-height: 1.1;
+  letter-spacing: 0.14em;
+  text-align: center;
+  text-decoration: none;
+  text-transform: uppercase;
+  border: 1px solid var(--border-soft);
+  border-radius: 0;
+  background-color: transparent;
+  transition:
+  background-color 0.2s var(--ease-fade),
+  color 0.2s var(--ease-fade),
+  border-color 0.2s var(--ease-fade),
+  opacity 0.2s var(--ease-fade);
+}
+
+.account-button:hover:not(:disabled),
+.account-button:focus-visible {
+  border-color: var(--foreground);
+  background-color: var(--chip);
+}
+
+.account-button:focus-visible {
+  outline: 2px solid var(--foreground);
+  outline-offset: 3px;
+}
+
+.account-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.account-button-primary {
+  border-color: var(--foreground);
+  background-color: var(--foreground);
+  color: var(--background);
+  font-weight: 700;
+}
+
+.account-button-primary:hover:not(:disabled) {
+  border-color: var(--foreground);
+  background-color: var(--background);
+  color: var(--foreground);
+}
+
+.account-button-danger {
+  color: var(--auth-error);
+  border-color: color-mix(in srgb, var(--auth-error) 55%, transparent);
+}
+
+.account-button-danger:hover:not(:disabled),
+.account-button-danger:focus-visible {
+  border-color: var(--auth-error);
+  background-color: color-mix(in srgb, var(--auth-error) 10%, transparent);
+}
+
+.account-page {
+  width: 100%;
+  max-width: 100rem;
+  margin: 0 auto;
+  padding: var(--page-top) var(--gutter) var(--page-bottom);
+}
+
+.account-layout {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2rem;
+  align-items: start;
+}
+
+.account-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 1.4rem;
+  min-width: 0;
+  padding: 2rem;
+  border: 1px solid var(--border-soft);
+  background: transparent;
+}
+
+.account-panel-danger {
+  border-color: color-mix(in srgb, var(--auth-error) 55%, var(--border-soft));
+}
+
+.account-panel-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-bottom: 1.1rem;
+  border-bottom: 1px solid var(--border-soft);
+}
+
+.account-panel-head h2 {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 1.2rem;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+.account-muted {
+  margin: 0;
+  color: var(--foreground-soft);
+  font-size: 1.15rem;
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+
+.account-alert {
+  margin: 0 0 2rem;
+  padding: 1.2rem 1.4rem;
+  color: var(--foreground);
+  font-size: 1.2rem;
+  line-height: 1.45;
+  border: 1px solid var(--foreground);
+  background: color-mix(in srgb, var(--foreground) 4%, transparent);
+}
+
+.account-alert-error {
+  color: var(--auth-error);
+  border-color: color-mix(in srgb, var(--auth-error) 55%, transparent);
+  background: color-mix(in srgb, var(--auth-error) 8%, transparent);
+}
+
+.account-notice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1rem;
+  padding: 1.4rem;
+  border: 1px solid var(--border-soft);
+  background: transparent;
+}
+
+.account-notice-title {
+  margin: 0 0 0.4rem;
+  font-family: var(--font-mono);
+  font-size: 1.2rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.account-notice-copy {
+  margin: 0;
+  color: var(--foreground-soft);
+  font-size: 1.2rem;
+  line-height: 1.5;
+}
+
+.account-form {
+  display: flex;
+  flex-direction: column;
+  gap: 1.2rem;
+}
+
+.account-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.account-form-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.9rem 1.2rem;
+}
+
+.account-toggle {
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+  cursor: pointer;
+}
+
+.account-toggle input {
+  flex: none;
+  width: 1.7rem;
+  height: 1.7rem;
+  margin: 0.2rem 0 0;
+  accent-color: var(--foreground);
+  cursor: pointer;
+}
+
+.account-toggle > span {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.account-toggle-title {
+  font-size: 1.3rem;
+  line-height: 1.25;
+}
+
+.account-toggle-copy {
+  color: var(--foreground-soft);
+  font-size: 1.1rem;
+  line-height: 1.45;
+}
+
+@media (max-width: 820px) {
+.account-page {
+  padding: 10rem 1.5rem 8rem;
+}
+.account-layout {
+  grid-template-columns: 1fr;
+}
+}
+
+@media (max-width: 520px) {
+.account-page {
+  padding: 10rem 2rem 9rem;
+}
+.account-panel {
+  padding: 1.5rem;
+}
+}
+
+@media (pointer: coarse) {
+.account-button {
+  min-height: 5rem;
+}
+}

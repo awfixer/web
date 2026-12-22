@@ -1,0 +1,140 @@
+/* Home — typographic poster with the CSS-only tick dial. */
+
+.page {
+  display: grid;
+  min-height: 100dvh;
+  place-content: center;
+  justify-items: center;
+  gap: 1.2rem;
+  padding: var(--page-top) var(--gutter) var(--page-bottom);
+  text-align: center;
+}
+
+.page.home {
+  position: relative;
+  overflow: clip;
+}
+
+.home-dial {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: grid;
+  place-items: center;
+  width: min(74vmin, 62rem);
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  border: 1px solid var(--border-soft);
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.home-dial::before {
+  will-change: transform;
+  position: absolute;
+  inset: -9%;
+  border-radius: 50%;
+  background: repeating-conic-gradient(
+  from 0deg,
+  var(--foreground) 0deg 0.5deg,
+  transparent 0.5deg 7.5deg
+  );
+  opacity: 0.42;
+  -webkit-mask: radial-gradient(
+  closest-side,
+  transparent 71%,
+  #000 71.4% 77%,
+  transparent 77.4%
+  );
+  mask: radial-gradient(
+  closest-side,
+  transparent 71%,
+  #000 71.4% 77%,
+  transparent 77.4%
+  );
+  content: "";
+  animation: spin 90s linear infinite;
+}
+
+.home-dial::after {
+  position: absolute;
+  inset: 19%;
+  border: 1px solid var(--border-soft);
+  border-radius: 50%;
+  content: "";
+}
+
+.page.home:has(.home-link:hover) .home-dial::before {
+  animation-duration: 14s;
+}
+
+.page h1 {
+  position: relative;
+  z-index: 1;
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: clamp(3.4rem, 1.4rem + 6vw, 8rem);
+  font-weight: 700;
+  letter-spacing: -0.05em;
+  line-height: 0.9;
+  text-wrap: balance;
+}
+
+.home h1 {
+  font-size: clamp(6rem, 22vmin, 16rem);
+  font-weight: 900;
+  letter-spacing: -0.06em;
+  line-height: 0.8;
+  -webkit-text-stroke: 0.03em currentColor;
+}
+
+.home-link {
+  position: relative;
+  z-index: 1;
+  display: inline-block;
+  color: var(--foreground);
+  text-decoration: none;
+}
+
+.home-links {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.9rem;
+  margin-top: 0.6rem;
+  font-family: var(--font-mono);
+  font-size: 1.05rem;
+  letter-spacing: 0.18em;
+}
+
+.home-links a {
+  color: var(--foreground-soft);
+  text-decoration: none;
+  transition: color 0.2s var(--ease-fade);
+}
+
+.home-links a:hover,
+.home-links a:focus-visible {
+  color: var(--foreground);
+}
+
+.home-links-sep {
+  color: var(--foreground-soft);
+}
+
+.page p {
+  max-width: 36ch;
+  margin: 0;
+  color: var(--foreground-soft);
+  font-size: clamp(1.1rem, 0.9rem + 0.5vw, 1.5rem);
+  line-height: 1.5;
+  text-wrap: balance;
+}
+
+@media (prefers-reduced-motion: reduce) {
+.home-dial::before {
+  animation: none;
+}
+}

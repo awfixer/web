@@ -1,0 +1,48 @@
+{
+  "mcp": {
+    "servers": {
+      "cloudflare": {
+        "type": "remote",
+        "url": "https://mcp.cloudflare.com/mcp"
+      },
+      "firecrawl": {
+        "type": "remote",
+        "url": "https://mcp.firecrawl.dev/v2/mcp-oauth"
+      },
+      "resend": {
+        "type": "remote",
+        "url": "https://mcp.resend.com/mcp"
+      },
+      "resend-docs": {
+        "type": "remote",
+        "url": "https://resend.com/docs/mcp"
+      },
+      "neon": {
+        "type": "remote",
+        "url": "https://mcp.neon.tech/mcp"
+      },
+      "upstash": {
+        "type": "remote",
+        "url": "https://mcp.upstash.com/mcp"
+      },
+      "sentry": {
+        "type": "remote",
+        "url": "https://mcp.sentry.dev/mcp"
+      },
+      "stripe": {
+        "type": "remote",
+        "url": "https://mcp.stripe.com"
+      },
+      "sanity": {
+        "type": "remote",
+        "url": "https://mcp.sanity.io/mcp"
+      }
+    },
+    "better-auth": {
+      "type": "remote",
+      "url": "https://mcp.better-auth.com/mcp",
+      "enabled": true
+    }
+  },
+  "$schema": "https://opencode.ai/config.json"
+}
