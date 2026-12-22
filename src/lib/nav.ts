@@ -52,6 +52,7 @@ export function navTitleForPath(pathname: string): string {
   if (normalized === "/pages" || normalized.startsWith("/pages/")) {
     return "Pages";
   }
+  if (normalized === "/support") return "Support";
   return navItemForPath(pathname)?.title ?? "acw";
 }
 

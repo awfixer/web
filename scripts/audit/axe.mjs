@@ -255,6 +255,7 @@ export async function runAxeAudit({ baseUrl, routes }) {
     for (const [path, destination] of [
       ["/account", "/login"],
       ["/cart", "/login"],
+      ["/support", "/login"],
     ]) {
       const response = await fetch(new URL(path, baseUrl), { redirect: "manual" });
       const location = response.headers.get("location") ?? "";

@@ -14,14 +14,18 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AccountRouteImport } from './routes/account'
 import { Route as CartRouteImport } from './routes/cart'
 import { Route as CreditsRouteImport } from './routes/credits'
+import { Route as DeviceRouteImport } from './routes/device'
 import { Route as LegalRouteImport } from './routes/legal'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as MfaRouteImport } from './routes/mfa'
 import { Route as NoiseRouteImport } from './routes/noise'
+import { Route as OneTimeTokenRouteImport } from './routes/one-time-token'
 import { Route as PagesRouteImport } from './routes/pages'
 import { Route as PlacesRouteImport } from './routes/places'
 import { Route as PodRouteImport } from './routes/pod'
 import { Route as ShopRouteImport } from './routes/shop'
 import { Route as SignupRouteImport } from './routes/signup'
+import { Route as SupportRouteImport } from './routes/support'
 import { Route as ThingsRouteImport } from './routes/things'
 import { Route as UsersRouteImport } from './routes/users'
 import { Route as WhoRouteImport } from './routes/who'
@@ -64,6 +68,11 @@ const CreditsRoute = CreditsRouteImport.update({
   path: '/credits',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DeviceRoute = DeviceRouteImport.update({
+  id: '/device',
+  path: '/device',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LegalRoute = LegalRouteImport.update({
   id: '/legal',
   path: '/legal',
@@ -74,9 +83,19 @@ const LoginRoute = LoginRouteImport.update({
   path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
+const MfaRoute = MfaRouteImport.update({
+  id: '/mfa',
+  path: '/mfa',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const NoiseRoute = NoiseRouteImport.update({
   id: '/noise',
   path: '/noise',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OneTimeTokenRoute = OneTimeTokenRouteImport.update({
+  id: '/one-time-token',
+  path: '/one-time-token',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PagesRoute = PagesRouteImport.update({
@@ -102,6 +121,11 @@ const ShopRoute = ShopRouteImport.update({
 const SignupRoute = SignupRouteImport.update({
   id: '/signup',
   path: '/signup',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SupportRoute = SupportRouteImport.update({
+  id: '/support',
+  path: '/support',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ThingsRoute = ThingsRouteImport.update({
@@ -190,15 +214,19 @@ export interface FileRoutesByFullPath {
   '/account': typeof AccountRoute
   '/cart': typeof CartRoute
   '/credits': typeof CreditsRoute
+  '/device': typeof DeviceRoute
   '/index': typeof Char91indexChar93Route
   '/legal': typeof LegalRouteWithChildren
   '/login': typeof LoginRoute
+  '/mfa': typeof MfaRoute
   '/noise': typeof NoiseRouteWithChildren
+  '/one-time-token': typeof OneTimeTokenRoute
   '/pages': typeof PagesRouteWithChildren
   '/places': typeof PlacesRouteWithChildren
   '/pod': typeof PodRouteWithChildren
   '/shop': typeof ShopRouteWithChildren
   '/signup': typeof SignupRoute
+  '/support': typeof SupportRoute
   '/things': typeof ThingsRoute
   '/users': typeof UsersRouteWithChildren
   '/who': typeof WhoRoute
@@ -221,9 +249,13 @@ export interface FileRoutesByTo {
   '/account': typeof AccountRoute
   '/cart': typeof CartRoute
   '/credits': typeof CreditsRoute
+  '/device': typeof DeviceRoute
   '/index': typeof Char91indexChar93Route
   '/login': typeof LoginRoute
+  '/mfa': typeof MfaRoute
+  '/one-time-token': typeof OneTimeTokenRoute
   '/signup': typeof SignupRoute
+  '/support': typeof SupportRoute
   '/things': typeof ThingsRoute
   '/users': typeof UsersRouteWithChildren
   '/who': typeof WhoRoute
@@ -247,15 +279,19 @@ export interface FileRoutesById {
   '/account': typeof AccountRoute
   '/cart': typeof CartRoute
   '/credits': typeof CreditsRoute
+  '/device': typeof DeviceRoute
   '/index': typeof Char91indexChar93Route
   '/legal': typeof LegalRouteWithChildren
   '/login': typeof LoginRoute
+  '/mfa': typeof MfaRoute
   '/noise': typeof NoiseRouteWithChildren
+  '/one-time-token': typeof OneTimeTokenRoute
   '/pages': typeof PagesRouteWithChildren
   '/places': typeof PlacesRouteWithChildren
   '/pod': typeof PodRouteWithChildren
   '/shop': typeof ShopRouteWithChildren
   '/signup': typeof SignupRoute
+  '/support': typeof SupportRoute
   '/things': typeof ThingsRoute
   '/users': typeof UsersRouteWithChildren
   '/who': typeof WhoRoute
@@ -280,15 +316,19 @@ export interface FileRouteTypes {
     | '/account'
     | '/cart'
     | '/credits'
+    | '/device'
     | '/index'
     | '/legal'
     | '/login'
+    | '/mfa'
     | '/noise'
+    | '/one-time-token'
     | '/pages'
     | '/places'
     | '/pod'
     | '/shop'
     | '/signup'
+    | '/support'
     | '/things'
     | '/users'
     | '/who'
@@ -311,9 +351,13 @@ export interface FileRouteTypes {
     | '/account'
     | '/cart'
     | '/credits'
+    | '/device'
     | '/index'
     | '/login'
+    | '/mfa'
+    | '/one-time-token'
     | '/signup'
+    | '/support'
     | '/things'
     | '/users'
     | '/who'
@@ -336,15 +380,19 @@ export interface FileRouteTypes {
     | '/account'
     | '/cart'
     | '/credits'
+    | '/device'
     | '/index'
     | '/legal'
     | '/login'
+    | '/mfa'
     | '/noise'
+    | '/one-time-token'
     | '/pages'
     | '/places'
     | '/pod'
     | '/shop'
     | '/signup'
+    | '/support'
     | '/things'
     | '/users'
     | '/who'
@@ -368,15 +416,19 @@ export interface RootRouteChildren {
   AccountRoute: typeof AccountRoute
   CartRoute: typeof CartRoute
   CreditsRoute: typeof CreditsRoute
+  DeviceRoute: typeof DeviceRoute
   Char91indexChar93Route: typeof Char91indexChar93Route
   LegalRoute: typeof LegalRouteWithChildren
   LoginRoute: typeof LoginRoute
+  MfaRoute: typeof MfaRoute
   NoiseRoute: typeof NoiseRouteWithChildren
+  OneTimeTokenRoute: typeof OneTimeTokenRoute
   PagesRoute: typeof PagesRouteWithChildren
   PlacesRoute: typeof PlacesRouteWithChildren
   PodRoute: typeof PodRouteWithChildren
   ShopRoute: typeof ShopRouteWithChildren
   SignupRoute: typeof SignupRoute
+  SupportRoute: typeof SupportRoute
   ThingsRoute: typeof ThingsRoute
   UsersRoute: typeof UsersRouteWithChildren
   WhoRoute: typeof WhoRoute
@@ -419,6 +471,13 @@ declare module '@tanstack/solid-router' {
       preLoaderRoute: typeof CreditsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/device': {
+      id: '/device'
+      path: '/device'
+      fullPath: '/device'
+      preLoaderRoute: typeof DeviceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/legal': {
       id: '/legal'
       path: '/legal'
@@ -433,11 +492,25 @@ declare module '@tanstack/solid-router' {
       preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/mfa': {
+      id: '/mfa'
+      path: '/mfa'
+      fullPath: '/mfa'
+      preLoaderRoute: typeof MfaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/noise': {
       id: '/noise'
       path: '/noise'
       fullPath: '/noise'
       preLoaderRoute: typeof NoiseRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/one-time-token': {
+      id: '/one-time-token'
+      path: '/one-time-token'
+      fullPath: '/one-time-token'
+      preLoaderRoute: typeof OneTimeTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/pages': {
@@ -473,6 +546,13 @@ declare module '@tanstack/solid-router' {
       path: '/signup'
       fullPath: '/signup'
       preLoaderRoute: typeof SignupRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/support': {
+      id: '/support'
+      path: '/support'
+      fullPath: '/support'
+      preLoaderRoute: typeof SupportRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/things': {
@@ -678,15 +758,19 @@ const rootRouteChildren: RootRouteChildren = {
   AccountRoute: AccountRoute,
   CartRoute: CartRoute,
   CreditsRoute: CreditsRoute,
+  DeviceRoute: DeviceRoute,
   Char91indexChar93Route: Char91indexChar93Route,
   LegalRoute: LegalRouteWithChildren,
   LoginRoute: LoginRoute,
+  MfaRoute: MfaRoute,
   NoiseRoute: NoiseRouteWithChildren,
+  OneTimeTokenRoute: OneTimeTokenRoute,
   PagesRoute: PagesRouteWithChildren,
   PlacesRoute: PlacesRouteWithChildren,
   PodRoute: PodRouteWithChildren,
   ShopRoute: ShopRouteWithChildren,
   SignupRoute: SignupRoute,
+  SupportRoute: SupportRoute,
   ThingsRoute: ThingsRoute,
   UsersRoute: UsersRouteWithChildren,
   WhoRoute: WhoRoute,

@@ -1,0 +1,83 @@
+// Shared MFA policy helpers. These stay pure so the Better Auth hooks and
+// client-side gates use exactly the same rules.
+
+export const MFA_PENDING_ALLOWED_PATHS = new Set([
+  "/get-session",
+  "/ok",
+  "/sign-out",
+  "/sign-in/email",
+  "/sign-in/passkey",
+  "/sign-up/email",
+  "/send-verification-email",
+  "/verify-email",
+  "/request-password-reset",
+  "/reset-password",
+  "/error",
+  "/delete-user/callback",
+  "/passkey/generate-authenticate-options",
+  "/passkey/verify-authentication",
+  "/passkey/generate-register-options",
+  "/passkey/verify-registration",
+  "/passkey/list-user-passkeys",
+  "/one-time-token/verify",
+]);
+
+export function isPendingMfaAllowedPath(
+  path: string | null | undefined,
+): boolean {
+  if (!path) return false;
+  if (MFA_PENDING_ALLOWED_PATHS.has(path)) return true;
+  return path.startsWith("/reset-password/");
+}
+
+export function isPasskeySessionVerificationPath(
+  path: string | null | undefined,
+): boolean {
+  return (
+    path === "/passkey/verify-authentication" ||
+    path === "/passkey/verify-registration"
+  );
+}
+
+/**
+ * Session-creating endpoints that are allowed to issue an MFA-verified
+ * session without a fresh passkey assertion: passkey verification itself,
+ * and device-token redemption (the device code was approved by an already
+ * MFA-verified browser session).
+ */
+export function isMfaVerifiedSessionPath(
+  path: string | null | undefined,
+): boolean {
+  return isPasskeySessionVerificationPath(path) || path === "/device/token";
+}
+
+/** Registration is allowed for a pending session only when it is the first passkey. */
+export function canRegisterPasskey(
+  passkeyCount: number,
+  mfaVerified: boolean,
+): boolean {
+  return mfaVerified || passkeyCount === 0;
+}
+
+export function accountIsMfaVerified(input: {
+  emailVerified: boolean;
+  sessionMfaVerified: boolean;
+  passkeyCount: number;
+}): boolean {
+  return (
+    input.emailVerified && input.sessionMfaVerified && input.passkeyCount > 0
+  );
+}
+
+/** Only local, single-slash paths are accepted as post-MFA redirects. */
+export function safeRedirectTarget(value: unknown): string | undefined {
+  if (
+    typeof value === "string" &&
+    value.startsWith("/") &&
+    !value.startsWith("//") &&
+    !value.startsWith("/\\")
+  ) {
+    return value;
+  }
+  return undefined;
+}

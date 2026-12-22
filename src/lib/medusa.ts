@@ -6,6 +6,23 @@ import type { HttpTypes } from "@medusajs/types";
 import { env } from "virtual:solid-env/server";
 
 import type { Account } from "../server/account";
+import type {
+  AccountAddress,
+  AccountAddressInput,
+  AccountAddressesView,
+  AccountGiftCard,
+  AccountGiftCardsView,
+  AccountOrder,
+  AccountOrdersView,
+  AccountPaymentMethod,
+  AccountPaymentMethodsView,
+  AccountPaymentMethodSetupType,
+  AccountStoreCreditAccount,
+  AccountStoreCreditTransaction,
+  AccountStoreCreditView,
+  AccountSubscription,
+  AccountSubscriptionsView,
+} from "./account-types";
 import {
   deleteAccountCart,
   findAccountCart,
@@ -403,33 +420,56 @@ async function deriveCustomerPassword(account: Account): Promise<string> {
  * from the account id and a server secret, so the user never sees or manages
  * a second login.
  */
-async function provisionCustomerSdk(
+async function provisionCustomerSdkUncached(
   account: Account,
   config: MedusaConfig,
 ): Promise<{ sdk: Medusa; customerId: string }> {
   const password = await deriveCustomerPassword(account);
   const sdk = createSdk(config);
 
-  const loginExisting = async () => {
-    const token = await sdk.auth.login("customer", "emailpass", {
-      email: account.email,
-      password,
-    });
-    if (typeof token !== "string") {
-      throw new Error(
-        "The Medusa customer account requires additional verification.",
-      );
+  const login = async (): Promise<boolean> => {
+    try {
+      const token = await sdk.auth.login("customer", "emailpass", {
+        email: account.email,
+        password,
+      });
+      if (typeof token !== "string") {
+        throw new Error(
+          "The Medusa customer account requires additional verification.",
+        );
+      }
+      return true;
+    } catch (error) {
+      const status = error instanceof FetchError ? error.status : undefined;
+      if (status === 400 || status === 401) return false;
+      throw error;
     }
-    const { customer } = await sdk.store.customer.retrieve();
+  };
+
+  const retrieveCustomerId = async (): Promise<string | null> => {
+    try {
+      const { customer } = await sdk.store.customer.retrieve();
+      return customer.id;
+    } catch (error) {
+      if (isNotFound(error)) return null;
+      throw error;
+    }
+  };
+
+  const createCustomer = async (): Promise<string> => {
+    const { customer } = await sdk.store.customer.create({
+      email: account.email,
+      first_name: account.name.trim() || account.email,
+    });
     return customer.id;
   };
 
-  try {
-    const customerId = await loginExisting();
-    return { sdk, customerId };
-  } catch (error) {
-    const status = error instanceof FetchError ? error.status : undefined;
-    if (status !== 400 && status !== 401) throw error;
+  if (await login()) {
+    const customerId = await retrieveCustomerId();
+    if (customerId) return { sdk, customerId };
+    // A previous attempt may have created the auth identity without the
+    // customer record; finish provisioning with the current session.
+    return { sdk, customerId: await createCustomer() };
   }
 
   try {
@@ -438,31 +478,64 @@ async function provisionCustomerSdk(
       password,
     });
   } catch (error) {
-    // A previous attempt may have created the auth identity without the
-    // customer record, or another flow registered the same email.
+    // Another flow registered the same email between login and register.
     const status = error instanceof FetchError ? error.status : undefined;
     if (status !== 400 && status !== 401 && status !== 409) throw error;
-    const customerId = await loginExisting();
+    if (!(await login())) throw error;
+    const customerId =
+      (await retrieveCustomerId()) ?? (await createCustomer());
     return { sdk, customerId };
   }
 
-  const { customer } = await sdk.store.customer.create({
-    email: account.email,
-    first_name: account.name.trim() || account.email,
-  });
+  const customerId = await createCustomer();
 
   // `register` returns a token without an actor; log in once more so the
   // token carries the new customer actor id.
-  const token = await sdk.auth.login("customer", "emailpass", {
-    email: account.email,
-    password,
-  });
-  if (typeof token !== "string") {
+  if (!(await login())) {
     throw new Error(
       "The Medusa customer account requires additional verification.",
     );
   }
-  return { sdk, customerId: customer.id };
+  return { sdk, customerId };
+}
+
+// Concurrent dashboard reads (addresses + payment methods) and cart calls can
+// hit provisioning at the same time. Share one in-flight login/register so a
+// brand-new account cannot race itself into two auth/customer creations.
+const provisioningInFlight = new Map<
+  string,
+  Promise<{ sdk: Medusa; customerId: string }>
+>();
+
+async function provisionCustomerSdk(
+  account: Account,
+  config: MedusaConfig,
+): Promise<{ sdk: Medusa; customerId: string }> {
+  const pending = provisioningInFlight.get(account.id);
+  if (pending) return pending;
+  const promise = provisionCustomerSdkUncached(account, config);
+  provisioningInFlight.set(account.id, promise);
+  try {
+    return await promise;
+  } finally {
+    if (provisioningInFlight.get(account.id) === promise) {
+      provisioningInFlight.delete(account.id);
+    }
+  }
+}
+
+/**
+ * Returns the Medusa customer id owned by this Better Auth account. Writes
+ * (addresses and saved payment methods) use this canonical customer so they
+ * stay aligned with the customer the cart/checkout flow uses.
+ */
+async function accountCustomerContext(
+  account: Account,
+  config?: MedusaConfig,
+): Promise<{ config: MedusaConfig; customerId: string }> {
+  const resolved = config ?? requireMedusaConfig();
+  const { customerId } = await provisionCustomerSdk(account, resolved);
+  return { config: resolved, customerId };
 }
 
 async function ensureAccountCart(account: Account, config: MedusaConfig) {
@@ -581,4 +654,772 @@ export async function removeAccountCartItem(
   const sdk = createSdk(config);
   await sdk.store.cart.deleteLineItem(row.medusaCartId, itemId);
   return toCartView(await retrieveAccountCart(sdk, row.medusaCartId));
+}
+
+// ---------------------------------------------------------------------------
+// Account commerce reads
+//
+// These call signed, read-only endpoints on the Medusa backend through the
+// Worker. The Medusa routes resolve customers by the verified Better Auth
+// email (including admin-created guest customers and any duplicates), so the
+// dashboard works before a cart/customer link exists and never trusts a
+// client-supplied email or Medusa id.
+
+type AccountEndpoint =
+  | "/store/account/store-credit"
+  | "/store/account/orders"
+  | "/store/account/subscriptions"
+  | "/store/account/gift-cards"
+  | "/store/account/addresses"
+  | "/store/account/addresses/create"
+  | "/store/account/addresses/update"
+  | "/store/account/addresses/delete"
+  | "/store/account/payment-methods"
+  | "/store/account/payment-methods/setup-intent"
+  | "/store/account/payment-methods/delete"
+  | "/store/account/payment-methods/default";
+
+function finiteNumber(value: unknown): number {
+  const parsed =
+    typeof value === "number"
+      ? value
+      : typeof value === "string"
+        ? Number.parseFloat(value)
+        : Number.NaN;
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+function optionalNumber(value: unknown): number | null {
+  if (value === null || value === undefined || value === "") return null;
+  const parsed =
+    typeof value === "number"
+      ? value
+      : typeof value === "string"
+        ? Number.parseFloat(value)
+        : Number.NaN;
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function stringOrNull(value: unknown): string | null {
+  return typeof value === "string" && value.length > 0 ? value : null;
+}
+
+function isoOrNull(value: unknown): string | null {
+  if (typeof value !== "string" || !value) return null;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+}
+
+function bytesToHex(bytes: ArrayBuffer): string {
+  let hex = "";
+  for (const byte of new Uint8Array(bytes)) {
+    hex += byte.toString(16).padStart(2, "0");
+  }
+  return hex;
+}
+
+async function accountRequestSignature(
+  secret: string,
+  timestamp: string,
+  path: string,
+  accountId: string,
+  email: string,
+): Promise<string> {
+  const encoder = new TextEncoder();
+  const key = await crypto.subtle.importKey(
+    "raw",
+    encoder.encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const signature = await crypto.subtle.sign(
+    "HMAC",
+    key,
+    encoder.encode(`${timestamp}\n${path}\n${accountId}\n${email}`),
+  );
+  return bytesToHex(signature);
+}
+
+async function requestAccountResource<T>(
+  config: MedusaConfig,
+  path: AccountEndpoint,
+  account: Account,
+  payload: Record<string, unknown> = {},
+): Promise<T> {
+  const secret = env.ACCOUNT_API_SECRET;
+  if (!secret) {
+    throw new Error("The account service is not configured yet.");
+  }
+
+  const timestamp = Math.floor(Date.now() / 1000).toString();
+  const signature = await accountRequestSignature(
+    secret,
+    timestamp,
+    path,
+    account.id,
+    account.email,
+  );
+  const headers: Record<string, string> = {
+    accept: "application/json",
+    "content-type": "application/json",
+    "x-publishable-api-key": config.publishableKey,
+    "x-acw-account-timestamp": timestamp,
+    "x-acw-account-signature": signature,
+  };
+  if (config.accessClientId && config.accessClientSecret) {
+    headers["CF-Access-Client-Id"] = config.accessClientId;
+    headers["CF-Access-Client-Secret"] = config.accessClientSecret;
+  }
+
+  const response = await fetch(`${config.baseUrl}${path}`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify({
+      ...payload,
+      accountId: account.id,
+      email: account.email,
+    }),
+    signal: AbortSignal.timeout(10_000),
+  });
+
+  if (!response.ok) {
+    let message = `The account request failed (HTTP ${response.status}).`;
+    try {
+      const body = (await response.json()) as { message?: unknown };
+      if (typeof body.message === "string" && body.message.trim()) {
+        message = body.message.trim();
+      }
+    } catch {
+      // Keep the generic message when the response is not JSON.
+    }
+    throw new Error(message);
+  }
+  return (await response.json()) as T;
+}
+
+interface RawStoreCreditTransaction {
+  type?: unknown;
+  amount?: unknown;
+  note?: unknown;
+  reference?: unknown;
+  reference_id?: unknown;
+  created_at?: unknown;
+}
+
+interface RawStoreCreditAccount {
+  currency_code?: unknown;
+  balance?: unknown;
+  credits?: unknown;
+  debits?: unknown;
+  created_at?: unknown;
+  updated_at?: unknown;
+  transactions?: RawStoreCreditTransaction[] | null;
+}
+
+function mapStoreCreditTransaction(
+  transaction: RawStoreCreditTransaction,
+): AccountStoreCreditTransaction {
+  return {
+    type: transaction.type === "debit" ? "debit" : "credit",
+    amount: finiteNumber(transaction.amount),
+    note: stringOrNull(transaction.note),
+    reference: stringOrNull(transaction.reference),
+    referenceId: stringOrNull(transaction.reference_id),
+    createdAt: isoOrNull(transaction.created_at),
+  };
+}
+
+function mapStoreCreditAccount(
+  account: RawStoreCreditAccount,
+): AccountStoreCreditAccount {
+  return {
+    currencyCode: (
+      stringOrNull(account.currency_code) ?? "usd"
+    ).toLowerCase(),
+    balance: finiteNumber(account.balance),
+    credits: finiteNumber(account.credits),
+    debits: finiteNumber(account.debits),
+    createdAt: isoOrNull(account.created_at),
+    updatedAt: isoOrNull(account.updated_at),
+    transactions: (account.transactions ?? []).map(mapStoreCreditTransaction),
+  };
+}
+
+export async function loadAccountStoreCredit(
+  account: Account,
+): Promise<AccountStoreCreditView> {
+  const config = medusaConfig();
+  if (!config) return { configured: false, accounts: [] };
+
+  try {
+    const response = await requestAccountResource<{
+      store_credit_accounts?: RawStoreCreditAccount[];
+    }>(config, "/store/account/store-credit", account);
+    return {
+      configured: true,
+      accounts: (response.store_credit_accounts ?? []).map(
+        mapStoreCreditAccount,
+      ),
+    };
+  } catch (error) {
+    Sentry.captureException(error, {
+      tags: { area: "medusa", operation: "loadAccountStoreCredit" },
+    });
+    console.error("medusa: failed to load account store credit", error);
+    return {
+      configured: true,
+      accounts: [],
+      error: "Your store credit could not be loaded right now.",
+    };
+  }
+}
+
+interface RawOrderItem {
+  title?: unknown;
+  product_title?: unknown;
+  variant_title?: unknown;
+  subtitle?: unknown;
+  quantity?: unknown;
+  total?: unknown;
+  unit_price?: unknown;
+  thumbnail?: unknown;
+}
+
+interface RawOrder {
+  display_id?: unknown;
+  created_at?: unknown;
+  status?: unknown;
+  payment_status?: unknown;
+  fulfillment_status?: unknown;
+  currency_code?: unknown;
+  total?: unknown;
+  subtotal?: unknown;
+  shipping_total?: unknown;
+  tax_total?: unknown;
+  discount_total?: unknown;
+  items?: RawOrderItem[] | null;
+}
+
+function mapOrder(order: RawOrder): AccountOrder {
+  const items = (order.items ?? []).map((item) => ({
+    title:
+      stringOrNull(item.product_title) ??
+      stringOrNull(item.title) ??
+      "Item",
+    variantTitle:
+      stringOrNull(item.variant_title) ?? stringOrNull(item.subtitle),
+    quantity:
+      typeof item.quantity === "number" && Number.isFinite(item.quantity)
+        ? item.quantity
+        : 1,
+    total: finiteNumber(item.total ?? item.unit_price),
+    thumbnail: stringOrNull(item.thumbnail),
+  }));
+  return {
+    displayId:
+      order.display_id === null || order.display_id === undefined
+        ? null
+        : String(order.display_id),
+    createdAt: isoOrNull(order.created_at),
+    status: stringOrNull(order.status) ?? "pending",
+    paymentStatus: stringOrNull(order.payment_status),
+    fulfillmentStatus: stringOrNull(order.fulfillment_status),
+    currencyCode: (
+      stringOrNull(order.currency_code) ?? "usd"
+    ).toLowerCase(),
+    total: finiteNumber(order.total),
+    subtotal: finiteNumber(order.subtotal),
+    shippingTotal: finiteNumber(order.shipping_total),
+    taxTotal: finiteNumber(order.tax_total),
+    discountTotal: finiteNumber(order.discount_total),
+    itemCount: items.reduce((total, item) => total + item.quantity, 0),
+    items,
+  };
+}
+
+export async function loadAccountOrders(
+  account: Account,
+): Promise<AccountOrdersView> {
+  const config = medusaConfig();
+  if (!config) {
+    return {
+      configured: false,
+      orders: [],
+      count: 0,
+      limit: 10,
+      offset: 0,
+    };
+  }
+
+  try {
+    const response = await requestAccountResource<{
+      orders?: RawOrder[];
+      count?: unknown;
+      limit?: unknown;
+      offset?: unknown;
+    }>(config, "/store/account/orders", account, { limit: 10, offset: 0 });
+    const orders = (response.orders ?? []).map(mapOrder);
+    return {
+      configured: true,
+      orders,
+      count: Math.round(finiteNumber(response.count)),
+      limit: Math.round(finiteNumber(response.limit)) || 10,
+      offset: Math.round(finiteNumber(response.offset)),
+    };
+  } catch (error) {
+    Sentry.captureException(error, {
+      tags: { area: "medusa", operation: "loadAccountOrders" },
+    });
+    console.error("medusa: failed to load account orders", error);
+    return {
+      configured: true,
+      orders: [],
+      count: 0,
+      limit: 10,
+      offset: 0,
+      error: "Your orders could not be loaded right now.",
+    };
+  }
+}
+
+interface RawSubscription {
+  reference?: unknown;
+  status?: unknown;
+  created_at?: unknown;
+  next_renewal_at?: unknown;
+  frequency_label?: unknown;
+  frequency_interval?: unknown;
+  frequency_value?: unknown;
+  skip_next_cycle?: unknown;
+  is_trial?: unknown;
+  trial_ends_at?: unknown;
+  product_title?: unknown;
+  variant_title?: unknown;
+  thumbnail?: unknown;
+  unit_price?: unknown;
+  currency_code?: unknown;
+}
+
+function mapSubscription(subscription: RawSubscription): AccountSubscription {
+  return {
+    reference: stringOrNull(subscription.reference) ?? "Subscription",
+    status: stringOrNull(subscription.status) ?? "active",
+    createdAt: isoOrNull(subscription.created_at),
+    productTitle: stringOrNull(subscription.product_title),
+    variantTitle: stringOrNull(subscription.variant_title),
+    thumbnail: stringOrNull(subscription.thumbnail),
+    frequencyLabel:
+      stringOrNull(subscription.frequency_label) ?? "Recurring",
+    nextRenewalAt: isoOrNull(subscription.next_renewal_at),
+    skipNextCycle: subscription.skip_next_cycle === true,
+    isTrial: subscription.is_trial === true,
+    trialEndsAt: isoOrNull(subscription.trial_ends_at),
+    unitPrice: optionalNumber(subscription.unit_price),
+    currencyCode: stringOrNull(subscription.currency_code)?.toLowerCase() ?? null,
+  };
+}
+
+export async function loadAccountSubscriptions(
+  account: Account,
+): Promise<AccountSubscriptionsView> {
+  const config = medusaConfig();
+  if (!config) return { configured: false, subscriptions: [] };
+
+  try {
+    const response = await requestAccountResource<{
+      subscriptions?: RawSubscription[];
+    }>(config, "/store/account/subscriptions", account);
+    return {
+      configured: true,
+      subscriptions: (response.subscriptions ?? []).map(mapSubscription),
+    };
+  } catch (error) {
+    Sentry.captureException(error, {
+      tags: { area: "medusa", operation: "loadAccountSubscriptions" },
+    });
+    console.error("medusa: failed to load account subscriptions", error);
+    return {
+      configured: true,
+      subscriptions: [],
+      error: "Your subscriptions could not be loaded right now.",
+    };
+  }
+}
+
+interface RawGiftCard {
+  code?: unknown;
+  value?: unknown;
+  currency_code?: unknown;
+  status?: unknown;
+  expires_at?: unknown;
+  note?: unknown;
+  created_at?: unknown;
+}
+
+function mapGiftCard(giftCard: RawGiftCard): AccountGiftCard {
+  return {
+    code: stringOrNull(giftCard.code) ?? "",
+    value: finiteNumber(giftCard.value),
+    currencyCode: (
+      stringOrNull(giftCard.currency_code) ?? "usd"
+    ).toLowerCase(),
+    status: stringOrNull(giftCard.status) ?? "pending",
+    expiresAt: isoOrNull(giftCard.expires_at),
+    note: stringOrNull(giftCard.note),
+    createdAt: isoOrNull(giftCard.created_at),
+  };
+}
+
+export async function loadAccountGiftCards(
+  account: Account,
+): Promise<AccountGiftCardsView> {
+  const config = medusaConfig();
+  if (!config) return { configured: false, giftCards: [] };
+
+  try {
+    const response = await requestAccountResource<{
+      gift_cards?: RawGiftCard[];
+    }>(config, "/store/account/gift-cards", account);
+    return {
+      configured: true,
+      giftCards: (response.gift_cards ?? []).map(mapGiftCard),
+    };
+  } catch (error) {
+    Sentry.captureException(error, {
+      tags: { area: "medusa", operation: "loadAccountGiftCards" },
+    });
+    console.error("medusa: failed to load account gift cards", error);
+    return {
+      configured: true,
+      giftCards: [],
+      error: "Your gift cards could not be loaded right now.",
+    };
+  }
+}
+
+interface RawAddress {
+  id?: unknown;
+  address_name?: unknown;
+  first_name?: unknown;
+  last_name?: unknown;
+  company?: unknown;
+  address_1?: unknown;
+  address_2?: unknown;
+  city?: unknown;
+  province?: unknown;
+  postal_code?: unknown;
+  country_code?: unknown;
+  phone?: unknown;
+  is_default_shipping?: unknown;
+  is_default_billing?: unknown;
+}
+
+function mapAddress(address: RawAddress): AccountAddress {
+  return {
+    id: stringOrNull(address.id) ?? "",
+    label: stringOrNull(address.address_name),
+    firstName: stringOrNull(address.first_name),
+    lastName: stringOrNull(address.last_name),
+    company: stringOrNull(address.company),
+    line1: stringOrNull(address.address_1),
+    line2: stringOrNull(address.address_2),
+    city: stringOrNull(address.city),
+    province: stringOrNull(address.province),
+    postalCode: stringOrNull(address.postal_code),
+    countryCode: stringOrNull(address.country_code),
+    phone: stringOrNull(address.phone),
+    isDefaultShipping: address.is_default_shipping === true,
+    isDefaultBilling: address.is_default_billing === true,
+  };
+}
+
+function trimOrNull(value: string | null): string | null {
+  if (value === null) return null;
+  const trimmed = value.trim();
+  return trimmed ? trimmed : null;
+}
+
+function rawAddressInput(
+  input: AccountAddressInput,
+): Record<string, unknown> {
+  return {
+    address_name: trimOrNull(input.label),
+    first_name: input.firstName?.trim() || null,
+    last_name: input.lastName?.trim() || null,
+    company: trimOrNull(input.company),
+    address_1: input.line1.trim(),
+    address_2: trimOrNull(input.line2),
+    city: input.city.trim(),
+    province: trimOrNull(input.province),
+    postal_code: trimOrNull(input.postalCode),
+    country_code: input.countryCode.trim().toLowerCase(),
+    phone: trimOrNull(input.phone),
+    is_default_shipping: input.isDefaultShipping,
+    is_default_billing: input.isDefaultBilling,
+  };
+}
+
+function mapAddressesResponse(response: {
+  addresses?: RawAddress[];
+}): AccountAddressesView {
+  return {
+    configured: true,
+    addresses: (response.addresses ?? []).map(mapAddress),
+  };
+}
+
+export async function loadAccountAddresses(
+  account: Account,
+): Promise<AccountAddressesView> {
+  const config = medusaConfig();
+  if (!config) return { configured: false, addresses: [] };
+
+  try {
+    if (!env.ACCOUNT_API_SECRET) {
+      throw new Error("The account service is not configured yet.");
+    }
+    const { customerId } = await accountCustomerContext(account, config);
+    const response = await requestAccountResource<{
+      addresses?: RawAddress[];
+    }>(config, "/store/account/addresses", account, { customerId });
+    return mapAddressesResponse(response);
+  } catch (error) {
+    Sentry.captureException(error, {
+      tags: { area: "medusa", operation: "loadAccountAddresses" },
+    });
+    console.error("medusa: failed to load account addresses", error);
+    return {
+      configured: true,
+      addresses: [],
+      error: "Your addresses could not be loaded right now.",
+    };
+  }
+}
+
+async function addressMutation(
+  account: Account,
+  path: AccountEndpoint,
+  payload: Record<string, unknown>,
+  operation: string,
+): Promise<AccountAddressesView> {
+  if (!env.ACCOUNT_API_SECRET) {
+    throw new Error("The account service is not configured yet.");
+  }
+  const { config, customerId } = await accountCustomerContext(account);
+  try {
+    const response = await requestAccountResource<{
+      addresses?: RawAddress[];
+    }>(config, path, account, { customerId, ...payload });
+    return mapAddressesResponse(response);
+  } catch (error) {
+    Sentry.captureException(error, {
+      tags: { area: "medusa", operation },
+    });
+    console.error(`medusa: ${operation} failed`, error);
+    throw error instanceof Error
+      ? error
+      : new Error("Your address could not be saved.");
+  }
+}
+
+export async function createAccountAddress(
+  account: Account,
+  input: AccountAddressInput,
+): Promise<AccountAddressesView> {
+  return addressMutation(
+    account,
+    "/store/account/addresses/create",
+    rawAddressInput(input),
+    "createAccountAddress",
+  );
+}
+
+export async function updateAccountAddress(
+  account: Account,
+  addressId: string,
+  input: AccountAddressInput,
+): Promise<AccountAddressesView> {
+  return addressMutation(
+    account,
+    "/store/account/addresses/update",
+    { address_id: addressId, ...rawAddressInput(input) },
+    "updateAccountAddress",
+  );
+}
+
+export async function deleteAccountAddress(
+  account: Account,
+  addressId: string,
+): Promise<AccountAddressesView> {
+  return addressMutation(
+    account,
+    "/store/account/addresses/delete",
+    { address_id: addressId },
+    "deleteAccountAddress",
+  );
+}
+
+interface RawPaymentMethod {
+  id?: unknown;
+  type?: unknown;
+  brand?: unknown;
+  last4?: unknown;
+  exp_month?: unknown;
+  exp_year?: unknown;
+  holder_name?: unknown;
+  cashtag?: unknown;
+  is_default?: unknown;
+  created_at?: unknown;
+}
+
+interface RawPaymentMethodsResponse {
+  enabled?: unknown;
+  payment_methods?: RawPaymentMethod[];
+}
+
+function mapPaymentMethod(method: RawPaymentMethod): AccountPaymentMethod {
+  return {
+    id: stringOrNull(method.id) ?? "",
+    type: stringOrNull(method.type) ?? "card",
+    brand: stringOrNull(method.brand) ?? "card",
+    last4: stringOrNull(method.last4),
+    expMonth: optionalNumber(method.exp_month),
+    expYear: optionalNumber(method.exp_year),
+    holderName: stringOrNull(method.holder_name),
+    cashtag: stringOrNull(method.cashtag),
+    isDefault: method.is_default === true,
+    createdAt: isoOrNull(method.created_at),
+  };
+}
+
+function mapPaymentMethodsResponse(
+  response: RawPaymentMethodsResponse,
+): AccountPaymentMethodsView {
+  return {
+    configured: true,
+    enabled: response.enabled === true,
+    paymentMethods: (response.payment_methods ?? []).map(mapPaymentMethod),
+  };
+}
+
+function paymentMethodsUnavailable(error: string): AccountPaymentMethodsView {
+  return { configured: true, enabled: true, paymentMethods: [], error };
+}
+
+export async function loadAccountPaymentMethods(
+  account: Account,
+): Promise<AccountPaymentMethodsView> {
+  const config = medusaConfig();
+  if (!config) {
+    return { configured: false, enabled: false, paymentMethods: [] };
+  }
+
+  try {
+    if (!env.ACCOUNT_API_SECRET) {
+      throw new Error("The account service is not configured yet.");
+    }
+    const { customerId } = await accountCustomerContext(account, config);
+    const response = await requestAccountResource<RawPaymentMethodsResponse>(
+      config,
+      "/store/account/payment-methods",
+      account,
+      { customerId },
+    );
+    return mapPaymentMethodsResponse(response);
+  } catch (error) {
+    Sentry.captureException(error, {
+      tags: { area: "medusa", operation: "loadAccountPaymentMethods" },
+    });
+    console.error("medusa: failed to load account payment methods", error);
+    return paymentMethodsUnavailable(
+      "Your payment methods could not be loaded right now.",
+    );
+  }
+}
+
+async function paymentMethodMutation(
+  account: Account,
+  path: AccountEndpoint,
+  payload: Record<string, unknown>,
+  operation: string,
+): Promise<AccountPaymentMethodsView> {
+  if (!env.ACCOUNT_API_SECRET) {
+    throw new Error("The account service is not configured yet.");
+  }
+  const { config, customerId } = await accountCustomerContext(account);
+  try {
+    const response = await requestAccountResource<RawPaymentMethodsResponse>(
+      config,
+      path,
+      account,
+      { customerId, ...payload },
+    );
+    return mapPaymentMethodsResponse(response);
+  } catch (error) {
+    Sentry.captureException(error, {
+      tags: { area: "medusa", operation },
+    });
+    console.error(`medusa: ${operation} failed`, error);
+    throw error instanceof Error
+      ? error
+      : new Error("Your payment method could not be updated.");
+  }
+}
+
+export async function createAccountPaymentMethodSetup(
+  account: Account,
+  paymentMethodType: AccountPaymentMethodSetupType,
+): Promise<{ clientSecret: string }> {
+  if (!env.ACCOUNT_API_SECRET) {
+    throw new Error("The account service is not configured yet.");
+  }
+  const { config, customerId } = await accountCustomerContext(account);
+  try {
+    const response = await requestAccountResource<{
+      client_secret?: unknown;
+    }>(
+      config,
+      "/store/account/payment-methods/setup-intent",
+      account,
+      { customerId, payment_method_type: paymentMethodType },
+    );
+    const clientSecret = stringOrNull(response.client_secret);
+    if (!clientSecret) {
+      throw new Error("Payment method setup did not return a client secret.");
+    }
+    return { clientSecret };
+  } catch (error) {
+    Sentry.captureException(error, {
+      tags: { area: "medusa", operation: "createAccountPaymentMethodSetup" },
+    });
+    console.error("medusa: createAccountPaymentMethodSetup failed", error);
+    throw error instanceof Error
+      ? error
+      : new Error("Payment method setup could not be started.");
+  }
+}
+
+export async function deleteAccountPaymentMethod(
+  account: Account,
+  paymentMethodId: string,
+): Promise<AccountPaymentMethodsView> {
+  return paymentMethodMutation(
+    account,
+    "/store/account/payment-methods/delete",
+    { payment_method_id: paymentMethodId },
+    "deleteAccountPaymentMethod",
+  );
+}
+
+export async function setDefaultAccountPaymentMethod(
+  account: Account,
+  paymentMethodId: string,
+): Promise<AccountPaymentMethodsView> {
+  return paymentMethodMutation(
+    account,
+    "/store/account/payment-methods/default",
+    { payment_method_id: paymentMethodId },
+    "setDefaultAccountPaymentMethod",
+  );
 }

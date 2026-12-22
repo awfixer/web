@@ -1,11 +1,29 @@
 import "server-only";
 
+import { apiKey } from "@better-auth/api-key";
+import { passkey } from "@better-auth/passkey";
 import { dash } from "@better-auth/infra";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
-import { captcha } from "better-auth/plugins";
+import {
+  APIError,
+  createAuthMiddleware,
+  getSessionFromCtx,
+} from "better-auth/api";
+import {
+  admin,
+  bearer,
+  captcha,
+  deviceAuthorization,
+  haveIBeenPwned,
+  jwt,
+  lastLoginMethod,
+  oneTimeToken,
+} from "better-auth/plugins";
+import { emailHarmony } from "better-auth-harmony";
 import { env } from "virtual:solid-env/server";
 
+import { parseList } from "./admin";
 import { authDb } from "./auth-db";
 import * as authSchema from "./auth-schema";
 import {
@@ -13,16 +31,26 @@ import {
   sendPasswordResetEmail,
   sendVerificationEmail,
 } from "./email";
+import {
+  canRegisterPasskey,
+  isMfaVerifiedSessionPath,
+  isPendingMfaAllowedPath,
+} from "./mfa";
 
 const turnstileHostnames = env.TURNSTILE_HOSTNAMES.split(",")
   .map((hostname) => hostname.trim())
   .filter(Boolean);
+const adminUserIds = parseList(env.BETTER_AUTH_ADMIN_USER_IDS);
+const deviceClientIds = parseList(env.DEVICE_AUTH_CLIENT_IDS);
 
 function verificationPurpose(token: string): "signup" | "email-change" {
   try {
-    const payload = JSON.parse(
-      atob(token.split(".")[1]!.replaceAll("-", "+").replaceAll("_", "/")),
-    ) as { updateTo?: string };
+    const encoded = token
+      .split(".")[1]!
+      .replaceAll("-", "+")
+      .replaceAll("_", "/");
+    const padded = encoded + "=".repeat((4 - (encoded.length % 4)) % 4);
+    const payload = JSON.parse(atob(padded)) as { updateTo?: string };
     return payload.updateTo ? "email-change" : "signup";
   } catch {
     return "signup";
@@ -79,6 +107,78 @@ export const auth = betterAuth({
       enabled: true,
     },
   },
+  session: {
+    additionalFields: {
+      mfaVerified: {
+        type: "boolean",
+        required: true,
+        defaultValue: false,
+        input: false,
+      },
+    },
+  },
+  databaseHooks: {
+    session: {
+      create: {
+        before: async (session, context) => ({
+          data: {
+            ...session,
+            mfaVerified: isMfaVerifiedSessionPath(context?.path),
+          },
+        }),
+      },
+    },
+  },
+  hooks: {
+    before: createAuthMiddleware(async (ctx) => {
+      const path = ctx.path;
+      if (!path || path === "/get-session" || path === "/ok") return;
+      const session = await getSessionFromCtx(ctx);
+      if (!session) return;
+      const mfaVerified = Boolean(
+        (session.session as { mfaVerified?: boolean }).mfaVerified,
+      );
+      const passkeyCount = async () =>
+        (
+          await ctx.context.adapter.findMany({
+            model: "passkey",
+            where: [{ field: "userId", value: session.user.id }],
+          })
+        ).length;
+
+      if (!mfaVerified) {
+        if (
+          path === "/passkey/generate-register-options" ||
+          path === "/passkey/verify-registration"
+        ) {
+          if (!canRegisterPasskey(await passkeyCount(), mfaVerified)) {
+            throw APIError.from("FORBIDDEN", {
+              message: "Verify with your existing passkey before adding another.",
+              code: "MFA_REQUIRED",
+            });
+          }
+          return;
+        }
+        if (!isPendingMfaAllowedPath(path)) {
+          throw APIError.from("FORBIDDEN", {
+            message: "Set up and verify a passkey to continue.",
+            code: "MFA_REQUIRED",
+          });
+        }
+        return;
+      }
+
+      if (
+        path === "/passkey/delete-passkey" &&
+        (await passkeyCount()) <= 1
+      ) {
+        throw APIError.from("BAD_REQUEST", {
+          message: "Add another passkey before removing your last one.",
+          code: "LAST_PASSKEY",
+        });
+      }
+    }),
+  },
   advanced: {
     ipAddress: {
       // Cloudflare sets this on every request at the edge. Do not fall back
@@ -89,6 +189,13 @@ export const auth = betterAuth({
   plugins: [
     dash({
       apiKey: env.BETTER_AUTH_API_KEY,
+    }),
+    passkey({
+      rpName: "acw",
+      authenticatorSelection: {
+        userVerification: "required",
+        residentKey: "preferred",
+      },
     }),
     captcha({
       provider: "cloudflare-turnstile",
@@ -101,5 +208,36 @@ export const auth = betterAuth({
         "/request-password-reset",
       ],
     }),
+    haveIBeenPwned(),
+    emailHarmony(),
+    admin(adminUserIds.length > 0 ? { adminUserIds } : undefined),
+    apiKey({
+      defaultPrefix: "acw_",
+      requireName: true,
+      rateLimit: {
+        enabled: true,
+        timeWindow: 60_000,
+        maxRequests: 60,
+      },
+      enableSessionForAPIKeys: false,
+    }),
+    lastLoginMethod({
+      customResolveMethod: (ctx) =>
+        ctx.path === "/passkey/verify-registration" ? "passkey" : null,
+    }),
+    oneTimeToken({
+      storeToken: "hashed",
+      expiresIn: 5,
+    }),
+    jwt({
+      // Issue JWTs on demand via GET /api/auth/token; avoid signing one on
+      // every /get-session read.
+      disableSettingJwtHeader: true,
+    }),
+    deviceAuthorization({
+      verificationUri: "/device",
+      validateClient: (clientId) => deviceClientIds.includes(clientId),
+    }),
+    bearer(),
   ],
 });

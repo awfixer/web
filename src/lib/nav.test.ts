@@ -35,6 +35,7 @@ describe("nav map", () => {
     expect(navTitleForPath("/index")).toBe("Index");
     expect(navTitleForPath("/legal/privacy")).toBe("Legal");
     expect(navTitleForPath("/pages/thing")).toBe("Pages");
+    expect(navTitleForPath("/support")).toBe("Support");
     expect(navTitleForPath("/unknown")).toBe("acw");
   });
 

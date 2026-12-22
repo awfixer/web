@@ -20,6 +20,7 @@ const CORE_ROUTES = [
 const SKIP_PATHS = new Set([
   "/account",
   "/cart",
+  "/support",
   "/llms.txt",
   "/robots.txt",
   "/favicon.ico",

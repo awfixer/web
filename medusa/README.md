@@ -38,10 +38,36 @@ using `@medusajs/js-sdk` and `@medusajs/types`. `GET /shop` lists products, and
   cart use, using credentials derived from `MEDUSA_CUSTOMER_SECRET` — users only
   sign in to Better Auth.
 
+Account dashboard reads/writes are signed endpoints under `/store/account`:
+
+- `store-credit`, `orders`, `subscriptions`, `gift-cards` resolve all Medusa
+  customers matching the verified Better Auth email case-insensitively.
+- `addresses` (read/create/update/delete) uses the Worker-provisioned canonical
+  customer id and Medusa's `createCustomerAddressesWorkflow` /
+  `updateCustomerAddressesWorkflow` / `deleteCustomerAddressesWorkflow`; every
+  update/delete verifies the address belongs to that customer. Default
+  shipping/billing flags are handled by the core workflows.
+- `payment-methods` (list/setup-intent/delete/default) uses the Payment module's
+  Stripe provider account holder (`pp_stripe_stripe`) linked to the customer via
+  `customer_account_holder`. `setup-intent` creates a card SetupIntent through
+  `createPaymentMethods`; the browser confirms it with Stripe.js and the
+  provider attaches the card to the Stripe customer. Deletes verify ownership
+  against the account holder's live methods before detaching; set-default
+  verifies ownership then updates the Stripe customer's
+  `invoice_settings.default_payment_method` via the Stripe REST API.
+
+All these endpoints use `medusa/src/api/store/account/middlewares.ts` to verify
+the signed envelope (timestamp, path, account id, email) with
+`ACCOUNT_API_SECRET`, then route-level zod validation in `schemas.ts`. The
+Worker sends its publishable key and Cloudflare Access service-token headers
+alongside the signature and provisions the canonical customer through
+`ensureAccountCustomer` before address/payment calls.
+
 ## Integrations
 
 - **Search**: the Search Module uses the built-in PostgreSQL provider and `src/search/product.ts` defines the `product` index (title, description, option values, category, labels, test items, and EUR/USD price fields). `src/api/middlewares.ts` exposes it via `configureStoreSearch` on `POST /store/search`; the storefront shop search widget calls this through the Worker.
-- **Resend notifications**: `src/modules/resend` implements the Notification Module provider used for email, and `src/workflows/send-order-confirmation.ts` / `src/subscribers/order-placed.ts` send the `order-placed` template on `order.placed`. Configure `RESEND_API_KEY` and `EMAIL_FROM` (optional `RESEND_REPLY_TO`); set them locally in `medusa/.env` and on Fly as secrets.
+- **Resend notifications**: `src/modules/resend` implements the Notification Module provider used for email, and `src/workflows/send-order-confirmation.ts` / `src/subscribers/order-placed.ts` send the `order-placed` template on `order.placed`. Store credit notices are automatic: `src/jobs/store-credit-notices.ts` runs every minute, finds new credit transactions on customer-owned store credit accounts, and runs `src/workflows/send-store-credit-notice.ts` with template `store-credit-notice` (amount, balance, note, and a `/account` link from `STOREFRONT_URL`). The notification module's idempotency key `store-credit-notice/<transaction_id>` prevents duplicate sends and retries failed ones; accounts without a customer email (gift cards) are skipped. `POST /admin/store-credit-accounts/:id/notify` sends the latest credit notice manually, and the admin widget in `src/admin/widgets/store-credit-notice.tsx` puts an “Email credit notice” button on Store Credit Account details. Configure `RESEND_API_KEY`, `EMAIL_FROM` (optional `RESEND_REPLY_TO`), `STOREFRONT_URL`, and `ACCOUNT_API_SECRET` locally in `medusa/.env` and on Fly as needed.
+- **Saved payment methods**: `src/lib/account-payments.ts` and `src/api/store/account/payment-methods/*` link a Stripe account holder for the canonical customer, create card and Cash App Pay (`payment_method_type: "cashapp"`) SetupIntents, list/detach methods, and update the default method on the Stripe customer. Requires `STRIPE_API_KEY` (or `STRIPE_SECRET_KEY`) in Medusa and `VITE_STRIPE_PUBLISHABLE_KEY` in the Worker build; Stripe.js is loaded lazily only when the dashboard add-method form opens. Cash App Pay uses Stripe.js `confirmCashappSetup` with return URL `/account?payment_setup=cashapp`; it requires the account's US Cash App Pay capability. Parse the default method with the Stripe API key against `/v1/customers/:id` (`invoice_settings.default_payment_method`).
 - **Stripe payments**: when `STRIPE_API_KEY` (or `STRIPE_SECRET_KEY`) is set, `medusa-config.ts` registers `@medusajs/medusa/payment-stripe` with dynamic payment methods and the account-level Default Payment Method Configuration (`STRIPE_PAYMENT_METHOD_CONFIGURATION`, default `pmc_1TygbAIWyzmMy2KjCuFyh6H0`). That configuration has cards, Link, Apple/Google Pay, Klarna/Affirm/Amazon Pay, and Stripe Stablecoins & Crypto enabled. Webhook endpoint: `https://a.acw.rest/hooks/payment/stripe_stripe` with `payment_intent.amount_capturable_updated`, `payment_intent.succeeded`, `payment_intent.payment_failed`, and `payment_intent.partially_funded`. Set `STRIPE_API_KEY` and `STRIPE_WEBHOOK_SECRET` in `medusa/.env` and Fly secrets; `src/migration-scripts/enable-stripe-payment-provider.ts` adds `pp_stripe_stripe` to regions once the provider is registered.
 - **Sanity product sync (one-way)**: Medusa is the source of truth for products; the Noise Sanity project (`dsjkd3nk` / `production`) receives a read-only product mirror used for product cards in blog posts. `src/lib/sanity-sync.ts` writes `product` documents with `_id` `medusa-product-<medusaId>` (title, handle, description, thumbnail, lowest variant USD price/currency, status, `isTestItem` from `metadata.test_item`, timestamps) via the Sanity Mutation API, and `src/subscribers/product-sanity-sync.ts` keeps them in sync on `product.created`, `product.updated`, and `product.deleted`. Set `SANITY_PROJECT_ID=dsjkd3nk`, `SANITY_DATASET=production`, and `SANITY_API_WRITE_TOKEN=<Sanity editor robot token>` in `medusa/.env` (see `.env.template`) and store `SANITY_API_WRITE_TOKEN` as a Fly secret. Backfill with `bun run sanity:sync` (runs the compiled `src/scripts/sync-products-to-sanity.ts` via `medusa exec`). If the token is unset, sync is skipped without failing product writes. `src/scripts/delete-all-products.ts` is a maintenance script that deletes every Medusa product while keeping categories, regions, and settings (`medusa exec ./src/scripts/delete-all-products.ts`).
 - **Official plugins**: Medusa v2 ships three official plugins. `@medusajs/cloud` (Announcements in Admin Extensions) and `@medusajs/draft-order` (Orders → Drafts) are auto-registered by `defineConfig`, and `@medusajs/loyalty-plugin` (Gift Cards, Gift Card Products, and Store Credits in Admin Extensions, plus gift-card and store-credit checkout routes) is registered in `medusa-config.ts` and installed as a dependency. Run `bun run db:migrate` after install to create the loyalty tables; the Fly release command does this on deploy. Other Medusa integrations (Stripe, Resend, Search, Redis, Sanity) are modules/providers/subscribers, so they do not add entries under Admin → Extensions.
@@ -58,10 +84,11 @@ configured in `medusa/medusa-config.ts` when `REDIS_URL` is set.
 
 Fly secrets: `DATABASE_URL`, `REDIS_URL` (`rediss://...`), `JWT_SECRET`,
 `COOKIE_SECRET`, `AUTH_MFA_ENCRYPTION_KEY`, `SENTRY_DSN`, `RESEND_API_KEY`,
-`EMAIL_FROM`, `SANITY_API_WRITE_TOKEN`, and (when Stripe is enabled)
-`STRIPE_API_KEY` and `STRIPE_WEBHOOK_SECRET`. `SANITY_PROJECT_ID` and
-`SANITY_DATASET` default to `dsjkd3nk` / `production` in `src/lib/sanity-sync.ts`.
-Non-secret settings (including `STORE_CORS`, `ADMIN_CORS`, `AUTH_CORS`, and
+`EMAIL_FROM`, `SANITY_API_WRITE_TOKEN`, `ACCOUNT_API_SECRET` (same value as the
+Worker's `.env.production.json`), and (when Stripe is enabled) `STRIPE_API_KEY`
+and `STRIPE_WEBHOOK_SECRET`. `SANITY_PROJECT_ID` and `SANITY_DATASET` default to
+`dsjkd3nk` / `production` in `src/lib/sanity-sync.ts`. Non-secret settings
+(including `STORE_CORS`, `ADMIN_CORS`, `AUTH_CORS`, `STOREFRONT_URL`, and
 `MEDUSA_FF_CACHING`) live in `fly.toml`. The release command runs
 `./node_modules/.bin/medusa db:migrate`; the initial seed is idempotent and
 skips once a store exists. Deploy from `medusa/` with:
@@ -72,6 +99,9 @@ fly deploy --local-only -a acw-medusa --config fly.toml
 
 For the second region, clone the app Machine once (`fly machine clone <id>
 --region sjc -a acw-medusa`) and keep two Machines running.
+
+`medusa/src/lib/account-utils.ts` holds the shared number/timestamp normalisers
+and customer-email resolver used by the account routes and notice workflow.
 
 `a.acw.rest` is proxied through Cloudflare and guarded by a Cloudflare Access
 self-hosted application: the allow policy uses the Cloudflare Account Member

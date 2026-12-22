@@ -10,6 +10,7 @@ declare module 'virtual:solid-env/client' {
   const env: {
     readonly "VITE_APP_NAME": __Out<__Schema["client"]["VITE_APP_NAME"]>;
     readonly "VITE_TURNSTILE_SITE_KEY": __Out<__Schema["client"]["VITE_TURNSTILE_SITE_KEY"]>;
+    readonly "VITE_STRIPE_PUBLISHABLE_KEY": __Out<__Schema["client"]["VITE_STRIPE_PUBLISHABLE_KEY"]>;
     readonly "VITE_SENTRY_DSN": __Out<__Schema["client"]["VITE_SENTRY_DSN"]>;
   };
   export { env };
@@ -26,19 +27,27 @@ declare module 'virtual:solid-env/server' {
     readonly "BETTER_AUTH_SECRET": __Out<__Schema["server"]["BETTER_AUTH_SECRET"]>;
     readonly "BETTER_AUTH_URL": __Out<__Schema["server"]["BETTER_AUTH_URL"]>;
     readonly "BETTER_AUTH_API_KEY": __Out<__Schema["server"]["BETTER_AUTH_API_KEY"]>;
+    readonly "BETTER_AUTH_ADMIN_USER_IDS": __Out<__Schema["server"]["BETTER_AUTH_ADMIN_USER_IDS"]>;
+    readonly "DEVICE_AUTH_CLIENT_IDS": __Out<__Schema["server"]["DEVICE_AUTH_CLIENT_IDS"]>;
     readonly "DATABASE_URL": __Out<__Schema["server"]["DATABASE_URL"]>;
     readonly "TURNSTILE_SECRET": __Out<__Schema["server"]["TURNSTILE_SECRET"]>;
     readonly "TURNSTILE_HOSTNAMES": __Out<__Schema["server"]["TURNSTILE_HOSTNAMES"]>;
     readonly "RESEND_API_KEY": __Out<__Schema["server"]["RESEND_API_KEY"]>;
+    readonly "RESEND_RECEIVING_API_KEY": __Out<__Schema["server"]["RESEND_RECEIVING_API_KEY"]>;
     readonly "EMAIL_FROM": __Out<__Schema["server"]["EMAIL_FROM"]>;
+    readonly "SUPPORT_INBOX_EMAIL": __Out<__Schema["server"]["SUPPORT_INBOX_EMAIL"]>;
+    readonly "SUPPORT_REPLY_DOMAIN": __Out<__Schema["server"]["SUPPORT_REPLY_DOMAIN"]>;
+    readonly "RESEND_WEBHOOK_SECRET": __Out<__Schema["server"]["RESEND_WEBHOOK_SECRET"]>;
     readonly "MEDUSA_BACKEND_URL": __Out<__Schema["server"]["MEDUSA_BACKEND_URL"]>;
     readonly "MEDUSA_PUBLISHABLE_KEY": __Out<__Schema["server"]["MEDUSA_PUBLISHABLE_KEY"]>;
     readonly "MEDUSA_CUSTOMER_SECRET": __Out<__Schema["server"]["MEDUSA_CUSTOMER_SECRET"]>;
+    readonly "ACCOUNT_API_SECRET": __Out<__Schema["server"]["ACCOUNT_API_SECRET"]>;
     readonly "CF_ACCESS_CLIENT_ID": __Out<__Schema["server"]["CF_ACCESS_CLIENT_ID"]>;
     readonly "CF_ACCESS_CLIENT_SECRET": __Out<__Schema["server"]["CF_ACCESS_CLIENT_SECRET"]>;
     readonly "SENTRY_DSN": __Out<__Schema["server"]["SENTRY_DSN"]>;
     readonly "VITE_APP_NAME": __Out<__Schema["client"]["VITE_APP_NAME"]>;
     readonly "VITE_TURNSTILE_SITE_KEY": __Out<__Schema["client"]["VITE_TURNSTILE_SITE_KEY"]>;
+    readonly "VITE_STRIPE_PUBLISHABLE_KEY": __Out<__Schema["client"]["VITE_STRIPE_PUBLISHABLE_KEY"]>;
     readonly "VITE_SENTRY_DSN": __Out<__Schema["client"]["VITE_SENTRY_DSN"]>;
   };
   export { env };

@@ -24,8 +24,13 @@ export function createTestRouter(initialPath = "/") {
     path: "/things",
     component: () => null,
   });
+  const shopRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/shop",
+    component: () => null,
+  });
   return createRouter({
-    routeTree: rootRoute.addChildren([indexRoute, thingsRoute]),
+    routeTree: rootRoute.addChildren([indexRoute, thingsRoute, shopRoute]),
     history: createMemoryHistory({ initialEntries: [initialPath] }),
   });
 }

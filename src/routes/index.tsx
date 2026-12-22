@@ -1,16 +1,12 @@
 import { createFileRoute } from "@tanstack/solid-router";
 
-import { pageHead } from "../lib/meta";
+import { pageHead, SITE_DESCRIPTION } from "../lib/meta";
 import AppLink from "../components/AppLink";
 import RouteStyles from "../lib/route-styles";
 import homeCss from "../styles/home.css?raw";
 
 export const Route = createFileRoute("/")({
-  head: () =>
-    pageHead(
-      "acw",
-      "acw — austin's corner of the internet. things made for the love of the game, logged places, noise, and the shop.",
-    ),
+  head: () => pageHead("acw", SITE_DESCRIPTION),
   component: Home,
 });
 

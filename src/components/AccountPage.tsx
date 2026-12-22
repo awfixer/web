@@ -16,6 +16,16 @@ import { captureException } from "../lib/sentry-client";
 import { syncSentryUser } from "../lib/sentry";
 import AppLink from "./AppLink";
 import RouteStyles from "../lib/route-styles";
+import AdminPanel from "./account/AdminPanel";
+import AddressesPanel from "./account/AddressesPanel";
+import DeveloperPanel from "./account/DeveloperPanel";
+import GiftCardsPanel from "./account/GiftCardsPanel";
+import OneTimeTokenPanel from "./account/OneTimeTokenPanel";
+import OrdersPanel from "./account/OrdersPanel";
+import PasskeysPanel from "./account/PasskeysPanel";
+import PaymentMethodsPanel from "./account/PaymentMethodsPanel";
+import StoreCreditPanel from "./account/StoreCreditPanel";
+import SubscriptionsPanel from "./account/SubscriptionsPanel";
 import accountCss from "../styles/account.css?raw";
 
 function VerificationBanner(props: {
@@ -34,7 +44,7 @@ function VerificationBanner(props: {
     try {
       const result = await authClient.sendVerificationEmail({
         email: props.email,
-        callbackURL: "/account?verified=1",
+        callbackURL: "/mfa?verified=1",
       });
       if (result.error) {
         setState("error");
@@ -193,6 +203,8 @@ function AccountContent(props: {
   verified?: string;
   error?: string;
   emailChanged?: string;
+  paymentSetupType?: string;
+  paymentSetupStatus?: string;
 }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -216,7 +228,10 @@ function AccountContent(props: {
       return name;
     },
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["account"] });
+      void queryClient.invalidateQueries({
+        queryKey: ["account"],
+        exact: true,
+      });
     },
   }));
 
@@ -280,8 +295,8 @@ function AccountContent(props: {
     setSignOutPending(true);
     try {
       await authClient.signOut();
+      queryClient.removeQueries({ queryKey: ["account"] });
       queryClient.setQueryData(accountQuery().queryKey, null);
-      queryClient.removeQueries({ queryKey: ["account", "notifications"] });
       queryClient.removeQueries({ queryKey: ["shop", "cart"] });
       navigate({ to: "/" });
     } catch (cause) {
@@ -360,20 +375,46 @@ function AccountContent(props: {
             )}
           </Show>
 
-          <div class="account-layout">
+          <section class="account-band" aria-labelledby="account-shop">
+            <header class="account-band-head">
+              <h2 id="account-shop">Shop</h2>
+            </header>
+            <div class="account-layout">
+              <StoreCreditPanel />
+              <OrdersPanel />
+              <AddressesPanel />
+              <PaymentMethodsPanel
+                paymentSetupType={props.paymentSetupType}
+                paymentSetupStatus={props.paymentSetupStatus}
+              />
+              <SubscriptionsPanel />
+              <GiftCardsPanel />
+            </div>
+          </section>
+
+          <section class="account-band" aria-labelledby="account-settings">
+            <header class="account-band-head">
+              <h2 id="account-settings">Account settings</h2>
+            </header>
+            <div class="account-layout">
             <section class="account-panel" aria-labelledby="account-profile">
               <header class="account-panel-head">
-                <h2 id="account-profile">Profile</h2>
-                <span
-                  class={[
-                    "account-badge",
-                    "caps",
-                    {
-                      "is-verified": current().emailVerified,
-                    },
-                  ]}
-                >
-                  {current().emailVerified ? "Verified" : "Unverified"}
+                <h3 id="account-profile">Profile</h3>
+                <span class="account-panel-badges">
+                  <Show when={current().isAdmin}>
+                    <span class="account-badge caps">Admin</span>
+                  </Show>
+                  <span
+                    class={[
+                      "account-badge",
+                      "caps",
+                      {
+                        "is-verified": current().emailVerified,
+                      },
+                    ]}
+                  >
+                    {current().emailVerified ? "Verified" : "Unverified"}
+                  </span>
                 </span>
               </header>
               <p class="account-muted">
@@ -436,7 +477,7 @@ function AccountContent(props: {
 
             <section class="account-panel" aria-labelledby="account-email">
               <header class="account-panel-head">
-                <h2 id="account-email">Email address</h2>
+                <h3 id="account-email">Email address</h3>
               </header>
               <p class="account-muted">
                 Current address: <strong>{current().email}</strong>
@@ -492,7 +533,7 @@ function AccountContent(props: {
 
             <section class="account-panel" aria-labelledby="account-notifications">
               <header class="account-panel-head">
-                <h2 id="account-notifications">Notifications</h2>
+                <h3 id="account-notifications">Notifications</h3>
               </header>
               <p class="account-muted">
                 Order confirmations, shipping updates, and account/security
@@ -517,8 +558,12 @@ function AccountContent(props: {
 
             <section class="account-panel" aria-labelledby="account-security">
               <header class="account-panel-head">
-                <h2 id="account-security">Security</h2>
+                <h3 id="account-security">Security</h3>
               </header>
+              <p class="account-muted">
+                New passwords are checked against Have I Been Pwned; breached
+                passwords are rejected.
+              </p>
               <form
                 class="account-form"
                 onSubmit={(event) => {
@@ -580,9 +625,28 @@ function AccountContent(props: {
               </form>
             </section>
 
+            <PasskeysPanel />
+
+            <DeveloperPanel />
+
+            <OneTimeTokenPanel />
+
+            <section class="account-panel" aria-labelledby="account-support">
+              <header class="account-panel-head">
+                <h3 id="account-support">Support</h3>
+              </header>
+              <p class="account-muted">
+                Open a support ticket and follow replies from acw in one
+                thread.
+              </p>
+              <AppLink to="/support" class="account-button">
+                Open support
+              </AppLink>
+            </section>
+
             <section class="account-panel" aria-labelledby="account-session">
               <header class="account-panel-head">
-                <h2 id="account-session">Session</h2>
+                <h3 id="account-session">Session</h3>
               </header>
               <p class="account-muted">
                 Sign out of the account on this browser.
@@ -602,7 +666,7 @@ function AccountContent(props: {
               aria-labelledby="account-delete"
             >
               <header class="account-panel-head">
-                <h2 id="account-delete">Delete account</h2>
+                <h3 id="account-delete">Delete account</h3>
               </header>
               <p class="account-muted">
                 Permanently delete this account and its saved preferences and
@@ -648,7 +712,19 @@ function AccountContent(props: {
                 </div>
               </form>
             </section>
-          </div>
+            </div>
+          </section>
+
+          <Show when={current().isAdmin}>
+            <section class="account-band" aria-labelledby="account-admin-band">
+              <header class="account-band-head">
+                <h2 id="account-admin-band">Administration</h2>
+              </header>
+              <div class="account-layout">
+                <AdminPanel currentUserId={current().id} />
+              </div>
+            </section>
+          </Show>
         </>
       )}
     </Show>
@@ -659,6 +735,8 @@ export default function AccountPage(props: {
   verified?: string;
   error?: string;
   emailChanged?: string;
+  paymentSetupType?: string;
+  paymentSetupStatus?: string;
 }) {
   return (
     <main class="account-page">
@@ -667,7 +745,8 @@ export default function AccountPage(props: {
         <p class="shop-kicker caps">Account</p>
         <h1>Your account</h1>
         <p class="shop-lede">
-          Profile, email verification, security, and notification settings.
+          Store credit, orders, addresses, payment methods, subscriptions, gift
+          cards, and account settings.
         </p>
       </header>
       <Loading fallback={<p class="shop-status">Loading your account…</p>}>
@@ -675,6 +754,8 @@ export default function AccountPage(props: {
           verified={props.verified}
           error={props.error}
           emailChanged={props.emailChanged}
+          paymentSetupType={props.paymentSetupType}
+          paymentSetupStatus={props.paymentSetupStatus}
         />
       </Loading>
     </main>

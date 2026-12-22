@@ -58,6 +58,22 @@ interface RenderedEmail {
   text: string;
 }
 
+interface StoreCreditNoticeCustomer {
+  first_name?: string | null;
+  last_name?: string | null;
+}
+
+interface StoreCreditNoticeAccount {
+  currency_code?: string | null;
+  balance?: number | string | null;
+}
+
+interface StoreCreditNoticeTransaction {
+  amount?: number | string | null;
+  note?: string | null;
+  created_at?: string | null;
+}
+
 function escapeHtml(value: unknown): string {
   return String(value ?? "")
     .replaceAll("&", "&amp;")
@@ -201,6 +217,79 @@ function renderOrderPlaced(data: Record<string, unknown> | null): RenderedEmail 
   return { subject, html, text: textLines.join("\n") };
 }
 
+function renderStoreCreditNotice(
+  data: Record<string, unknown> | null,
+): RenderedEmail | null {
+  const customer = (data?.customer as StoreCreditNoticeCustomer | undefined) ?? {};
+  const account = (data?.account as StoreCreditNoticeAccount | undefined) ?? {};
+  const transaction =
+    (data?.transaction as StoreCreditNoticeTransaction | undefined) ?? {};
+  if (account.balance === undefined && transaction.amount === undefined) {
+    return null;
+  }
+
+  const currency = account.currency_code || "usd";
+  const amount = formatMoney(transaction.amount ?? 0, currency);
+  const balance = formatMoney(account.balance ?? 0, currency);
+  const name = customer.first_name?.trim() || "there";
+  const note = transaction.note?.trim();
+  const accountUrl =
+    typeof data?.account_url === "string" && data.account_url
+      ? data.account_url
+      : "https://acw.rest/account";
+
+  const content = `
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px;border:1px solid #ffffff33;">
+      <tr>
+        <td style="padding:16px 18px;border-bottom:1px solid #ffffff22;color:#8a8a8a;font-size:12px;letter-spacing:0.08em;text-transform:uppercase;">Store credit added</td>
+        <td align="right" style="padding:16px 18px;border-bottom:1px solid #ffffff22;color:#fff;font-size:16px;font-weight:700;white-space:nowrap;">+${escapeHtml(amount)}</td>
+      </tr>
+      <tr>
+        <td style="padding:16px 18px;color:#8a8a8a;font-size:12px;letter-spacing:0.08em;text-transform:uppercase;">Current balance</td>
+        <td align="right" style="padding:16px 18px;color:#fff;font-size:16px;font-weight:700;white-space:nowrap;">${escapeHtml(balance)}</td>
+      </tr>
+    </table>
+    ${
+      note
+        ? `<p style="margin:0 0 24px;font-size:13px;line-height:1.5;color:#c8c8c8;">Note: ${escapeHtml(note)}</p>`
+        : ""
+    }
+    <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px;">
+      <tr>
+        <td style="border-radius:8px;background:#fff;">
+          <a href="${escapeHtml(accountUrl)}" style="display:inline-block;padding:14px 22px;color:#000;font-size:14px;font-weight:700;text-decoration:none;letter-spacing:0.04em;">VIEW YOUR ACCOUNT</a>
+        </td>
+      </tr>
+    </table>`;
+
+  const subject = `${amount} in acw store credit added`;
+  const html = emailShell({
+    title: subject,
+    heading: "Store credit added",
+    intro: note
+      ? `Hi ${name}, we added ${amount} in store credit to your acw account. Note: ${note}`
+      : `Hi ${name}, we added ${amount} in store credit to your acw account.`,
+    content,
+    note: "You can see your balance and activity in your account. Questions? Reply to this email.",
+  });
+  const text = [
+    "Store credit added",
+    "",
+    note
+      ? `Hi ${name}, we added ${amount} in store credit to your acw account. Note: ${note}`
+      : `Hi ${name}, we added ${amount} in store credit to your acw account.`,
+    "",
+    `Added: +${amount}`,
+    `Current balance: ${balance}`,
+    "",
+    `View your account: ${accountUrl}`,
+    "",
+    "You can see your balance and activity in your account. Questions? Reply to this email.",
+  ].join("\n");
+
+  return { subject, html, text };
+}
+
 class ResendNotificationProviderService extends AbstractNotificationProviderService {
   static identifier = "notification-resend";
 
@@ -231,10 +320,14 @@ class ResendNotificationProviderService extends AbstractNotificationProviderServ
   private render(
     notification: ProviderSendNotificationDTO,
   ): RenderedEmail | null {
-    if (notification.template === "order-placed") {
-      return renderOrderPlaced(notification.data ?? null);
+    switch (notification.template) {
+      case "order-placed":
+        return renderOrderPlaced(notification.data ?? null);
+      case "store-credit-notice":
+        return renderStoreCreditNotice(notification.data ?? null);
+      default:
+        return null;
     }
-    return null;
   }
 
   async send(

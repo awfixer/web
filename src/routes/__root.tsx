@@ -1,10 +1,13 @@
-import { createRootRouteWithContext } from "@tanstack/solid-router";
+import {
+  createRootRouteWithContext,
+  redirect,
+} from "@tanstack/solid-router";
 
 import { AppOutlet } from "../components/AppRouter";
 import ClientHead from "../components/ClientHead";
 import ServerHead from "../components/ServerHead";
 import Nav from "../components/Nav";
-import { pageHead } from "../lib/meta";
+import { pageHead, SITE_DESCRIPTION } from "../lib/meta";
 import { accountQuery } from "../lib/queries";
 import type { RouterContext } from "../router";
 
@@ -14,13 +17,17 @@ import type { RouterContext } from "../router";
 // routes' title/description; on the client the lightweight <ClientHead /> keeps
 // them in sync without hydrating Solid's head registry.
 export const Route = createRootRouteWithContext<RouterContext>()({
-  head: () =>
-    pageHead(
-      "acw",
-      "acw — austin's corner of the internet. things made for the love of the game, logged places, noise, and the shop.",
-    ),
-  loader: async ({ context }) => {
-    await context.queryClient.ensureQueryData(accountQuery());
+  head: () => pageHead("acw", SITE_DESCRIPTION),
+  beforeLoad: async ({ context, location }) => {
+    const account = await context.queryClient.ensureQueryData(accountQuery());
+    if (!account) return;
+    if (location.pathname === "/mfa") return;
+    if (!account.mfaVerified) {
+      throw redirect({
+        to: "/mfa",
+        search: { redirect: location.href, verified: undefined },
+      });
+    }
   },
   component: () => (
     <>

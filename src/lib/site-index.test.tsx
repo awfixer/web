@@ -34,6 +34,9 @@ describe("site index", () => {
       "- [Legal](https://acw.rest/legal): privacy, terms, and other legal documents, managed in sanity. individual pages live at /legal/<slug>.",
     );
     expect(text).toContain(
+      "- [Support](https://acw.rest/support): open a support ticket and follow the email-backed reply thread; redirects to sign in when signed out.",
+    );
+    expect(text).toContain(
       "- [Index](https://acw.rest/index): a human-readable rendering of llms.txt.",
     );
     expect(text).toContain(

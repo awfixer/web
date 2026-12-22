@@ -126,17 +126,30 @@ const accountSection: SiteIndexSection = {
       title: "Account",
       href: "/account",
       description:
-        "manage your profile, email verification, security, and notification preferences.",
+        "manage your profile, email verification, security, API keys, JWTs, one-time sign-in links, notification preferences, store credit, orders, addresses, saved cards, Cash App Pay, subscriptions, and gift cards.",
     },
     {
       title: "Sign in",
       href: "/login",
-      description: "sign in with email and password; protected by turnstile.",
+      description:
+        "sign in with email and password or a passkey; protected by turnstile and passkey MFA.",
+    },
+    {
+      title: "Device authorization",
+      href: "/device",
+      description:
+        "approve or deny a CLI or app sign-in request with a device code.",
     },
     {
       title: "Sign up",
       href: "/signup",
       description: "create an acw account.",
+    },
+    {
+      title: "Support",
+      href: "/support",
+      description:
+        "open a support ticket and follow the email-backed reply thread; redirects to sign in when signed out.",
     },
     {
       title: "Cart",

@@ -167,8 +167,8 @@ export default function Nav() {
     try {
       const { authClient } = await import("../lib/auth-client");
       await authClient.signOut();
+      queryClient.removeQueries({ queryKey: ["account"] });
       queryClient.setQueryData(accountQuery().queryKey, null);
-      queryClient.removeQueries({ queryKey: ["account", "notifications"] });
       queryClient.removeQueries({ queryKey: ["shop", "cart"] });
       closeDrawer();
       navigate({ to: "/" });
@@ -384,6 +384,9 @@ export default function Nav() {
             </AppLink>
             <AppLink to="/legal" class="caps" onClick={closeDrawer}>
               Legal
+            </AppLink>
+            <AppLink to="/support" class="caps" onClick={closeDrawer}>
+              Support
             </AppLink>
           </div>
 

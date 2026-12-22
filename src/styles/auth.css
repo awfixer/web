@@ -189,6 +189,126 @@
   font-size: 1.15rem;
 }
 
+.auth-submit-secondary {
+  border-color: var(--border-soft);
+  background-color: transparent;
+  color: var(--foreground);
+  font-weight: 500;
+}
+
+.auth-submit-secondary:hover:not(:disabled) {
+  border-color: var(--foreground);
+  background-color: var(--chip);
+  color: var(--foreground);
+}
+
+.auth-badge {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  min-height: 2rem;
+  padding: 0.15rem 0.55rem;
+  color: inherit;
+  font-size: 0.85rem;
+  line-height: 1.1;
+  letter-spacing: 0.12em;
+  border: 1px solid currentColor;
+  white-space: nowrap;
+}
+
+.auth-field .auth-hint,
+.auth-field .auth-error {
+  margin: 0;
+}
+
+.auth-last-method {
+  margin: -0.8rem 0 1.2rem;
+}
+
+.auth-device-link {
+  margin: 1rem 0 0;
+}
+
+.auth-device-link a {
+  color: var(--foreground);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.auth-code-input {
+  font-family: var(--font-mono);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+.auth-device-details {
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+  margin-top: 1.6rem;
+  padding-top: 1.4rem;
+  border-top: 1px solid var(--border-soft);
+}
+
+.auth-device-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  margin: 0;
+}
+
+.auth-device-list > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-bottom: 0.6rem;
+  border-bottom: 1px solid var(--border-soft);
+}
+
+.auth-device-list dt {
+  color: var(--foreground-soft);
+  font-size: 0.95rem;
+  letter-spacing: 0.12em;
+}
+
+.auth-device-list dd {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 1.05rem;
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+
+.auth-device-warning {
+  margin: 0;
+  padding: 1rem;
+  border: 1px solid var(--border-soft);
+}
+
+.auth-panel.is-single {
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 62rem;
+  min-height: 0;
+}
+
+.auth-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+  margin-top: 1.2rem;
+}
+
+.auth-actions .auth-submit {
+  margin-top: 0;
+}
+
+.auth-page .auth-hint {
+  margin: 0 0 1rem;
+  line-height: 1.5;
+}
+
 .auth-switch {
   margin: 1.3rem 0 0;
   color: var(--foreground-soft);

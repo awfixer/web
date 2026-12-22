@@ -4,6 +4,8 @@ import { HydrationScript, getRequestEvent } from "@solidjs/web";
 
 import { appCss, routeCss, themeScript } from "virtual:document-assets";
 
+import { routeCssKey } from "./lib/route-css";
+
 // The document shell (the index.html replacement), picked up by the
 // src/Document.* convention; it must render the full <html>.
 //
@@ -14,24 +16,6 @@ import { appCss, routeCss, themeScript } from "virtual:document-assets";
 // <NoHydration> so the browser keeps that server-rendered head as-is, and
 // virtual:document-assets returns empty strings to the client build so neither
 // source enters the browser bundle.
-
-function routeCssKey(pathname: string): string | undefined {
-  const path = pathname.replace(/\/+$/, "") || "/";
-  if (path === "/") return "home";
-  if (path === "/things") return "things";
-  if (path === "/places") return "places";
-  if (path === "/legal") return "legal";
-  if (path === "/noise" || path.startsWith("/noise/")) return "noise";
-  if (path === "/pod" || path.startsWith("/pod/")) return "pod";
-  if (path === "/index") return "index";
-  if (path === "/login" || path === "/signup") return "auth";
-  if (path === "/account") return "account";
-  if (path === "/shop" || path.startsWith("/shop/") || path === "/cart") {
-    return "shop";
-  }
-  if (path === "/users" || path.startsWith("/users/")) return "users";
-  return undefined;
-}
 
 export default function Document(props: ParentProps) {
   let routeKey: string | undefined;
@@ -51,7 +35,27 @@ export default function Document(props: ParentProps) {
           <meta name="viewport" content="width=device-width, initial-scale=1" />
           <meta name="color-scheme" content="dark light" />
           <meta name="theme-color" content="#000000" />
-          <link rel="icon" href="/favicon.ico" />
+          <meta name="application-name" content="acw" />
+          <meta name="apple-mobile-web-app-title" content="acw" />
+          <link rel="icon" href="/favicon.ico" sizes="any" />
+          <link
+            rel="icon"
+            type="image/png"
+            sizes="32x32"
+            href="/images/favicon-32x32.png"
+          />
+          <link
+            rel="icon"
+            type="image/png"
+            sizes="16x16"
+            href="/images/favicon-16x16.png"
+          />
+          <link
+            rel="apple-touch-icon"
+            sizes="180x180"
+            href="/images/apple-touch-icon.png"
+          />
+          <link rel="manifest" href="/images/site.webmanifest" />
           <link rel="index" href="/index" />
           <link
             rel="alternate"

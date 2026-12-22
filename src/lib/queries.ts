@@ -8,6 +8,14 @@ import { QueryClient, queryOptions } from "@tanstack/solid-query";
 
 import { flightGateSkips, serverQueryFn } from "./flight";
 import { getAccount } from "./account";
+import {
+  getAccountAddresses,
+  getAccountGiftCards,
+  getAccountOrders,
+  getAccountPaymentMethods,
+  getAccountStoreCredit,
+  getAccountSubscriptions,
+} from "./account-shop";
 import { getNoiseHome, getNoisePost } from "./noise";
 import { getNotificationPreferences } from "./notifications";
 import {
@@ -21,6 +29,7 @@ import {
   getShopProduct,
   searchShopProducts,
 } from "./shop";
+import { getSupportTickets } from "./support";
 import { getCurrentUser, getUser, getUsers } from "./users";
 
 export const usersQuery = () =>
@@ -59,6 +68,42 @@ export const notificationPreferencesQuery = () =>
     ...serverQueryFn(getNotificationPreferences),
   });
 
+export const accountStoreCreditQuery = () =>
+  queryOptions({
+    queryKey: ["account", "store-credit"],
+    queryFn: () => getAccountStoreCredit(),
+  });
+
+export const accountOrdersQuery = () =>
+  queryOptions({
+    queryKey: ["account", "orders"],
+    queryFn: () => getAccountOrders(),
+  });
+
+export const accountSubscriptionsQuery = () =>
+  queryOptions({
+    queryKey: ["account", "subscriptions"],
+    queryFn: () => getAccountSubscriptions(),
+  });
+
+export const accountGiftCardsQuery = () =>
+  queryOptions({
+    queryKey: ["account", "gift-cards"],
+    queryFn: () => getAccountGiftCards(),
+  });
+
+export const accountAddressesQuery = () =>
+  queryOptions({
+    queryKey: ["account", "addresses"],
+    queryFn: () => getAccountAddresses(),
+  });
+
+export const accountPaymentMethodsQuery = () =>
+  queryOptions({
+    queryKey: ["account", "payment-methods"],
+    queryFn: () => getAccountPaymentMethods(),
+  });
+
 export const noiseHomeQuery = () =>
   queryOptions({
     queryKey: ["noise", "home"],
@@ -93,6 +138,12 @@ export const cartQuery = () =>
   queryOptions({
     queryKey: ["shop", "cart"],
     ...serverQueryFn(getCart),
+  });
+
+export const supportTicketsQuery = () =>
+  queryOptions({
+    queryKey: ["support", "tickets"],
+    queryFn: () => getSupportTickets(),
   });
 
 // The session read is component-owned: no route prefetches it, because it

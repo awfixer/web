@@ -17,15 +17,29 @@ you want to adapt it. Licensed under [MIT](./LICENSE).
   TanStack Query over Solid server functions, with streaming SSR, single-flight
   mutations, and the no-JS form fallback.
 - **Cloudflare Worker** — built with Vite, `cf`, and
-  `@cloudflare/vite-plugin` from `virtual:solid-ssr-handler`; server secrets
-  are declared in `cloudflare.config.ts`.
+  `@cloudflare/vite-plugin` from `virtual:solid-ssr-handler` (wrapped by
+  `src/worker.ts` for scheduled maintenance and support polling); server
+  secrets are declared in `cloudflare.config.ts`.
 - **Accounts** — Better Auth email/password with required email verification
-  (Resend), password reset, change-email, account deletion, Cloudflare
-  Turnstile, and Neon Postgres storage through Drizzle (`src/lib/auth-schema.ts`).
+  (Resend), passkey MFA (required for every account), passkey sign-in,
+  password reset, change-email, account deletion, Cloudflare Turnstile,
+  Have I Been Pwned k-anonymity password checks, disposable-email blocking and
+  email normalization (`better-auth-harmony`), last-login-method hints, admin
+  roles, hashed API keys, JWTs, one-time sign-in links, and RFC 8628 device
+  authorization, stored in Neon Postgres through Drizzle
+  (`src/lib/auth-schema.ts`).
+  `/account` renders store credit, orders, editable shipping addresses, saved
+  cards and Cash App Pay, passkey management, subscriptions, gift cards, API
+  keys/JWT, one-time links, admin tools for admins, and profile/security
+  settings.
 - **Shop** — Medusa v2.25 storefront at `/shop` and `/shop/item/<handle>`,
   instant search backed by Medusa Search, and account-gated carts. Checkout
-  supports Stripe when configured, and order confirmations go out through
-  Resend.
+  supports Stripe when configured; order confirmations and automatic store
+  credit notices go out through Resend.
+- **Support** — account-gated `/support` tickets: a user opens a ticket, the
+  site owner receives it by email and replies from their mail client, and the
+  Worker polls Resend's Receiving API every minute to append the reply to the
+  ticket thread. Tickets/messages live in Neon (`src/lib/support-schema.ts`).
 - **Noise and Sanity** — Sanity-backed posts (`/noise/<slug>`), a login gate
   and members-only posts, legal pages, direct-link marketing pages, and a
   one-way Medusa → Sanity product mirror. The Studio lives in `studio/`.
@@ -37,6 +51,14 @@ you want to adapt it. Licensed under [MIT](./LICENSE).
 - **Quality gates** — Vitest suites, `tsrs` typecheck, oxlint, and an accessibility
   + Lighthouse audit over every route.
 
+> Upgrading an existing deployment? Apply `scripts/auth-mfa-migration.sql`,
+> `scripts/auth-plugins-migration.sql`, and `scripts/support-migration.sql` to
+> the auth Postgres database before deploying the new Worker (adds the passkey
+> MFA and plugin tables/columns, including `normalized_email` backfill, plus
+> support tickets/messages). The Worker cron then deletes unverified accounts
+> after 24 hours, emails verified accounts that still need a passkey, and polls
+> Resend every minute for owner replies to support tickets.
+
 ## Repository layout
 
 | Path | What it is |
@@ -47,7 +69,7 @@ you want to adapt it. Licensed under [MIT](./LICENSE).
 | `medusa-mcp/` | Local stdio MCP server for managing the Medusa Admin API (wired into `.mcp.json` + `opencode.json`) |
 | `studio/` | Sanity Studio v7 for Noise, legal/marketing pages, and the product mirror |
 | `scripts/audit.mjs` + `scripts/` | Route discovery, axe-core accessibility, and Lighthouse audits |
-| `public/` | Static assets (`favicon.ico`, `robots.txt`) |
+| `public/` | Static assets (`favicon.ico`, `robots.txt`, and `images/` for the favicon/touch/PWA icons, `og.jpg` social card, and `site.webmanifest`) |
 | `DESIGN.md` | Design language and tokens derived from the radial nav wheel |
 | `AGENTS.md` | Detailed engineering conventions, invariants, and operations notes |
 | `.env.example` / `env.ts` | Root environment template and typed validation schema |
@@ -64,7 +86,12 @@ you want to adapt it. Licensed under [MIT](./LICENSE).
 | `/cart` | Account-gated cart (redirects to `/login?redirect=/cart`) |
 | `/legal`, `/legal/<slug>` | Legal documents managed in Sanity |
 | `/pages/<slug>` | Direct-link marketing pages (`/pages` and `/pages/` redirect to `/shop`) |
-| `/login`, `/signup`, `/account` | Auth and account area (profile, email, password, notifications, deletion) |
+| `/login`, `/signup` | Auth forms (password sign-in, passkey sign-in, HIBP check, last-login hint, device-code link) |
+| `/mfa` | Required email verification → passkey MFA setup/challenge gate |
+| `/device` | Signed-in device authorization approval page (`user_code`) |
+| `/one-time-token` | Verifies a single-use sign-in link and redirects |
+| `/account` | Account dashboard: shop panels, addresses, payment methods, passkeys, API keys/JWT, one-time links, support link, admin tools, profile, security |
+| `/support` | Account-gated support tickets and email-backed reply threads |
 | `/who`, `/credits` | About page (`content/about.md`) and colophon |
 | `/index`, `/llms.txt` | Human-readable and markdown site indexes |
 | `/users`, `/users/<id>` | Demo user directory from the fullstack template |
@@ -101,16 +128,26 @@ in `env.ts`):
 - **Auth/session secrets**: `SESSION_SECRET` (comma-separated rotation list;
   generate with `openssl rand -base64 32`), `BETTER_AUTH_SECRET`,
   `BETTER_AUTH_URL` (`http://localhost:3000` locally),
-  `BETTER_AUTH_API_KEY`
+  `BETTER_AUTH_API_KEY`, and optional `BETTER_AUTH_ADMIN_USER_IDS` (bootstrap
+  admin user ids) / `DEVICE_AUTH_CLIENT_IDS` (default `acw-cli,acw-mcp`)
 - **Database**: `DATABASE_URL` — Neon Postgres connection string for the Better
   Auth / account / cart tables
 - **Turnstile**: `TURNSTILE_SECRET`, `TURNSTILE_HOSTNAMES`, and the public
   `VITE_TURNSTILE_SITE_KEY` (the `VITE_` prefix means baked into the client
   bundle; never put secrets there)
-- **Email**: `RESEND_API_KEY`, optional `EMAIL_FROM`
+- **Email**: `RESEND_API_KEY` (sending), `RESEND_RECEIVING_API_KEY`
+  (full-access key for reading inbound support replies), optional `EMAIL_FROM`,
+  `SUPPORT_INBOX_EMAIL` (owner inbox(es), default `a@acw.rest`),
+  `SUPPORT_REPLY_DOMAIN` (managed Resend receiving domain, default
+  `ringole.resend.app`), and optional `RESEND_WEBHOOK_SECRET` (only needed if a
+  Resend `email.received` webhook is configured; the Worker polls otherwise)
 - **Shop** (optional locally): `MEDUSA_BACKEND_URL`, `MEDUSA_PUBLISHABLE_KEY`,
-  `MEDUSA_CUSTOMER_SECRET`, and production-only Cloudflare Access service token
-  vars `CF_ACCESS_CLIENT_ID` / `CF_ACCESS_CLIENT_SECRET`
+  `MEDUSA_CUSTOMER_SECRET`, `ACCOUNT_API_SECRET` (shared with Medusa for signed
+  account read/write requests), and production-only Cloudflare Access service
+  token vars `CF_ACCESS_CLIENT_ID` / `CF_ACCESS_CLIENT_SECRET`
+- **Stripe saved methods** (public, baked at build): `VITE_STRIPE_PUBLISHABLE_KEY`
+  (`pk_live_...`) enables the account dashboard card and Cash App Pay forms; the
+  server-side Stripe key stays in Medusa (`STRIPE_API_KEY`)
 - **Sentry** (optional): `SENTRY_DSN`, `VITE_SENTRY_DSN`, and build-time
   `SENTRY_AUTH_TOKEN` / `SENTRY_RELEASE`
 
@@ -144,28 +181,100 @@ must set `BETTER_AUTH_URL=https://acw.rest` and
 
 ## Accounts and email
 
-- `/login` and `/signup` render `src/components/AuthPage.tsx`; the Better Auth
-  handler is mounted at `/api/auth/*` (`src/api/auth/[...all].ts`) and the
-  client lives in `src/lib/auth-client.ts`.
+- `/login` and `/signup` render `src/components/AuthPage.tsx`; `/mfa` renders
+  `src/components/MfaPage.tsx`; `/device` renders the device-code approval page
+  (`DevicePage.tsx`) and `/one-time-token` verifies single-use sign-in links
+  (`OneTimeTokenPage.tsx`). The Better Auth handler is mounted at `/api/auth/*`
+  (`src/api/auth/[...all].ts`) and the client lives in
+  `src/lib/auth-client.ts`. Plugins in `src/lib/auth.ts`: `dash`, `passkey`,
+  `captcha`, `haveIBeenPwned`, `emailHarmony` (`better-auth-harmony`, free and
+  local — blocks disposable domains and stores `normalized_email`), `admin`,
+  `apiKey` (`@better-auth/api-key`), `lastLoginMethod`, `oneTimeToken`
+  (hashed, 5-minute single-use), `jwt` (`/api/auth/token` + `/api/auth/jwks`;
+  no per-session JWT header), `deviceAuthorization` (RFC 8628, client ids from
+  `DEVICE_AUTH_CLIENT_IDS`), and `bearer`. `testUtils()` is only used in a
+  test-only memory-adapter instance.
+- Passwords are checked against Have I Been Pwned on sign-up, password change,
+  and password reset. The sign-up screen preflights with the same k-anonymity
+  range API (`src/lib/hibp.ts`): only the first five hex characters of the
+  password's SHA-1 hash are sent, never the password or full hash; the server
+  plugin rejects compromised passwords even if the client check is bypassed.
+  The login screen shows the last-used login method and links to `/device` for
+  device-code sign-in; `/account` adds API key management, JWT issuance,
+  one-time links, and (for admins) user ban/unban and session revocation.
 - Email verification is required (`sendOnSignUp` / `sendOnSignIn`,
   `autoSignInAfterVerification`); verification links land on
-  `/account?verified=1`, and signing up with an existing address notifies the
-  existing account holder rather than revealing the account.
+  `/mfa?verified=1`. After verifying email, every account must set up a
+  passkey (Face ID/Touch ID/Windows Hello, a physical security key, or a
+  password manager) before using account features. Password sign-in creates a
+  pending session that must be upgraded by a passkey challenge (or a first
+  passkey enrollment); passkey-only sign-in is supported from `/login`.
+  `src/routes/__root.tsx` redirects any signed-in account that has not
+  completed email verification + passkey MFA to `/mfa`, and server account
+  helpers (`src/server/account.ts`) refuse pending sessions. Signing up with an
+  existing address notifies the existing account holder rather than revealing
+  the account.
+- The Worker's scheduled handler (`src/worker.ts`, crons `*/5 * * * *` and
+  `* * * * *` in `cloudflare.config.ts`) deletes unverified accounts older
+  than 24 hours and emails verified accounts without a passkey a one-time link
+  to `/mfa` (`mfa_reminder_sent_at` prevents repeats). The minute cron also
+  polls Resend for support ticket replies. The schema migrations are in
+  `scripts/auth-mfa-migration.sql` (`passkey` table + `session.mfa_verified` +
+  `user.mfa_reminder_sent_at`), `scripts/auth-plugins-migration.sql` (admin
+  columns, `normalized_email` backfill, `jwks`, `device_code`, `apikey`), and
+  `scripts/support-migration.sql` (`support_ticket`, `support_message`).
+  Device authorization sessions are created MFA-verified because only an
+  MFA-verified browser session can approve a device code.
 - Transactional email is sent through Resend (`src/lib/email.ts`):
-  verification, password reset, existing-signup notice, and email change.
-  Sends are awaited inside Better Auth callbacks so Worker requests don't drop
-  them.
+  verification, password reset, existing-signup notice, email change, and the
+  required MFA/passkey reminder. Sends are awaited inside Better Auth callbacks
+  so Worker requests don't drop them.
 - Turnstile protects sign-in/sign-up/password-reset; the widget lazily loads on
   first interaction (or a short fallback timer) and holds submission until a
   token is available.
 - `/account` requires a session and manages profile name, email verification,
-  password, notification preferences, change-email, and account deletion.
-  Optional product-update/newsletter preferences are stored in Neon
-  (`src/lib/notifications.ts`); transactional emails are always sent.
+  passkeys (add/list/remove; the last passkey cannot be removed), password
+  (Have I Been Pwned checked), notification preferences, change-email, and
+  account deletion, plus developer access (API keys and JWT), one-time
+  sign-in links, and admin tools when the account is an admin, plus shop
+  panels: store credit, orders, subscriptions, gift cards, editable
+  shipping/billing addresses (add, edit, delete, default), and Stripe saved
+  payment methods (cards via Card Element, Cash App Pay via Cash App's
+  authorization flow, set default, remove). Optional product-update/newsletter
+  preferences are stored in Neon (`src/lib/notifications.ts`); transactional
+  emails are always sent. The shop panels call signed Medusa endpoints:
+  addresses and saved payment methods use the Worker-provisioned canonical
+  Medusa customer (`ensureAccountCustomer`), while store
+  credit/orders/subscriptions/gift cards resolve all matching customers by the
+  verified account email. Each panel handles loading, unconfigured, empty, and
+  error states; without `VITE_STRIPE_PUBLISHABLE_KEY` the add form is disabled
+  while saved methods still list.
 - `/cart` is account-gated: `beforeLoad` redirects signed-out visitors and
   every cart server function calls `requireAccount()`. The server maps Better
   Auth user ids to Medusa carts/customers in the Neon `account_cart` table
   (`src/lib/shop-schema.ts`); the cart id never comes from the client.
+
+## Support tickets
+
+`/support` (`src/routes/support.tsx` + `src/components/SupportPage.tsx`) is
+account-gated like `/cart`. Signed-in users open a ticket and reply in-thread;
+every ticket/message is scoped to the account in `support_ticket` /
+`support_message` (`src/lib/support-schema.ts`, `scripts/support-migration.sql`).
+Creating a ticket or posting a reply emails the owner inbox
+(`SUPPORT_INBOX_EMAIL`) with a `Reply-To` of
+`ticket+<reply_token>@<SUPPORT_REPLY_DOMAIN>`, using the Resend-managed
+receiving domain so apex MX records stay untouched.
+
+The Worker's one-minute cron (`src/worker.ts`, separate from the five-minute
+auth-maintenance cron) calls `runSupportEmailPoll` in
+`src/server/support-inbound.ts`. It lists recent Resend received emails, keeps
+only mail from the configured owner inbox(es) addressed to a ticket Reply-To,
+fetches the body with `RESEND_RECEIVING_API_KEY`, strips quoted history, and
+appends the response as a support message. Duplicate polling/webhook retries
+are ignored via the unique `email_message_id` column. A signed
+`POST /api/webhooks/resend` endpoint (`RESEND_WEBHOOK_SECRET`) is also available
+for deployments that can add a Resend `email.received` webhook; the current
+Resend plan's webhook limit is full, so polling is the active path.
 
 ## Shop (Medusa)
 
@@ -189,6 +298,8 @@ Settings → Publishable API Keys or the `api_key` table):
 MEDUSA_BACKEND_URL=http://localhost:9000
 MEDUSA_PUBLISHABLE_KEY=pk_...
 MEDUSA_CUSTOMER_SECRET=<random secret>
+ACCOUNT_API_SECRET=<random 32+ byte shared secret, same as medusa/.env>
+VITE_STRIPE_PUBLISHABLE_KEY=pk_test_... # or pk_live_... for production
 ```
 
 The Worker talks to Medusa only server-side through `@medusajs/js-sdk`
@@ -205,10 +316,24 @@ Other integrations, documented in [medusa/README.md](./medusa/README.md):
   the shop search widget.
 - **Payments**: when `STRIPE_API_KEY` (or `STRIPE_SECRET_KEY`) is set, the
   Stripe provider registers with dynamic payment methods and webhook
-  `/hooks/payment/stripe_stripe`.
+  `/hooks/payment/stripe_stripe`. The account dashboard reuses the Stripe
+  provider's saved payment methods: a Stripe account holder is linked to the
+  Medusa customer (`customer_account_holder`), cards use SetupIntents + Stripe.js
+  Card Element; Cash App Pay uses a `cashapp` SetupIntent +
+  `confirmCashappSetup(..., { handleActions: false })` to show our own "Open
+  Cash App" link (new tab) and QR code, poll `retrieveSetupIntent` until it
+  succeeds, and offer "Get a new code" refresh/retry with authorization terms.
+  The default payment method is stored on the Stripe
+  customer (`invoice_settings.default_payment_method`). Cash App Pay requires the
+  Stripe account's US Cash App Pay capability; Revolut Pay is not available for
+  this US account.
 - **Notifications**: custom Resend Notification Module provider
-  (`medusa/src/modules/resend`) plus the `order.placed` subscriber/workflow for
-  order confirmation emails.
+  (`medusa/src/modules/resend`) for `order.placed` order confirmations and a
+  scheduled `store-credit-notices` job that emails each new store credit
+  transaction once (`sendStoreCreditNoticeWorkflow`, template
+  `store-credit-notice`). Admin crediting never blocks on email; a manual
+  resend lives on the Store Credit Account details page via
+  `POST /admin/store-credit-accounts/:id/notify`.
 - **Sanity product sync**: one-way sync on product create/update/delete into
   Sanity `product` documents (`medusa/src/lib/sanity-sync.ts`); backfill with
   `bun run sanity:sync` inside `medusa/`. If the token is unset, sync is skipped
@@ -302,8 +427,14 @@ products appear automatically; add new static pages in `src/lib/site-index.ts`.
   once after the global sheet, preserving SSR cascade order.
 - Every route sets a title and meta description with `pageHead()` from
   `src/lib/meta.ts`; `src/components/ServerHead.tsx` and
-  `src/components/ClientHead.tsx` keep head tags in sync on server renders and
-  client navigations.
+  `src/components/ClientHead.tsx` keep title, description, canonical, Open
+  Graph, and Twitter Card tags in sync on server renders and client
+  navigations (built by `src/lib/head.ts`). Brand assets live in
+  `public/images/`: the astronaut `favicon.png` (512px), `favicon-16x16.png`,
+  `favicon-32x32.png`, `apple-touch-icon.png`, `icon-192.png`, the 1200×630
+  `og.jpg` card, and `site.webmanifest`; `public/favicon.ico` carries the
+  16/32/48px icon. Keeping the images under `/images/` means they inherit the
+  edge static-cache rule and rate-limit exclusion.
 
 ## Testing and audits
 
@@ -359,9 +490,10 @@ bun run audit           # build + axe-core a11y + Lighthouse (needs Chromium)
   optional source maps via `SENTRY_AUTH_TOKEN`. The production Sentry org and
   project for source-map uploads are set in `vite.config.ts`; the Medusa
   service derives its project from `SENTRY_DSN`.
-- **Rate limiting**: the `acw.rest` zone ruleset allows 200 requests per 10s per
-  IP+colo; a single page load fetches ~24 assets, so avoid lowering it below
-  that.
+- **Rate limiting**: the `acw.rest` zone ruleset allows 200 non-static
+  requests per 10s per IP+colo and excludes static asset bursts
+  (`/assets/`, `/static/`, `/app/assets/`, `/images/`, `/favicon.ico`) so page
+  loads, Studio, and the Medusa admin can load their chunks without 429s.
 
 ## Self-hosting notes
 

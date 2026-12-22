@@ -22,6 +22,15 @@ export default {
     BETTER_AUTH_URL: v.pipe(v.string(), v.minLength(1)),
     // API key for Better Auth Infrastructure (dash plugin).
     BETTER_AUTH_API_KEY: v.pipe(v.string(), v.minLength(1)),
+    // Optional comma-separated Better Auth user ids that always have admin
+    // access (bootstrap). Roles in the user table also grant admin access.
+    BETTER_AUTH_ADMIN_USER_IDS: v.optional(v.pipe(v.string())),
+    // Comma-separated client ids allowed to start the device authorization
+    // flow (RFC 8628). Defaults to the CLI/MCP clients.
+    DEVICE_AUTH_CLIENT_IDS: v.optional(
+      v.pipe(v.string(), v.minLength(1)),
+      "acw-cli,acw-mcp",
+    ),
     // Neon Postgres connection string for Better Auth storage.
     DATABASE_URL: v.pipe(v.string(), v.minLength(1)),
     // Turnstile bot protection (server-side siteverify secret).
@@ -29,13 +38,30 @@ export default {
     // Comma-separated hostnames accepted in Turnstile siteverify responses.
     // Local dev may include localhost/127.0.0.1; production must not.
     TURNSTILE_HOSTNAMES: v.pipe(v.string(), v.minLength(1)),
-    // Resend transactional email key.
+    // Resend transactional email key (sending access is enough for outbound).
     RESEND_API_KEY: v.pipe(v.string(), v.minLength(1)),
+    // Full-access Resend key used by the support inbox poller/webhook to read
+    // received messages. Optional so local builds work without inbound email.
+    RESEND_RECEIVING_API_KEY: v.optional(v.pipe(v.string(), v.minLength(1))),
     // Verified Resend sender address.
     EMAIL_FROM: v.optional(
       v.pipe(v.string(), v.minLength(1)),
       "acw <noreply@acw.rest>",
     ),
+    // Comma-separated owner inbox(es) that receive support tickets and whose
+    // replies are accepted by the inbound email webhook.
+    SUPPORT_INBOX_EMAIL: v.optional(
+      v.pipe(v.string(), v.minLength(1)),
+      "a@acw.rest",
+    ),
+    // Resend-managed receiving domain for ticket+<token> Reply-To addresses.
+    SUPPORT_REPLY_DOMAIN: v.optional(
+      v.pipe(v.string(), v.minLength(1)),
+      "ringole.resend.app",
+    ),
+    // Signing secret for the Resend email.received webhook (Svix). Optional so
+    // local builds work without inbound email; the webhook returns 503 until set.
+    RESEND_WEBHOOK_SECRET: v.optional(v.pipe(v.string(), v.minLength(1))),
     // Medusa v2 commerce backend (Store API). Optional so builds and the rest
     // of the site work before the shop backend is deployed; the shop shows a
     // friendly setup state when absent.
@@ -44,6 +70,10 @@ export default {
     // Stable secret used to derive auto-created Medusa customer credentials
     // for Better Auth accounts (users never need a second account).
     MEDUSA_CUSTOMER_SECRET: v.optional(v.pipe(v.string(), v.minLength(1))),
+    // Shared HMAC secret for signed Worker -> Medusa account read requests.
+    // Optional with the rest of the Medusa config so builds work without a
+    // backend; account panels show a setup state when absent.
+    ACCOUNT_API_SECRET: v.optional(v.pipe(v.string(), v.minLength(32))),
     // Cloudflare Access service token used by the Worker to reach the
     // Access-protected Medusa backend at a.acw.rest (production only).
     CF_ACCESS_CLIENT_ID: v.optional(v.pipe(v.string(), v.minLength(1))),
@@ -54,6 +84,10 @@ export default {
   client: {
     VITE_APP_NAME: v.optional(v.pipe(v.string(), v.minLength(1)), "acw"),
     VITE_TURNSTILE_SITE_KEY: v.pipe(v.string(), v.minLength(1)),
+    // Stripe publishable key for saved-card setup in the account dashboard.
+    // Optional so builds work without Stripe; the payment panel shows a setup
+    // notice until it is present.
+    VITE_STRIPE_PUBLISHABLE_KEY: v.optional(v.pipe(v.string(), v.minLength(1))),
     // Sentry DSN for the browser SDK (public; baked at build time).
     VITE_SENTRY_DSN: v.optional(v.pipe(v.string(), v.minLength(1))),
   },

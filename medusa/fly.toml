@@ -17,6 +17,7 @@ kill_timeout = "30s"
   STORE_CORS = "https://acw.rest,https://www.acw.rest"
   ADMIN_CORS = "https://a.acw.rest"
   AUTH_CORS = "https://a.acw.rest,https://acw.rest,https://www.acw.rest"
+  STOREFRONT_URL = "https://acw.rest"
 
 [http_service]
   internal_port = 9000

@@ -1,15 +1,23 @@
-import { bindings, defineConfig } from "cf/config";
+import { bindings, defineConfig, triggers } from "cf/config";
 
 // Cloudflare Worker configuration for acw.rest.
 // `cf` (1.0+) loads this file; the Cloudflare Vite plugin adopts the `ssr`
-// environment from @solidjs/vite-plugin and builds the Worker entry generated
-// at `virtual:solid-ssr-handler` together with the static client assets.
+// environment from @solidjs/vite-plugin and builds the Worker entry
+// `src/worker.ts` (the virtual:solid-ssr-handler plus scheduled auth upkeep)
+// together with the static client assets.
 export default defineConfig({
   worker: {
     name: "acwrest",
-    entrypoint: "virtual:solid-ssr-handler",
+    entrypoint: "src/worker.ts",
     compatibilityDate: "2026-12-16",
     domains: ["acw.rest", "www.acw.rest"],
+    // Every 5 minutes: remove unverified accounts older than 24h and send
+    // any pending MFA/passkey requirement emails. Every minute: poll Resend's
+    // Receiving API for owner replies to support tickets.
+    triggers: [
+      triggers.scheduled({ schedule: "*/5 * * * *" }),
+      triggers.scheduled({ schedule: "* * * * *" }),
+    ],
     workersDev: false,
     observability: {
       enabled: true,
@@ -24,14 +32,22 @@ export default defineConfig({
       BETTER_AUTH_SECRET: bindings.secret(),
       BETTER_AUTH_URL: bindings.secret(),
       BETTER_AUTH_API_KEY: bindings.secret(),
+      BETTER_AUTH_ADMIN_USER_IDS: bindings.secret(),
+      DEVICE_AUTH_CLIENT_IDS: bindings.secret(),
       DATABASE_URL: bindings.secret(),
       TURNSTILE_SECRET: bindings.secret(),
       TURNSTILE_HOSTNAMES: bindings.secret(),
       RESEND_API_KEY: bindings.secret(),
+      RESEND_RECEIVING_API_KEY: bindings.secret(),
       EMAIL_FROM: bindings.secret(),
+      SUPPORT_INBOX_EMAIL: bindings.secret(),
+      SUPPORT_REPLY_DOMAIN: bindings.secret(),
+      // RESEND_WEBHOOK_SECRET is intentionally not bound yet: the current
+      // Resend plan's webhook limit is full, so support replies are polled.
       MEDUSA_BACKEND_URL: bindings.secret(),
       MEDUSA_PUBLISHABLE_KEY: bindings.secret(),
       MEDUSA_CUSTOMER_SECRET: bindings.secret(),
+      ACCOUNT_API_SECRET: bindings.secret(),
       CF_ACCESS_CLIENT_ID: bindings.secret(),
       CF_ACCESS_CLIENT_SECRET: bindings.secret(),
       SENTRY_DSN: bindings.secret(),
