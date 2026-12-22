@@ -7,6 +7,7 @@
   "license": "MIT",
   "homepage": "https://acw.rest",
   "type": "module",
+  "packageManager": "bun@1.5.0",
   "scripts": {
     "dev": "cf dev",
     "build": "cf build",
@@ -25,13 +26,12 @@
     "audit:a11y": "bun run build && bun scripts/audit.mjs --only=a11y",
     "audit:lighthouse": "bun run build && bun scripts/audit.mjs --only=lighthouse",
     "typecheck": "bun check",
-    "lint": "oxlint src cloudflare.config.ts"
+    "lint": "oxlint src scripts vite.config.ts vitest-setup.ts env.ts cloudflare.config.ts"
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "2.2.0",
     "@sentry/vite-plugin": "11.28.0",
     "@solidjs/diagnostics": "2.0.6",
-    "@solidjs/start-devtools": "1.0.1",
     "@solidjs/testing-library": "1.0.0-rc.2",
     "@solidjs/vite-plugin": "3.0.1",
     "@tanstack/router-plugin": "1.169.0",
@@ -39,6 +39,7 @@
     "@types/node": "26.6.12",
     "axe-core": "4.14.1",
     "cf": "1.2.0",
+    "chrome-launcher": "1.2.3",
     "eslint-plugin-solid": "0.20.1",
     "filesystem-routing": "0.5.0",
     "jsdom": "31.3.0",

@@ -13,7 +13,6 @@
   ui-monospace, "SFMono-Regular", Menlo, Consolas, "Liberation Mono",
   monospace;
   --font-serif: "Times New Roman", Times, Georgia, serif;
-  --ease-out-quart: cubic-bezier(0.25, 1, 0.5, 1);
   --ease-move: cubic-bezier(0.2, 0.8, 0.2, 1);
   --ease-fade: ease;
   --dur-move: 0.55s;

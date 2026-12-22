@@ -38,15 +38,23 @@ function isLoopbackHost(hostname) {
 
 export async function discoverRoutes(baseUrl) {
   const routes = new Set(CORE_ROUTES.map(normalizePath));
+  let discovered = false;
   try {
     const response = await fetch(new URL("/llms.txt", baseUrl));
     if (response.ok) {
       const text = await response.text();
       const origin = new URL(baseUrl).origin;
       const base = new URL(baseUrl);
-      for (const match of text.matchAll(/\]\((https?:\/\/[^)]+)\)/g)) {
+      // Absolute links and relative site links both count: the catalog
+      // should be able to switch between them without dropping routes from
+      // the audit.
+      const linkMatches = [
+        ...text.matchAll(/\]\((https?:\/\/[^)]+)\)/g),
+        ...text.matchAll(/\]\((\/[^)\s]*)\)/g),
+      ];
+      for (const match of linkMatches) {
         try {
-          const url = new URL(match[1]);
+          const url = new URL(match[1], baseUrl);
           // The local preview renders llms.txt links with its own localhost
           // origin while the audit proxy listens on a different loopback port.
           // Treat loopback origins as the same audited site; external hosts
@@ -65,13 +73,21 @@ export async function discoverRoutes(baseUrl) {
             continue;
           }
           routes.add(path);
+          discovered = true;
         } catch {
           // Ignore malformed links in generated content.
         }
       }
     }
-  } catch {
-    // Discovery is additive: the core routes always run.
+  } catch (error) {
+    console.warn(
+      `[audit] route discovery failed (${error?.message ?? error}); falling back to core routes`,
+    );
+  }
+  if (!discovered) {
+    console.warn(
+      "[audit] /llms.txt contributed no routes; auditing core routes only",
+    );
   }
   return [...routes];
 }

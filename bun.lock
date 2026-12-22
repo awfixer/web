@@ -28,7 +28,6 @@
         "@cloudflare/vite-plugin": "2.2.0",
         "@sentry/vite-plugin": "11.28.0",
         "@solidjs/diagnostics": "2.0.6",
-        "@solidjs/start-devtools": "1.0.1",
         "@solidjs/testing-library": "1.0.0-rc.2",
         "@solidjs/vite-plugin": "3.0.1",
         "@tanstack/router-plugin": "1.169.0",
@@ -36,6 +35,7 @@
         "@types/node": "26.6.12",
         "axe-core": "4.14.1",
         "cf": "1.2.0",
+        "chrome-launcher": "1.2.3",
         "eslint-plugin-solid": "0.20.1",
         "filesystem-routing": "0.5.0",
         "jsdom": "31.3.0",
@@ -478,8 +478,6 @@
     "@solidjs/meta": ["@solidjs/meta@0.29.8", "", { "peerDependencies": { "solid-js": "^1.8.4" } }, "sha512-DkK5odQmnNJ/JlDFPf4rV6RaYN+G6ZtJyyb8jPmKAFT6HpRWnajYq4JaiDm/9UdY4rLKLVv+Q4ilkG1CD4x7mw=="],
 
     "@solidjs/signals": ["@solidjs/signals@2.0.6", "", {}, "sha512-AY8ZIcCPLAuS0MBX0QhDUtZmrah6rvfqIoUYoepDhugQG2IcCJ/qLpmwl+6uilF9K6Rn4ZT1OMqtq1ucgqJ2Dg=="],
-
-    "@solidjs/start-devtools": ["@solidjs/start-devtools@1.0.1", "", { "peerDependencies": { "@solidjs/web": "^2.0.0", "solid-js": "^2.0.0" } }, "sha512-fk+BAKqauHJz0417MZfxKRreyKeRlfUGEjSE6YZLBSLVy8zlp2zUzVKNrVIf5QEorY69mVnx4Ipf4JESsivdyw=="],
 
     "@solidjs/testing-library": ["@solidjs/testing-library@1.0.0-rc.2", "", { "dependencies": { "@testing-library/dom": "^10.4.2" }, "peerDependencies": { "@solidjs/web": ">=2.0.0-0", "solid-js": ">=2.0.0-0" } }, "sha512-QZqIVoyDAqaGgSsWQ3gnYGaG1peFkNF0/n5uM+393g5plZlcvgxmUgdjsQtwrRLVZCrh0K1lp7YHxsAlN5XPkA=="],
 

@@ -109,6 +109,12 @@ function evaluate(result, thresholds, vitals) {
     .filter(([category, minimum]) => result.scores[category] < minimum)
     .map(([category, minimum]) => `${category} ${result.scores[category]} < ${minimum}`);
   const vitalFailures = [];
+  // A missing metric (Lighthouse error, crashed audit) must fail the budget,
+  // not silently pass it.
+  if (result.metrics.lcpMs == null || result.metrics.tbtMs == null || result.metrics.cls == null) {
+    vitalFailures.push("LCP/TBT/CLS metric missing from the Lighthouse report");
+    return [...scoreFailures, ...vitalFailures];
+  }
   if (result.metrics.cls > vitals.cls) {
     vitalFailures.push(`CLS ${result.metrics.cls.toFixed(3)} > ${vitals.cls}`);
   }
@@ -142,10 +148,10 @@ async function runSuite({ chrome, baseUrl, routes, formFactor, thresholds, vital
       )}, a11y ${Math.round(result.scores.accessibility * 100)}, bp ${Math.round(
         result.scores["best-practices"] * 100,
       )}, seo ${Math.round(result.scores.seo * 100)} | LCP ${Math.round(
-        result.metrics.lcpMs,
-      )}ms TBT ${Math.round(result.metrics.tbtMs)}ms CLS ${result.metrics.cls.toFixed(
-        3,
-      )}`,
+        result.metrics.lcpMs ?? 0,
+      )}ms TBT ${Math.round(result.metrics.tbtMs ?? 0)}ms CLS ${(
+        result.metrics.cls ?? 0
+      ).toFixed(3)}`,
     );
     if (!routePassed) {
       for (const failure of failures) console.error(`    ${failure}`);

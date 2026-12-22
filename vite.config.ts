@@ -41,7 +41,9 @@ function sourceReleaseHash(root: string): string {
     for (const entry of entries) {
       const child = `${relative}/${entry.name}`;
       if (entry.isDirectory()) visit(child);
-      else if (entry.isFile()) {
+      // Test files don't affect the deployed bundle; hashing them would
+      // churn the Sentry release name for every test edit.
+      else if (entry.isFile() && !/\.test\.(ts|tsx)$/.test(entry.name)) {
         hash.update(relative);
         hash.update("\0");
         try {
@@ -200,8 +202,14 @@ export default defineConfig(({ mode }) => {
         : []),
     ],
     server: {
+      // Vite rejects requests with unexpected Host headers; extra hosts come
+      // from the environment (e.g. a new `cloudflared` tunnel for device
+      // testing) instead of a committed URL that goes stale.
       allowedHosts: [
         "inexpensive-sense-creative-standings.trycloudflare.com",
+        ...(process.env.DEV_ALLOWED_HOSTS
+          ? process.env.DEV_ALLOWED_HOSTS.split(",")
+          : []),
       ],
       // The Medusa backend lives in this repo and has its own dev watcher /
       // build output; keep its churn out of the storefront HMR graph.

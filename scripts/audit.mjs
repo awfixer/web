@@ -23,6 +23,12 @@ import { ensureServer } from "./audit/server.mjs";
 
 const onlyArg = process.argv.find((arg) => arg.startsWith("--only="));
 const only = onlyArg?.split("=")[1];
+// Validate: a typo like --only=a11 would otherwise run nothing and report
+// "Audit passed" — a false green for any budget gate built on this script.
+if (only && !["a11y", "lighthouse"].includes(only)) {
+  console.error(`Unknown --only value: ${only} (expected "a11y" or "lighthouse")`);
+  process.exit(2);
+}
 const runA11y = !only || only === "a11y";
 const runLighthouse = !only || only === "lighthouse";
 

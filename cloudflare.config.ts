@@ -48,8 +48,9 @@ export default defineConfig({
       EMAIL_FROM: bindings.secret(),
       SUPPORT_INBOX_EMAIL: bindings.secret(),
       SUPPORT_REPLY_DOMAIN: bindings.secret(),
-      // RESEND_WEBHOOK_SECRET is intentionally not bound yet: the current
-      // Resend plan's webhook limit is full, so support replies are polled.
+      // Optional today: webhook delivery is polled, but binding the secret
+      // now means enabling Resend webhooks later needs no deploy migration.
+      RESEND_WEBHOOK_SECRET: bindings.secret(),
       MEDUSA_BACKEND_URL: bindings.secret(),
       MEDUSA_PUBLISHABLE_KEY: bindings.secret(),
       MEDUSA_CUSTOMER_SECRET: bindings.secret(),
@@ -61,6 +62,7 @@ export default defineConfig({
       BOT_API_URL: bindings.secret(),
       BOT_API_SECRET: bindings.secret(),
       SENTRY_DSN: bindings.secret(),
+      SENTRY_ENVIRONMENT: bindings.secret(),
       CF_VERSION_METADATA: bindings.versionMetadata(),
     },
   },
