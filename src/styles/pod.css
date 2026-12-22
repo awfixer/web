@@ -571,6 +571,12 @@
   margin-top: 2.4rem;
 }
 
+.pod-episodes-count {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
 /* Splits ---------------------------------------------------------------- */
 
 .pod-split {
@@ -597,6 +603,8 @@
 }
 
 .pod-frame {
+  display: flex;
+  flex-direction: column;
   max-height: 72rem;
   margin: 0;
   overflow: hidden;
@@ -605,17 +613,21 @@
   background-color: var(--pod-chip);
 }
 
-.pod-frame img {
+.pod-doc-art {
   display: block;
+  flex: 1;
   width: 100%;
-  height: 100%;
-  object-fit: cover;
-  filter: grayscale(1) contrast(1.04);
-  transition: filter 0.35s var(--ease-fade);
+  min-height: 0;
 }
 
-.pod-frame:hover img {
-  filter: grayscale(0);
+.pod-frame figcaption {
+  padding: 1.1rem 1.4rem;
+  color: var(--pod-soft);
+  font-family: var(--font-mono);
+  font-size: 1.05rem;
+  letter-spacing: 0.06em;
+  line-height: 1.5;
+  border-top: 1px solid var(--pod-line);
 }
 
 .pod-rules {
@@ -736,6 +748,61 @@
   margin-top: 0;
 }
 
+/* Sponsor --------------------------------------------------------------- */
+
+.pod-sponsor {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1.2rem;
+  grid-column: 1 / -1;
+  margin-top: 0.4rem;
+  padding-top: 2.6rem;
+  border-top: 1px solid var(--border-soft);
+}
+
+.pod-sponsor-label {
+  color: var(--foreground-soft);
+  font-size: 1rem;
+  letter-spacing: 0.14em;
+}
+
+.pod-sponsor-name {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: clamp(2.1rem, 1.7rem + 0.8vw, 2.8rem);
+  font-weight: 700;
+  letter-spacing: -0.012em;
+  line-height: 1.1;
+}
+
+.pod-sponsor-quote {
+  max-width: 44ch;
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: clamp(2rem, 1.6rem + 0.6vw, 2.5rem);
+  font-style: italic;
+  line-height: 1.35;
+  text-wrap: pretty;
+}
+
+.pod-sponsor-quote p {
+  margin: 0;
+}
+
+.pod-sponsor-quote cite {
+  display: block;
+  margin-top: 0.8rem;
+  font-family: var(--font-mono);
+  font-size: 1.05rem;
+  font-style: normal;
+  letter-spacing: 0.12em;
+}
+
+.pod-docket-note {
+  margin-top: 1.4rem;
+}
+
 /* Colophon -------------------------------------------------------------- */
 
 .pod-colophon {
@@ -785,7 +852,7 @@
 
 .pod-episode-meta {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   margin: 1.2rem 0 0;
   border-top: 1px solid var(--border-soft);
   border-bottom: 1px solid var(--border-soft);

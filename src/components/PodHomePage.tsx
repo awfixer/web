@@ -1,15 +1,18 @@
-import { For, NoHydration } from "solid-js";
+import { For, NoHydration, Show } from "solid-js";
 
-import { podEpisodes, podShow } from "../lib/pod";
+import {
+  podEpisodeState,
+  podEpisodes,
+  podProgress,
+  podShow,
+} from "../lib/pod";
 import { ArrowUpRight } from "./Arrow";
-import { PodSectionTitle, PodWordmark } from "./PodChrome";
+import { PodDocumentArt, PodSectionTitle, PodWordmark } from "./PodChrome";
 import PodSubscribe from "./PodSubscribe";
 
-const episodeCount = podEpisodes.filter(
-  (episode) => episode.kind === "episode",
-).length;
-
 export default function PodHomePage() {
+  const progress = podProgress();
+
   return (
     <NoHydration>
       <main class="pod-page">
@@ -73,6 +76,12 @@ export default function PodHomePage() {
             <blockquote class="pod-pullquote">
               <p>{podShow.premise.quote}</p>
             </blockquote>
+            <p class="pod-fine">{podShow.premise.byline}</p>
+            <div class="pod-actions">
+              <a href={podShow.premise.whoHref} class="pod-link">
+                {podShow.premise.whoLabel} <ArrowUpRight />
+              </a>
+            </div>
           </div>
         </div>
 
@@ -96,10 +105,7 @@ export default function PodHomePage() {
       >
         <div class="pod-section-head">
           <PodSectionTitle id="pod-episodes-title" label="episodes" />
-          <p class="pod-section-note caps">
-            {episodeCount} of {podShow.season.totalEpisodes} /{" "}
-            {podShow.season.label}
-          </p>
+          <p class="pod-section-note caps">{podShow.status}</p>
         </div>
 
         <ol class="pod-episode-list">
@@ -111,7 +117,10 @@ export default function PodHomePage() {
                   <div class="pod-episode-main">
                     <div class="pod-episode-meta caps">
                       <span>[{episode.tag}]</span>
-                      <span>{episode.runtime}</span>
+                      <Show when={episode.runtime}>
+                        {(runtime) => <span>{runtime()}</span>}
+                      </Show>
+                      <span>{podEpisodeState(episode)}</span>
                     </div>
                     <h3>
                       <a
@@ -133,7 +142,14 @@ export default function PodHomePage() {
         </ol>
 
         <div class="pod-episodes-foot">
-          <p class="pod-fine">{podShow.season.note}</p>
+          <div class="pod-episodes-count">
+            <p class="pod-fine">
+              {progress.written} of {progress.total} written.{" "}
+              {progress.released} of {progress.total} released. This line moves
+              when one of those numbers does.
+            </p>
+            <p class="pod-fine">{podShow.season.commitment}</p>
+          </div>
           <a href="#updates" class="pod-link">
             Get email updates <span aria-hidden="true">→</span>
           </a>
@@ -154,18 +170,14 @@ export default function PodHomePage() {
               Open the trailer <ArrowUpRight />
             </a>
           </div>
-          <p class="pod-fine">02:08 / audio at launch</p>
+          <p class="pod-fine">{podShow.trailer.fine}</p>
         </div>
 
         <figure class="pod-frame">
-          <img
-            src="/pod/mic.webp"
-            alt="A condenser microphone on a stand in a recording studio."
-            width="1200"
-            height="1500"
-            loading="lazy"
-            decoding="async"
-          />
+          <PodDocumentArt variant="clause" />
+          <figcaption>
+            Not a real document. A real format.
+          </figcaption>
         </figure>
       </section>
 
@@ -175,14 +187,8 @@ export default function PodHomePage() {
         aria-labelledby="pod-method-title"
       >
         <figure class="pod-frame">
-          <img
-            src="/pod/studio.webp"
-            alt="A mixing console, headphones and a tape deck in a broadcast studio."
-            width="1000"
-            height="1250"
-            loading="lazy"
-            decoding="async"
-          />
+          <PodDocumentArt variant="signature" />
+          <figcaption>Also not a real document. Also a real format.</figcaption>
         </figure>
 
         <div class="pod-split-copy">
@@ -228,21 +234,30 @@ export default function PodHomePage() {
         <div class="pod-updates-listen">
           <h3 class="pod-subhead caps">Listening</h3>
           <ul class="pod-platforms">
-            <For each={podShow.updates.upcomingPlatforms}>
+            <For each={podShow.updates.platforms}>
               {(platform) => (
                 <li>
                   <span class="pod-platform">
-                    {platform} <small>at launch</small>
+                    {platform.name} <small>{platform.state}</small>
                   </span>
                 </li>
               )}
             </For>
           </ul>
-          <p class="pod-fine">
-            Every platform will open the same feed. Pick one; we don’t mind
-            which.
-          </p>
+          <p class="pod-fine">{podShow.updates.platformsNote}</p>
         </div>
+
+        <aside class="pod-sponsor" aria-labelledby="pod-sponsor-name">
+          <span class="pod-sponsor-label caps">{podShow.sponsor.label}</span>
+          <h3 id="pod-sponsor-name" class="pod-sponsor-name">
+            {podShow.sponsor.name}
+          </h3>
+          <blockquote class="pod-sponsor-quote">
+            <p>“{podShow.sponsor.quote}”</p>
+            <cite>{podShow.sponsor.attribution}</cite>
+          </blockquote>
+          <p class="pod-fine">{podShow.sponsor.body}</p>
+        </aside>
       </section>
 
       <footer class="pod-colophon">

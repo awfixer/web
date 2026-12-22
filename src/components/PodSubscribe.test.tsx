@@ -5,19 +5,17 @@ import { expectNoAxeViolations } from "../test/a11y";
 import PodSubscribe from "./PodSubscribe";
 
 describe("<PodSubscribe />", () => {
-  test("points readers at the account notifications panel", () => {
-    const { getByRole, getByText } = render(() => <PodSubscribe />);
+  test("offers one button into the account toggle, not a maze of links", () => {
+    const { getByRole, container } = render(() => <PodSubscribe />);
 
-    expect(getByText(/turn on The Podcast under Notifications/)).toBeInTheDocument();
+    const actions = container.querySelectorAll(".pod-actions a");
+    expect(actions).toHaveLength(1);
 
-    expect(getByRole("link", { name: "Manage pod emails" })).toHaveAttribute(
-      "href",
-      "/account",
-    );
-    expect(getByRole("link", { name: "Create an account" })).toHaveAttribute(
-      "href",
-      "/signup?redirect=%2Faccount",
-    );
+    const button = getByRole("link", { name: "Turn on pod emails" });
+    expect(button).toHaveAttribute("href", "/dash/notifications");
+
+    expect(container.textContent).toContain("one toggle under Notifications");
+    expect(container.textContent).toContain("not a mailing list");
   });
 
   test("passes component-level axe checks", async () => {
