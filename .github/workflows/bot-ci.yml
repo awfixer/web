@@ -1,0 +1,72 @@
+name: Bot CI
+
+on:
+  push:
+    branches: [master, main]
+    paths:
+      - "bot/**"
+      - ".github/workflows/bot-ci.yml"
+  pull_request:
+    paths:
+      - "bot/**"
+      - ".github/workflows/bot-ci.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bot-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  elixir:
+    name: Bot Elixir
+    runs-on: ubuntu-latest
+    env:
+      MIX_ENV: test
+    defaults:
+      run:
+        working-directory: bot
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: erlef/setup-beam@v1
+        with:
+          otp-version: "29.2.1"
+          elixir-version: "1.20.5"
+
+      - name: Cache Mix dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            bot/deps
+            bot/_build
+          key: ${{ runner.os }}-mix-${{ hashFiles('bot/mix.lock') }}
+          restore-keys: ${{ runner.os }}-mix-
+
+      - run: mix deps.get
+
+      - run: mix format --check-formatted
+
+      - run: mix compile --warnings-as-errors
+
+      - run: mix test
+
+  edge:
+    name: Bot Cloudflare Worker
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: bot/edge
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: bot/edge/package-lock.json
+
+      - run: npm ci
+
+      - run: npm run check

@@ -1,0 +1,8 @@
+# Copy to edge/.dev.vars for local wrangler dev. Never commit .dev.vars.
+DISCORD_PUBLIC_KEY=replace_with_your_discord_application_public_key_hex
+ORIGIN_URL=http://localhost:4000
+
+# Sentry for the Cloudflare Worker (kingdombot-edge project).
+SENTRY_DSN=
+SENTRY_ENVIRONMENT=development
+SENTRY_TRACES_SAMPLE_RATE=1.0

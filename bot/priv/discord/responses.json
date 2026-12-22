@@ -1,0 +1,18 @@
+{
+  "hello": [
+    "Hello there!",
+    "Hey! Welcome to the kingdom.",
+    "Hi! How can I help?"
+  ],
+  "good morning": [
+    "Good morning!",
+    "Morning, kingdom!"
+  ],
+  "good night": [
+    "Good night!",
+    "Sleep well, kingdom."
+  ],
+  "ping": [
+    "Pong!"
+  ]
+}

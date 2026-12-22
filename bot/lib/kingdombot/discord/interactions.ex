@@ -1,0 +1,314 @@
+defmodule Kingdombot.Discord.Interactions do
+  @moduledoc """
+  Maps Discord interaction payloads to Discord interaction responses.
+
+  Handles both JSON-decoded payloads from the HTTP interactions endpoint (string
+  keys) and `Nostrum.Struct.Interaction` structs received over the gateway.
+  """
+
+  require Logger
+
+  alias Kingdombot.Discord.{Commands, DiscordApi, RoleCommands}
+
+  @ping 1
+  @application_command 2
+  @message_component 3
+  @modal_submit 5
+
+  @pong 1
+  @channel_message_with_source 4
+  @deferred_channel_message_with_source 5
+  @modal 9
+  @ephemeral_flag 64
+
+  @doc """
+  Returns the interaction response map for a verified Discord interaction.
+  """
+  @spec handle(map() | struct(), keyword()) :: map()
+  def handle(payload, opts \\ []) do
+    source =
+      Keyword.get(
+        opts,
+        :source,
+        if(Keyword.get(opts, :defer_modal_submits, false), do: :http, else: :gateway)
+      )
+
+    opts = Keyword.put_new(opts, :source, source)
+    context = Kingdombot.Sentry.set_interaction_context(payload, source: source)
+    started_at = System.monotonic_time(:millisecond)
+
+    result =
+      Kingdombot.Sentry.span(
+        "discord.interaction.handle",
+        span_attributes(context),
+        fn -> do_handle(payload, opts) end
+      )
+
+    record_outcome(context, result, started_at)
+    result
+  end
+
+  defp do_handle(%{"type" => @ping}, _opts), do: %{type: @pong}
+
+  defp do_handle(
+         %{"type" => @application_command, "data" => %{"name" => name}} = interaction,
+         opts
+       ) do
+    command_response(name, interaction, opts)
+  end
+
+  defp do_handle(%{"type" => @modal_submit} = interaction, opts) do
+    if Keyword.get(opts, :defer_modal_submits, false) and deferred_capable?(interaction) do
+      defer_modal_submit(interaction, opts)
+
+      %{
+        type: @deferred_channel_message_with_source,
+        data: %{flags: @ephemeral_flag}
+      }
+    else
+      modal_submit_response(RoleCommands.handle_modal_submit(interaction, opts))
+    end
+  end
+
+  defp do_handle(%{"type" => @message_component}, _opts) do
+    channel_message("This interaction is not implemented yet.", ephemeral: true)
+  end
+
+  defp do_handle(%{"type" => @application_command}, _opts) do
+    channel_message("This command is not implemented yet.", ephemeral: true)
+  end
+
+  defp do_handle(%Nostrum.Struct.Interaction{type: @ping}, _opts), do: %{type: @pong}
+
+  defp do_handle(
+         %Nostrum.Struct.Interaction{type: @application_command, data: data} = interaction,
+         opts
+       ) do
+    command_response(command_name(data), interaction, opts)
+  end
+
+  defp do_handle(%Nostrum.Struct.Interaction{type: @message_component}, _opts) do
+    channel_message("This interaction is not implemented yet.", ephemeral: true)
+  end
+
+  defp do_handle(%Nostrum.Struct.Interaction{type: @modal_submit}, _opts) do
+    channel_message("This interaction is not implemented yet.", ephemeral: true)
+  end
+
+  defp do_handle(%Nostrum.Struct.Interaction{}, _opts) do
+    channel_message("Unsupported interaction.", ephemeral: true)
+  end
+
+  defp do_handle(_payload, _opts) do
+    channel_message("Unsupported interaction.", ephemeral: true)
+  end
+
+  defp span_attributes(context) do
+    %{
+      "discord.source" => context.source,
+      "discord.interaction_type" => context.interaction_type,
+      "discord.command" => context.command,
+      "discord.guild_id" => context.guild_id,
+      "discord.channel_id" => context.channel_id
+    }
+  end
+
+  defp record_outcome(context, result, started_at) do
+    outcome = response_kind(result)
+    duration_ms = System.monotonic_time(:millisecond) - started_at
+
+    Logger.info("Discord interaction handled",
+      discord_source: context.source,
+      discord_interaction_type: context.interaction_type,
+      discord_command: context.command,
+      discord_guild_id: context.guild_id,
+      discord_channel_id: context.channel_id,
+      discord_user_id: context.user_id,
+      discord_response_type: outcome
+    )
+
+    Kingdombot.Sentry.count(
+      "discord.interactions",
+      %{
+        interaction_type: context.interaction_type,
+        source: context.source,
+        command: context.command,
+        outcome: outcome
+      }
+    )
+
+    Kingdombot.Sentry.distribution(
+      "discord.interaction.duration",
+      duration_ms,
+      %{
+        interaction_type: context.interaction_type,
+        source: context.source,
+        outcome: outcome
+      },
+      "millisecond"
+    )
+  end
+
+  defp response_kind(%{type: @pong}), do: "pong"
+  defp response_kind(%{type: @deferred_channel_message_with_source}), do: "deferred"
+  defp response_kind(%{type: @modal}), do: "modal"
+
+  defp response_kind(%{type: @channel_message_with_source, data: %{flags: @ephemeral_flag}}),
+    do: "ephemeral"
+
+  defp response_kind(%{type: @channel_message_with_source, data: %{embeds: [_ | _]}}),
+    do: "embed"
+
+  defp response_kind(%{type: @channel_message_with_source}), do: "message"
+  defp response_kind(_result), do: "unknown"
+
+  defp command_name(%{name: name}) when is_binary(name), do: name
+  defp command_name(_data), do: nil
+
+  defp command_response(name, interaction, opts) do
+    case Commands.handle(name, interaction, opts) do
+      {:message, content} -> channel_message(content)
+      {:ephemeral, content} -> channel_message(content, ephemeral: true)
+      {:embed, embed} -> channel_message(nil, embeds: [embed])
+      {:modal, data} -> %{type: @modal, data: data}
+      :unknown -> channel_message("Unknown command.", ephemeral: true)
+    end
+  end
+
+  defp modal_submit_response({:ephemeral, content}) do
+    channel_message(content, ephemeral: true)
+  end
+
+  defp modal_submit_response({:message, content}) do
+    channel_message(content)
+  end
+
+  defp deferred_capable?(%{"application_id" => application_id, "token" => token})
+       when is_binary(application_id) and application_id != "" and is_binary(token) and
+              token != "" do
+    true
+  end
+
+  defp deferred_capable?(_interaction), do: false
+
+  defp defer_modal_submit(interaction, opts) do
+    application_id = interaction["application_id"]
+    token = interaction["token"]
+    edit_response = Keyword.get(opts, :edit_response, &DiscordApi.edit_interaction_response/3)
+    start_task = Keyword.get(opts, :start_task, &Task.start/1)
+    source = Keyword.get(opts, :source, :http)
+    otel_ctx = OpenTelemetry.Ctx.get_current()
+    context = Kingdombot.Sentry.interaction_context(interaction, source: source)
+
+    start_task.(fn ->
+      if otel_ctx not in [nil, :undefined] do
+        OpenTelemetry.Ctx.attach(otel_ctx)
+      end
+
+      Kingdombot.Sentry.apply_context(context)
+
+      span_attrs = %{
+        "discord.source" => context.source,
+        "discord.command" => context.command,
+        "discord.guild_id" => context.guild_id,
+        "discord.user_id" => context.user_id
+      }
+
+      {_kind, content, outcome} =
+        try do
+          {kind, response_content} =
+            Kingdombot.Sentry.span("discord.modal_submit.background", span_attrs, fn ->
+              RoleCommands.handle_modal_submit(interaction, opts)
+            end)
+
+          {kind, response_content, "success"}
+        rescue
+          exception ->
+            Logger.warning(
+              "Modal submit failed: #{Exception.message(exception)}",
+              discord_operation: "modal_submit",
+              discord_guild_id: context.guild_id,
+              discord_user_id: context.user_id
+            )
+
+            Sentry.capture_exception(exception, stacktrace: __STACKTRACE__)
+
+            {:ephemeral, "Something went wrong while updating the role. Please try again.",
+             "error"}
+        end
+
+      Kingdombot.Sentry.count("discord.modal_submit.background", %{
+        command: context.command,
+        outcome: outcome
+      })
+
+      edit_result =
+        Kingdombot.Sentry.span(
+          "discord.modal_submit.edit_response",
+          Map.put(span_attrs, "discord.outcome", outcome),
+          fn ->
+            result = edit_response.(application_id, token, content)
+            edit_outcome = edit_response_outcome(result)
+
+            OpenTelemetry.Tracer.set_attribute("discord.outcome", edit_outcome)
+
+            if edit_outcome == "error" do
+              OpenTelemetry.Tracer.set_status(OpenTelemetry.status(:error, inspect(result)))
+            end
+
+            result
+          end
+        )
+
+      edit_outcome = edit_response_outcome(edit_result)
+
+      Kingdombot.Sentry.count("discord.modal_submit.edit_response", %{
+        command: context.command,
+        outcome: edit_outcome
+      })
+
+      case edit_result do
+        :ok ->
+          :ok
+
+        {:ok, _response} ->
+          :ok
+
+        {:error, reason} ->
+          Logger.error("Failed to edit deferred interaction response: #{inspect(reason)}")
+
+        other ->
+          Logger.error("Unexpected response editing interaction: #{inspect(other)}")
+      end
+    end)
+
+    :ok
+  end
+
+  defp edit_response_outcome(:ok), do: "success"
+  defp edit_response_outcome({:ok, _response}), do: "success"
+  defp edit_response_outcome(_result), do: "error"
+
+  defp channel_message(content, opts \\ []) do
+    data =
+      case content do
+        value when is_binary(value) and value != "" -> %{content: value}
+        _other -> %{}
+      end
+
+    data =
+      case Keyword.get(opts, :embeds) do
+        embeds when is_list(embeds) and embeds != [] -> Map.put(data, :embeds, embeds)
+        _other -> data
+      end
+
+    data =
+      if Keyword.get(opts, :ephemeral, false) do
+        Map.put(data, :flags, @ephemeral_flag)
+      else
+        data
+      end
+
+    %{type: @channel_message_with_source, data: data}
+  end
+end
