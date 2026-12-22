@@ -1,4 +1,6 @@
-import { Outlet, createFileRoute, redirect } from "@tanstack/solid-router";
+import { createFileRoute, redirect } from "@tanstack/solid-router";
+
+import { AppOutlet } from "../components/AppRouter";
 
 import { loginHref, mfaHref } from "../lib/hosts";
 import { accountQuery } from "../lib/queries";
@@ -27,5 +29,7 @@ export const Route = createFileRoute("/dash")({
       });
     }
   },
-  component: () => <Outlet />,
+  // The custom AppRouter does not use TanStack's <Matches>/<Outlet> context,
+  // so the layout must render the shared AppOutlet to show child routes.
+  component: () => <AppOutlet />,
 });
