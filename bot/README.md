@@ -469,8 +469,9 @@ Wrangler deploys the Worker and attaches the custom domain configured in
 `edge/wrangler.jsonc` (`discordbot.acw.rest`). Discord's Interactions Endpoint
 URL is `https://discordbot.acw.rest/interactions`; the gated status page is
 `https://discordbot.acw.rest/`. The old `dash.bot.acw.rest` dashboard host is
-retired (the merged dashboard is `https://dash.acw.rest`, served by the Solid
-app's Cloudflare Worker).
+retired: it is a Worker custom domain on the `acwrest` Worker (for TLS) plus a
+zone dynamic redirect rule, and 308-redirects to `https://dash.acw.rest` (the
+merged dashboard served by the Solid app's Worker).
 
 **Zone firewall note:** the `acw.rest` zone has an `acw.rest custom firewall`
 ruleset (`http_request_firewall_custom`) that blocks cloud-hosted IP ranges.

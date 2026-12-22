@@ -95,7 +95,7 @@ you want to adapt it. Licensed under [MIT](./LICENSE).
   `/device`, `/one-time-token`. Minimal acw shell (`AuthChrome`). Old
   `acw.rest` auth paths 308-redirect here.
 - **`dash.acw.rest`** — the merged dashboard replacing the old `acw.rest/account`
-  and `dash.bot.acw.rest`. Requires a signed-in session plus a passkey
+  and `dash.bot.acw.rest` (the old host now 308-redirects here). Requires a signed-in session plus a passkey
   assertion from the last 15 minutes (stale step-up redirects to
   `accounts.acw.rest/mfa?stepup=1&redirect=...`). Sections: Overview, Shop
   (store credit, orders, addresses, payment methods, subscriptions, gift
@@ -530,8 +530,10 @@ bun run audit           # build + axe-core a11y + Lighthouse (needs Chromium)
   `BOT_API_URL`/`BOT_API_SECRET` for the bot integration; Cloudflare DNS keeps
   the Resend/mail records while the Worker owns the custom domains. Add
   `accounts.acw.rest` and `dash.acw.rest` to the `acw.rest custom firewall`
-  cloud-IP exemptions (like `discordbot.acw.rest`) and redirect the retired
-  `dash.bot.acw.rest` to `dash.acw.rest` at the zone.
+  cloud-IP exemptions (like `discordbot.acw.rest`). The retired
+  `dash.bot.acw.rest` host stays attached to the `acwrest` Worker only so its
+  TLS certificate is issued; a zone dynamic redirect rule sends every path to
+  `dash.acw.rest` (the Worker middleware redirects too if the rule is absent).
 - **Bot**: Fly app `kingdombot` (`bot/`, one always-on Machine) plus the
   `kingdombot-edge` Worker on `discordbot.acw.rest`; see `bot/README.md`.
   Root workflows `.github/workflows/bot-ci.yml` and `bot-deploy.yml` test and

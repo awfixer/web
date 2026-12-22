@@ -15,6 +15,7 @@ export default defineConfig({
       "www.acw.rest",
       "accounts.acw.rest",
       "dash.acw.rest",
+      "dash.bot.acw.rest",
     ],
     // Every 5 minutes: remove unverified accounts older than 24h and send
     // any pending MFA/passkey requirement emails. Every minute: poll Resend's

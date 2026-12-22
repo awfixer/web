@@ -46,6 +46,20 @@ export function acwOrigin(
   return `https://${subdomain ? `${subdomain}.${ACW_DOMAIN}` : ACW_DOMAIN}`;
 }
 
+/**
+ * The old bot dashboard host is retired: acwrest keeps it as a Worker custom
+ * domain (for the TLS certificate) and redirects every path to dash.acw.rest.
+ */
+export function retiredHostRedirect(
+  hostname: string,
+  pathname: string,
+  search: string,
+): string | null {
+  if (hostname.toLowerCase() !== "dash.bot.acw.rest") return null;
+  const path = pathname === "/" || pathname === "" ? "/" : pathname;
+  return `${acwOrigin("dash", hostname)}${path}${search}`;
+}
+
 export function hostnameFromHostHeader(hostHeader: string | null): string {
   if (!hostHeader) return "";
   const trimmed = hostHeader.trim().toLowerCase();

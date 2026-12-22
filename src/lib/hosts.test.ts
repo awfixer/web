@@ -12,6 +12,7 @@ import {
   isPublicSitePath,
   loginHref,
   mfaHref,
+  retiredHostRedirect,
   safeRedirectTarget,
   siteHref,
   siteRedirectUrl,
@@ -166,6 +167,17 @@ describe("cross-host hrefs", () => {
     ).toBe(
       "https://accounts.acw.rest/mfa?redirect=https%3A%2F%2Fdash.acw.rest%2F&stepup=1",
     );
+  });
+
+  test("the retired bot dashboard host redirects to dash.acw.rest", () => {
+    expect(retiredHostRedirect("dash.bot.acw.rest", "/", "")).toBe(
+      "https://dash.acw.rest/",
+    );
+    expect(retiredHostRedirect("dash.bot.acw.rest", "/orders", "?x=1")).toBe(
+      "https://dash.acw.rest/orders?x=1",
+    );
+    expect(retiredHostRedirect("dash.acw.rest", "/orders", "")).toBeNull();
+    expect(retiredHostRedirect("acw.rest", "/", "")).toBeNull();
   });
 
   test("trusted redirects accept only acw hosts and local hosts", () => {

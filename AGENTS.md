@@ -410,7 +410,14 @@ fly deploy --ha=false --remote-only   # from bot/
   (plus `PUBLIC_KEY`/`CLIENT_ID`/`CLIENT_SECRET` fallbacks) and is preserved
   across repo changes; `bot/edge/.dev.vars` is gitignored.
 - Worker routes: only `discordbot.acw.rest` in `bot/edge/wrangler.jsonc`;
-  `dash.bot.acw.rest` is retired (redirect to `dash.acw.rest` at the zone).
+  `dash.bot.acw.rest` is retired. It remains a custom domain on the `acwrest`
+  Worker (for its TLS cert; `retiredHostRedirect` in `src/lib/hosts.ts` sends
+  it to `dash.acw.rest`) and a zone dynamic redirect rule in the
+  `http_request_dynamic_redirect` ruleset handles it first.
+- Zone firewall (`acw.rest custom firewall`): cloud-IP block exempts
+  `discordbot.acw.rest`, `accounts.acw.rest`, and `dash.acw.rest` (Fly must
+  reach accounts for status-page session checks; Discord/uptime/cloud users
+  need the others).
 - GitHub Actions: root `.github/workflows/bot-ci.yml` and `bot-deploy.yml`
   run in `bot/` / `bot/edge/` with `FLY_API_TOKEN`, `CLOUDFLARE_API_TOKEN`,
   `CLOUDFLARE_ACCOUNT_ID` secrets.

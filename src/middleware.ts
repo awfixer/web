@@ -23,6 +23,7 @@ import {
   isLocalHostname,
   isPublicAccountsPath,
   isPublicSitePath,
+  retiredHostRedirect,
   surfaceForHost,
 } from "./lib/hosts";
 import { loadShopCatalog } from "./lib/medusa";
@@ -99,6 +100,11 @@ async function hostGate(
   const pathname = url.pathname;
   const accountsOrigin = acwOrigin("accounts", host);
   const dashOrigin = acwOrigin("dash", host);
+
+  // Retired bot dashboard host: keep the Worker custom domain for its TLS
+  // certificate and redirect everything to dash.acw.rest.
+  const retiredTarget = retiredHostRedirect(host, pathname, url.search);
+  if (retiredTarget) return { response: redirect(retiredTarget, 308) };
 
   // API routes and Solid server functions enforce their own auth
   // (requireAccount / requireStepUpAccount) and must stay reachable for
