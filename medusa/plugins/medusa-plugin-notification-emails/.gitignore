@@ -1,0 +1,42 @@
+# Dependencies
+.medusa
+node_modules/
+package-lock.json
+.yarn/
+.yalc
+yalc.lock
+
+# Build outputs
+dist/
+build/
+*.js.map
+*.d.ts
+# Note: *.js is not ignored because scripts/watch.js is part of the source code
+
+# IDE
+.vscode/
+.idea/
+.cursor/
+.codex/
+.claude/
+*.swp
+*.swo
+*~
+.github-workflow
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Environment
+.env
+.env.local
+
+# Notes and internal docs
+things/
