@@ -335,7 +335,9 @@ bun run audit           # build + axe-core a11y + Lighthouse (needs Chromium)
   `AUDIT_TBT_MS`, `AUDIT_CLS`, `AUDIT_DESKTOP`, and `AUDIT_DESKTOP_*`) are
   documented at the top of `scripts/audit.mjs`; see `AGENTS.md` for thresholds.
 - CI (`.github/workflows/ci.yml`) runs tests, typecheck, lint, and build on
-  pushes and pull requests.
+  pushes and pull requests. The build step supplies Cloudflare's public
+  always-pass Turnstile test site key as `VITE_TURNSTILE_SITE_KEY` (the build
+  validates the client env; CI never deploys).
 
 ## Deployment overview
 

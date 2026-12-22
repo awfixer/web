@@ -35,4 +35,9 @@ jobs:
         run: bun run lint
 
       - name: Build Worker
+        env:
+          # Cloudflare's public always-pass Turnstile test site key. The client
+          # schema requires a non-empty VITE_TURNSTILE_SITE_KEY at build time;
+          # CI only verifies the build and never deploys it.
+          VITE_TURNSTILE_SITE_KEY: 1x00000000000000000000AA
         run: bun run build
