@@ -51,24 +51,38 @@ export default defineConfig({
     types: schemaTypes,
   },
   document: {
+    // noiseSettings is a singleton with a fixed document id and product is
+    // owned by the Medusa sync — neither may be created by hand, or
+    // `*[_type == "noiseSettings"][0]` reads become nondeterministic.
+    newDocumentOptions: (prev) =>
+      prev.filter(
+        (template) =>
+          !["noiseSettings", "product"].includes(template.templateId),
+      ),
     productionUrl: async (prev, context) => {
       const base = "https://acw.rest";
       const { document } = context;
+      // The site reads published documents only; a draft's preview link would
+      // 404, so drafts keep Sanity's default link.
+      if (document._id.startsWith("drafts.")) return prev;
+      const slug = (document.slug as { current?: string } | undefined)
+        ?.current;
       if (document._type === "post") {
-        const slug = (document.slug as { current?: string } | undefined)
-          ?.current;
-        return slug ? `${base}/noise/${slug}` : `${base}/noise`;
+        return slug ? `${base}/noise/${encodeURIComponent(slug)}` : `${base}/noise`;
       }
       if (document._type === "noiseSettings") return `${base}/noise`;
       if (document._type === "legalPage") {
-        const slug = (document.slug as { current?: string } | undefined)
-          ?.current;
-        return slug ? `${base}/legal/${slug}` : `${base}/legal`;
+        return slug ? `${base}/legal/${encodeURIComponent(slug)}` : `${base}/legal`;
       }
       if (document._type === "page") {
-        const slug = (document.slug as { current?: string } | undefined)
-          ?.current;
-        return slug ? `${base}/pages/${slug}` : `${base}/shop`;
+        return slug ? `${base}/pages/${encodeURIComponent(slug)}` : `${base}/shop`;
+      }
+      if (document._type === "product") {
+        const handle = (document as { handle?: unknown }).handle;
+        if (typeof handle === "string" && handle) {
+          return `${base}/shop/item/${encodeURIComponent(handle)}`;
+        }
+        return `${base}/shop`;
       }
       return prev;
     },

@@ -33,6 +33,25 @@ export function buildQuery(params: Record<string, QueryValue>): string {
 const RETRY_STATUS = new Set([429, 502, 503, 504]);
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+/**
+ * Tool inputs are interpolated into URL paths like /admin/orders/${id}.
+ * WHATWG URL parsing resolves ".."/"?" segments, so an id like
+ * "../../admin/api-keys" would re-target a different endpoint — including
+ * the write-blocked ones. Path traversal, "?" and "%" are rejected here once,
+ * for every caller.
+ */
+export function assertSafeApiPath(path: string): void {
+  if (!path.startsWith("/") || path.startsWith("//")) {
+    throw new Error(`Invalid Medusa API path: ${path}`);
+  }
+  if (/[?%#]/.test(path) || path.split("/").some((s) => s === "." || s === "..")) {
+    throw new Error(`Unsafe Medusa API path segment: ${path}`);
+  }
+}
+
+/** Medusa resource ids are short machine tokens: letters, digits, _ and -. */
+export const SAFE_ID = /^[A-Za-z0-9_-]+$/;
+
 function tokenExpiryMs(token: string): number | undefined {
   try {
     const payload = token.split(".")[1];
@@ -47,6 +66,7 @@ function tokenExpiryMs(token: string): number | undefined {
 export class MedusaClient {
   private apiKeyHeader: string;
   private bearer?: { value: string; expiresAt: number };
+  private loginPromise?: Promise<string>;
   private cache = new Map<string, { at: number; value: Promise<any> }>();
 
   constructor(private cfg: MedusaConfig) {
@@ -140,7 +160,13 @@ export class MedusaClient {
   private async authorization(): Promise<string> {
     if (!this.useBearerAuth()) return this.apiKeyHeader;
     if (!this.bearer || Date.now() >= this.bearer.expiresAt) {
-      return `Bearer ${await this.login()}`;
+      // Fan-out callers (Promise.all tool batches) all hit expiry together;
+      // share one login so N concurrent requests don't fire N admin logins
+      // and walk into the backend's rate limit.
+      this.loginPromise ??= this.login().finally(() => {
+        this.loginPromise = undefined;
+      });
+      return `Bearer ${await this.loginPromise}`;
     }
     return `Bearer ${this.bearer.value}`;
   }
@@ -151,7 +177,7 @@ export class MedusaClient {
     opts: { query?: Record<string, QueryValue>; body?: unknown } = {},
   ): Promise<T> {
     this.ensureConfigured();
-    if (!path.startsWith("/") || path.startsWith("//")) throw new Error(`Invalid Medusa API path: ${path}`);
+    assertSafeApiPath(path);
 
     const query = opts.query ? buildQuery(opts.query) : "";
     const url = `${this.cfg.backendUrl}${path}${query ? `?${query}` : ""}`;
@@ -265,7 +291,6 @@ export class MedusaClient {
     key: string,
     query: Record<string, QueryValue>,
     maxItems = 5000,
-    onProgress?: (loaded: number, total: number) => void,
   ): Promise<{ items: T[]; truncated: boolean; count: number }> {
     const pageSize = 200;
     const items: T[] = [];
@@ -277,7 +302,6 @@ export class MedusaClient {
       count = res.count ?? page.length;
       items.push(...page);
       offset += page.length;
-      onProgress?.(Math.min(items.length, maxItems), Math.min(count, maxItems));
       if (page.length === 0 || offset >= count) break;
       if (items.length >= maxItems) return { items: items.slice(0, maxItems), truncated: true, count };
     }

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { DESTRUCTIVE, type ToolContext } from "./helpers.js";
+import { type ToolContext } from "./helpers.js";
 
 /** Writes here could mint credentials or accounts, so they stay out of reach of the generic tool. */
 const BLOCKED_WRITE_PREFIXES = ["/admin/api-keys", "/admin/users", "/admin/invites"];
@@ -29,11 +29,17 @@ export function registerRawTool(ctx: ToolContext) {
         query: z.record(z.string(), z.any()).optional().describe("Query parameters; nested objects become a[b]=c"),
         body: z.record(z.string(), z.any()).optional().describe("JSON body for POST"),
       },
-      annotations: cfg.readOnly ? { readOnlyHint: true, openWorldHint: false } : DESTRUCTIVE,
+      annotations: cfg.readOnly
+        ? { readOnlyHint: true, openWorldHint: false }
+        : // GETs are read-only, writes are confirmed per call below — the
+          // static annotation must not mark pure reads as destructive.
+          { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
       isWrite: (args) => args.method !== "GET",
     },
     async (args, extra) => {
-      const path = args.path.trim();
+      // Collapse duplicate slashes so "/admin//api-keys" can't dodge the
+      // blocked-prefix check below.
+      const path = args.path.trim().replace(/\/{2,}/g, "/");
       if (!/^\/admin\/[A-Za-z0-9_\-./]*$/.test(path) || path.split("/").some((segment) => segment === ".." || segment === ".")) {
         throw new Error(
           "path must start with /admin/ and contain only letters, digits, '-', '_', '.' and '/' (put parameters in 'query').",

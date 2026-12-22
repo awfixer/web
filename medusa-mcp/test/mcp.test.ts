@@ -3,8 +3,9 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { loadConfig, parseEnvText, PACKAGE_DIR, type MedusaConfig } from "../src/config.js";
-import { MedusaClient } from "../src/medusa.js";
+import { assertSafeApiPath, MedusaClient } from "../src/medusa.js";
 import { createServer } from "../src/server.js";
+import { ok } from "../src/tools/helpers.js";
 
 const MISSING_ENV_FILE = "/tmp/acwrest-medusa-mcp-test-missing.env";
 
@@ -356,6 +357,50 @@ function textOf(result: any): string {
   const text = content.find((item: any) => item.type === "text");
   return text?.text ?? "";
 }
+
+describe("output safety", () => {
+  test("truncation always leaves parseable JSON and keeps a marker + data", () => {
+    const payload = {
+      orders: Array.from({ length: 400 }, (_, index) => ({
+        id: `order_${index}`,
+        note: `line-${index} ${"x".repeat(300)} "quoted\" backslash\\`,
+        items: [{ sku: "TEE-M", totals: { total: 39.98 } }],
+      })),
+    };
+    const result = ok(payload);
+    const text = textOf(result);
+    expect(text.length).toBeLessThan(90_000);
+    const parsed = JSON.parse(text);
+    expect(parsed.truncated).toBe(true);
+    expect(parsed.dropped).toBeGreaterThan(0);
+    expect(parsed.data.orders[0].id).toBe("order_0");
+    expect(parsed.data.orders.length).toBeLessThan(400);
+  });
+
+  test("oversized payloads without a list still ship parseable JSON", () => {
+    const result = ok({ blob: "y".repeat(120_000) });
+    const parsed = JSON.parse(textOf(result));
+    expect(parsed.truncated).toBe(true);
+    expect(parsed.data).toBeUndefined();
+  });
+
+  test("paths cannot traverse to another endpoint", () => {
+    for (const bad of [
+      "https://example.com",
+      "//admin/api-keys",
+      "/admin/../users",
+      "/admin/orders/..",
+      "/admin/orders?expand=1",
+      "/admin/orders/x%20y",
+      "/admin/orders#a",
+    ]) {
+      expect(() => assertSafeApiPath(bad)).toThrow();
+    }
+    for (const good of ["/admin/orders", "/admin/orders/order_1", "/admin/mpn/templates", "/admin/products/prod_1/variants"]) {
+      expect(() => assertSafeApiPath(good)).not.toThrow();
+    }
+  });
+});
 
 describe("config", () => {
   test("parses quoted env lines and comments", () => {

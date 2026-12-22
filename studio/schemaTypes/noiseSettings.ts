@@ -28,6 +28,9 @@ export const noiseSettings = defineType({
       type: "text",
       rows: 2,
       initialValue: "Noise is for account members. Sign in to keep reading.",
+      // The server fallback only applies to nullish values; an emptied
+      // message would gate readers with a blank panel.
+      validation: (Rule) => Rule.required(),
     }),
     defineField({
       name: "sponsoredHeading",

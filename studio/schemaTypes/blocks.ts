@@ -87,6 +87,7 @@ export const imageBlock = defineType({
       name: "alt",
       type: "string",
       title: "Alt text",
+      validation: (Rule) => Rule.required(),
     }),
     defineField({
       name: "caption",

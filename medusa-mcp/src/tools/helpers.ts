@@ -9,7 +9,7 @@ import type {
   ServerRequest,
   ToolAnnotations,
 } from "@modelcontextprotocol/sdk/types.js";
-import { MedusaClient, MedusaError } from "../medusa.js";
+import { MedusaClient, MedusaError, SAFE_ID } from "../medusa.js";
 import type { MedusaConfig } from "../config.js";
 
 export type Extra = RequestHandlerExtra<ServerRequest, ServerNotification>;
@@ -24,14 +24,75 @@ const MAX_OUTPUT = 80_000;
 /** Nulls carry no information for the model – dropping them saves tokens on Medusa objects. */
 const dropNulls = (_key: string, value: unknown) => (value === null ? undefined : value);
 
+const TRUNCATION_NOTE =
+  "output truncated – narrow the filter or lower the limit";
+
+/** serialized length of a value, nulls dropped, same as ok() writes it */
+const measure = (value: unknown) => (JSON.stringify(value, dropNulls) ?? "null").length;
+
+/**
+ * Fits an oversized payload by dropping trailing items from the largest
+ * top-level array (lists are the usual offender). Truncating the string after
+ * JSON.stringify would emit unparseable text, so the cut happens on the data.
+ * A payload with no top-level array (e.g. one object with a huge string) is
+ * returned unshrunk; ok() then ships the marker without the data.
+ */
+function shrinkToFit(data: unknown, budget: number): { value: unknown; dropped: number } {
+  if (measure(data) <= budget) return { value: data, dropped: 0 };
+
+  const rootArray = Array.isArray(data) ? data : null;
+  const holder =
+    rootArray === null && data && typeof data === "object"
+      ? (Object.entries(data as Record<string, unknown>)
+          .filter((entry): entry is [string, unknown[]] => Array.isArray(entry[1]) && entry[1].length > 0)
+          .sort((a, b) => b[1].length - a[1].length)[0] ?? null)
+      : null;
+  const items: unknown[] | null = rootArray ?? (holder ? holder[1] : null);
+  if (!items || items.length === 0) return { value: data, dropped: 0 };
+
+  const serialized = (keep: number): string => {
+    if (rootArray) return JSON.stringify(items.slice(0, keep), dropNulls) ?? "null";
+    return (
+      JSON.stringify(
+        { ...(data as Record<string, unknown>), [holder![0]]: items.slice(0, keep) },
+        dropNulls,
+      ) ?? "null"
+    );
+  };
+
+  // Binary search the keep-count; keep ≥ 1 so one item always ships.
+  let low = 0;
+  let high = items.length;
+  while (low < high) {
+    const mid = Math.ceil((low + high) / 2);
+    if (serialized(mid).length <= budget) low = mid;
+    else high = mid - 1;
+  }
+  if (low === 0) return { value: data, dropped: items.length };
+  const value = rootArray
+    ? items.slice(0, low)
+    : { ...(data as Record<string, unknown>), [holder![0]]: items.slice(0, low) };
+  return { value, dropped: items.length - low };
+}
+
 export function ok(data: unknown, structured = false): CallToolResult {
+  let value: unknown = data;
+  let truncated = false;
   let text = JSON.stringify(data, dropNulls) ?? "null";
   if (text.length > MAX_OUTPUT) {
-    text = text.slice(0, MAX_OUTPUT) + "\n…(output truncated – narrow the filter or lower the limit)";
+    const shrunk = shrinkToFit(data, MAX_OUTPUT - 220);
+    value = shrunk.value;
+    truncated = shrunk.dropped > 0;
+    text = JSON.stringify(
+      truncated
+        ? { truncated: true, dropped: shrunk.dropped, note: TRUNCATION_NOTE, data: value }
+        : { truncated: true, note: TRUNCATION_NOTE },
+      dropNulls,
+    );
   }
   const result: CallToolResult = { content: [{ type: "text", text }] };
   if (structured && data && typeof data === "object" && !Array.isArray(data)) {
-    result.structuredContent = JSON.parse(JSON.stringify(data, dropNulls));
+    result.structuredContent = JSON.parse(JSON.stringify(value, dropNulls));
   }
   return result;
 }
@@ -285,12 +346,20 @@ export function createContext(server: McpServer, medusa: MedusaClient, cfg: Medu
   /** Resolves an order by ID (order_…) or by order number (display_id). */
   async function resolveOrderId(ref: string): Promise<string> {
     const value = ref.trim().replace(/^#/, "");
-    if (value.startsWith("order_")) return value;
+    if (value.startsWith("order_")) return requireSafeId(value);
     if (/^\d+$/.test(value)) {
       const res = await medusa.get("/admin/orders", { q: value, fields: "id,display_id", limit: 50 });
       const hit = (res.orders ?? []).find((order: any) => String(order.display_id) === value);
-      if (hit) return hit.id;
+      if (hit) return requireSafeId(hit.id);
       throw new Error(`Order #${value} not found`);
+    }
+    return requireSafeId(value);
+  }
+
+  /** Guards every id interpolated into a URL path (see SAFE_ID). */
+  function requireSafeId(value: string, label = "id"): string {
+    if (!SAFE_ID.test(value)) {
+      throw new Error(`Unsafe ${label}: ${JSON.stringify(value.slice(0, 60))}`);
     }
     return value;
   }
@@ -302,7 +371,7 @@ export function createContext(server: McpServer, medusa: MedusaClient, cfg: Medu
 
   /** The given location, or the store's only stock location. */
   async function resolveLocationId(locationId?: string): Promise<string> {
-    if (locationId) return locationId;
+    if (locationId) return requireSafeId(locationId, "location_id");
     const locations = await getStockLocations();
     if (locations.length !== 1) {
       throw new Error(
@@ -330,7 +399,7 @@ export function createContext(server: McpServer, medusa: MedusaClient, cfg: Medu
     const res = await medusa.get("/admin/product-variants", { q: sku, fields: "id,sku", limit: 50 });
     const hits = (res.variants ?? []).filter((variant: any) => variant.sku === sku);
     if (hits.length !== 1) throw new Error(`SKU ${sku}: found ${hits.length} variants, expected 1.`);
-    return hits[0].id;
+    return requireSafeId(hits[0].id);
   }
 
   /** Product tag values -> tag IDs, creating tags that do not exist yet. */
@@ -342,7 +411,7 @@ export function createContext(server: McpServer, medusa: MedusaClient, cfg: Medu
     for (const value of values) {
       let id = byValue.get(value);
       if (!id) id = (await medusa.post("/admin/product-tags", { value })).product_tag.id as string;
-      ids.push({ id });
+      ids.push({ id: requireSafeId(id) });
     }
     return ids;
   }
@@ -359,6 +428,7 @@ export function createContext(server: McpServer, medusa: MedusaClient, cfg: Medu
     resolveRegionId,
     variantIdBySku,
     resolveTagIds,
+    requireSafeId,
   };
 }
 

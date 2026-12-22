@@ -34,13 +34,19 @@ export const page = defineType({
       title: "Last updated",
       type: "datetime",
       initialValue: () => new Date().toISOString(),
+      validation: (Rule) => Rule.required(),
     }),
     defineField({
       name: "coverImage",
       type: "image",
       options: { hotspot: true },
       fields: [
-        defineField({ name: "alt", type: "string", title: "Alt text" }),
+        defineField({
+          name: "alt",
+          type: "string",
+          title: "Alt text",
+          validation: (Rule) => Rule.required(),
+        }),
         defineField({ name: "caption", type: "string" }),
       ],
     }),

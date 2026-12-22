@@ -457,11 +457,12 @@ export function registerOrderTools(ctx: ToolContext) {
       title: "Mark order as paid",
       description:
         "Records a manual payment (e.g. a received bank transfer or cash on delivery) for the order's unpaid payment collection. " +
-        "Orders without one (e.g. converted draft orders) get a payment collection for the outstanding amount first.",
+        "Orders without one (e.g. converted draft orders) get a payment collection for the outstanding amount first. " +
+        "Asks for confirmation: this moves money.",
       inputSchema: { order: z.string().describe("Order ID or order number") },
-      annotations: UPDATE,
+      annotations: DESTRUCTIVE,
     },
-    async (args) => {
+    async (args, extra) => {
       const id = await resolveOrderId(args.order);
       const { order, collections } = await loadPayments(id);
       let unpaid = collections.filter((collection) =>
@@ -478,6 +479,11 @@ export function registerOrderTools(ctx: ToolContext) {
             `Nothing to pay – no unpaid payment collection and no outstanding amount (statuses: ${collections.map((collection) => collection.status).join(", ") || "none"}).`,
           );
         }
+      }
+      // Like capture/refund: this moves money, so it asks first.
+      await confirm(extra, `Mark order ${args.order} as paid${!unpaid.length ? ` (creates a payment collection for the outstanding amount)` : ""}?`);
+      if (!unpaid.length) {
+        const outstanding = Number(order.summary?.pending_difference ?? 0);
         const collection = (await medusa.post("/admin/payment-collections", { order_id: id, amount: outstanding }))
           .payment_collection;
         unpaid = [collection];
