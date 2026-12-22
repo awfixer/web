@@ -2,8 +2,7 @@ import { Show, createSignal, onSettled } from "solid-js";
 import { useQuery, useQueryClient } from "@tanstack/solid-query";
 
 import { authClient } from "../lib/auth-client";
-import { dashHref, loginHref } from "../lib/hosts";
-import { safeRedirectTarget } from "../lib/mfa";
+import { authRedirectTarget, dashHref, loginHref } from "../lib/hosts";
 import { accountQuery } from "../lib/queries";
 import { currentHostname } from "../lib/runtime-url";
 import { captureException } from "../lib/sentry-client";
@@ -31,9 +30,18 @@ export default function MfaPage(props: {
   const [status, setStatus] = createSignal<string | null>(null);
   const isStepUp = () => props.stepup === "1";
 
+  function isMfaRedirect(target: string): boolean {
+    if (target.startsWith("/mfa")) return true;
+    try {
+      return new URL(target).pathname.startsWith("/mfa");
+    } catch {
+      return false;
+    }
+  }
+
   const target = () => {
-    const safe = safeRedirectTarget(props.redirect);
-    if (safe && !safe.startsWith("/mfa")) return safe;
+    const safe = authRedirectTarget(props.redirect, currentHostname());
+    if (safe && !isMfaRedirect(safe)) return safe;
     const path = dashHref("/", currentHostname());
     return typeof window !== "undefined"
       ? new URL(path, window.location.origin).toString()
@@ -133,9 +141,9 @@ export default function MfaPage(props: {
     setResending(true);
     setError(null);
     setStatus(null);
-    const redirect = safeRedirectTarget(props.redirect);
+    const redirect = authRedirectTarget(props.redirect, currentHostname());
     const callbackURL =
-      redirect && !redirect.startsWith("/mfa")
+      redirect && !isMfaRedirect(redirect)
         ? `/mfa?verified=1&redirect=${encodeURIComponent(redirect)}`
         : "/mfa?verified=1";
     try {

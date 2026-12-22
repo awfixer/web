@@ -14,17 +14,21 @@ export default {
     return solidHandler.fetch(request);
   },
   async scheduled(controller: ScheduledController): Promise<void> {
-    // The minute schedule is best-effort; Cloudflare's every-minute cron has
-    // been unreliable, so the 5-minute auth cron also polls support replies.
-    const support = await runSupportEmailPoll(
-      new Date(controller.scheduledTime),
-    );
-    console.log("[support-email]", {
-      cron: controller.cron,
-      fetched: support.fetched,
-      stored: support.stored,
-      skipped: support.skipped,
-    });
+    // Each scheduled task is isolated so one failing task can never stop the
+    // others (a thrown Resend poll must not disable auth maintenance, and
+    // vice versa). Both are retried by the next cron run.
+    await runSupportEmailPoll(new Date(controller.scheduledTime))
+      .then((result) => {
+        console.log("[support-email]", {
+          cron: controller.cron,
+          fetched: result.fetched,
+          stored: result.stored,
+          skipped: result.skipped,
+        });
+      })
+      .catch((error) => {
+        console.error("[support-email] poll failed", error);
+      });
     if (controller.cron === "* * * * *") return;
     const result = await runAuthMaintenance(new Date(controller.scheduledTime));
     console.log("[auth-maintenance]", {

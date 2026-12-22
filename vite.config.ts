@@ -223,6 +223,9 @@ export default defineConfig(({ mode }) => {
             name: "client",
             environment: "jsdom",
             include: ["src/**/*.test.tsx", "src/lib/**/*.test.ts"],
+            // Note: pool "vmThreads" was tried to reuse one jsdom per worker,
+            // but it leaks globals between files (hibp's fetch stubs get
+            // clobbered) — keep the default isolated pool.
           },
         },
         {

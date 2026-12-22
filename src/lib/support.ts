@@ -5,6 +5,7 @@ import { supportInboxEmails } from "../server/support-config";
 import { runSupportEmailPoll } from "../server/support-inbound";
 import { sendSupportTicketEmail } from "./email";
 import {
+  countRecentSupportReplies,
   countSupportTickets,
   findSupportTicketForUser,
   insertSupportReply,
@@ -20,6 +21,9 @@ import {
 import type { SupportMutationResult } from "./support-types";
 
 const MAX_TICKETS_PER_ACCOUNT = 100;
+// Signed-in accounts can only notify the owner inbox so many times a day;
+// the cap is checked before both the message insert and the email send.
+const MAX_REPLIES_PER_ACCOUNT_PER_DAY = 50;
 // The cron polls every minute; on-demand reads only need to catch up
 // occasionally, so one isolate doesn't hit Resend on every /support render.
 const POLL_INTERVAL_MS = 15_000;
@@ -115,6 +119,14 @@ export async function replyToSupportTicket(input: {
   const ticket = await findSupportTicketForUser(ticketId, account.id);
   if (!ticket) {
     throw new Error("That ticket was not found.");
+  }
+
+  const dayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
+  const recentReplies = await countRecentSupportReplies(account.id, dayAgo);
+  if (recentReplies >= MAX_REPLIES_PER_ACCOUNT_PER_DAY) {
+    throw new Error(
+      "You have reached the daily reply limit. Please wait a day before replying again.",
+    );
   }
 
   const messageId = crypto.randomUUID();

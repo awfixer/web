@@ -89,7 +89,9 @@ you want to adapt it. Licensed under [MIT](./LICENSE).
   `/things`, `/places*`, `/credits`, `/pages/*`, static assets, auth/webhook
   APIs, and `/_server`. Everything else (`/cart`, `/support`, `/users*`)
   requires an MFA-verified Better Auth session and redirects to
-  `accounts.acw.rest/login?redirect=<url>`.
+  `accounts.acw.rest/login?redirect=<url>`. Relative post-auth targets resolve
+  to the site origin in production; sign-in from the root has no redirect
+  target and lands on the dashboard instead.
 - **`accounts.acw.rest`** — auth only: `/login`, `/signup`, `/mfa` (email
   verification, passkey setup/challenge, and the step-up passkey check),
   `/device`, `/one-time-token`. Minimal acw shell (`AuthChrome`). Old

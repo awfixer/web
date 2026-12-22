@@ -11,6 +11,8 @@ const shopDb = drizzle(neon(env.DATABASE_URL), {
   schema: { accountCart },
 });
 
+export type AccountCartRow = typeof accountCart.$inferSelect;
+
 export async function findAccountCart(userId: string) {
   const rows = await shopDb
     .select()
@@ -28,14 +30,10 @@ export async function upsertAccountCart(
   await shopDb
     .insert(accountCart)
     .values({ userId, medusaCartId, medusaCustomerId })
-    .onConflictDoUpdate({
-      target: accountCart.userId,
-      set: {
-        medusaCartId,
-        ...(medusaCustomerId ? { medusaCustomerId } : {}),
-        updatedAt: new Date(),
-      },
-    });
+    // Only caller is fresh-cart creation, and the first cart wins: if another
+    // isolate provisioned a cart between our read and this write, keep its
+    // row instead of silently swapping carts out from under it.
+    .onConflictDoNothing({ target: accountCart.userId });
 }
 
 export async function deleteAccountCart(userId: string) {

@@ -5,6 +5,7 @@ import Medusa, { FetchError } from "@medusajs/js-sdk";
 import type { HttpTypes } from "@medusajs/types";
 import { env } from "virtual:solid-env/server";
 
+import { hmacSha256Hex } from "./hmac";
 import type { Account } from "../server/account";
 import type {
   AccountAddress,
@@ -27,6 +28,7 @@ import {
   deleteAccountCart,
   findAccountCart,
   upsertAccountCart,
+  type AccountCartRow,
 } from "./shop-db";
 import type {
   CartLine,
@@ -43,6 +45,9 @@ const PRODUCT_FIELDS =
   "+metadata,+variants.calculated_price,+variants.inventory_quantity,*variants,*variants.options,*images,*options,*categories";
 const CART_FIELDS =
   "+items.*,+items.variant.*,+items.variant.product.*,+shipping_methods.*";
+// Storefront SDK calls are time-boxed so a stalled backend fails fast
+// instead of hanging the request.
+const MEDUSA_TIMEOUT_MS = 10_000;
 
 interface MedusaConfig {
   baseUrl: string;
@@ -83,7 +88,7 @@ function requireMedusaConfig(): MedusaConfig {
 }
 
 function createSdk(config: MedusaConfig): Medusa {
-  return new Medusa({
+  const sdk = new Medusa({
     baseUrl: config.baseUrl,
     publishableKey: config.publishableKey,
     ...(config.accessClientId && config.accessClientSecret
@@ -100,6 +105,19 @@ function createSdk(config: MedusaConfig): Medusa {
       jwtTokenStorageMethod: "memory",
     },
   });
+  // The SDK config has no fetch hook, so wrap the (public) client fetch so
+  // every storefront call is time-boxed: a stalled Medusa backend must not
+  // hang /llms.txt, shop pages, or cart operations on a runtime where fetch
+  // has no default timeout. The signed account fetch below sets its own.
+  const innerFetch = sdk.client.fetch_.bind(sdk.client);
+  sdk.client.fetch_ = (input, init) =>
+    innerFetch(input, {
+      ...init,
+      signal: init?.signal
+        ? AbortSignal.any([init.signal, AbortSignal.timeout(MEDUSA_TIMEOUT_MS)])
+        : AbortSignal.timeout(MEDUSA_TIMEOUT_MS),
+    });
+  return sdk;
 }
 
 function isNotFound(error: unknown): boolean {
@@ -390,24 +408,19 @@ export async function searchShopProducts(input: {
 
 async function deriveCustomerPassword(account: Account): Promise<string> {
   const secret = env.MEDUSA_CUSTOMER_SECRET ?? env.BETTER_AUTH_SECRET;
-  const encoder = new TextEncoder();
-  const key = await crypto.subtle.importKey(
-    "raw",
-    encoder.encode(secret),
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["sign"],
+  const signature = await hmacSha256Hex(
+    secret,
+    `medusa-customer:v1:${account.id}`,
   );
-  const signature = await crypto.subtle.sign(
-    "HMAC",
-    key,
-    encoder.encode(`medusa-customer:v1:${account.id}`),
-  );
-  let binary = "";
-  for (const byte of new Uint8Array(signature)) {
-    binary += String.fromCharCode(byte);
-  }
-  const token = btoa(binary)
+  const token = btoa(
+    Array.from(
+      { length: signature.length / 2 },
+      (_, index) =>
+        String.fromCharCode(
+          Number.parseInt(signature.slice(index * 2, index * 2 + 2), 16),
+        ),
+    ).join(""),
+  )
     .replaceAll("+", "-")
     .replaceAll("/", "_")
     .replace(/=+$/, "");
@@ -538,10 +551,10 @@ async function accountCustomerContext(
   return { config: resolved, customerId };
 }
 
-async function ensureAccountCart(account: Account, config: MedusaConfig) {
-  const existing = await findAccountCart(account.id);
-  if (existing) return existing;
-
+async function ensureAccountCartUncached(
+  account: Account,
+  config: MedusaConfig,
+) {
   const { sdk, customerId } = await provisionCustomerSdk(account, config);
   const region = await getDefaultRegion(sdk);
   const { cart } = await sdk.store.cart.create({ region_id: region.id });
@@ -550,6 +563,29 @@ async function ensureAccountCart(account: Account, config: MedusaConfig) {
   const created = await findAccountCart(account.id);
   if (!created) throw new Error("Could not save the account cart.");
   return created;
+}
+
+// Concurrent cart operations for a brand-new account would otherwise each
+// pass the findAccountCart check and create two Medusa carts (the second
+// upsert wins and the other cart's items vanish). Share one in-flight
+// promise per account, mirroring provisionCustomerSdk.
+const ensureCartInFlight = new Map<string, Promise<AccountCartRow>>();
+
+async function ensureAccountCart(account: Account, config: MedusaConfig) {
+  const existing = await findAccountCart(account.id);
+  if (existing) return existing;
+
+  const pending = ensureCartInFlight.get(account.id);
+  if (pending) return pending;
+  const promise = ensureAccountCartUncached(account, config);
+  ensureCartInFlight.set(account.id, promise);
+  try {
+    return await promise;
+  } finally {
+    if (ensureCartInFlight.get(account.id) === promise) {
+      ensureCartInFlight.delete(account.id);
+    }
+  }
 }
 
 async function retrieveAccountCart(
@@ -710,37 +746,6 @@ function isoOrNull(value: unknown): string | null {
   return Number.isNaN(date.getTime()) ? null : date.toISOString();
 }
 
-function bytesToHex(bytes: ArrayBuffer): string {
-  let hex = "";
-  for (const byte of new Uint8Array(bytes)) {
-    hex += byte.toString(16).padStart(2, "0");
-  }
-  return hex;
-}
-
-async function accountRequestSignature(
-  secret: string,
-  timestamp: string,
-  path: string,
-  accountId: string,
-  email: string,
-): Promise<string> {
-  const encoder = new TextEncoder();
-  const key = await crypto.subtle.importKey(
-    "raw",
-    encoder.encode(secret),
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["sign"],
-  );
-  const signature = await crypto.subtle.sign(
-    "HMAC",
-    key,
-    encoder.encode(`${timestamp}\n${path}\n${accountId}\n${email}`),
-  );
-  return bytesToHex(signature);
-}
-
 async function requestAccountResource<T>(
   config: MedusaConfig,
   path: AccountEndpoint,
@@ -753,12 +758,9 @@ async function requestAccountResource<T>(
   }
 
   const timestamp = Math.floor(Date.now() / 1000).toString();
-  const signature = await accountRequestSignature(
+  const signature = await hmacSha256Hex(
     secret,
-    timestamp,
-    path,
-    account.id,
-    account.email,
+    `${timestamp}\n${path}\n${account.id}\n${account.email}`,
   );
   const headers: Record<string, string> = {
     accept: "application/json",
@@ -1304,7 +1306,10 @@ function mapPaymentMethodsResponse(
 }
 
 function paymentMethodsUnavailable(error: string): AccountPaymentMethodsView {
-  return { configured: true, enabled: true, paymentMethods: [], error };
+  // `enabled` means "Stripe is configured server-side", which is unknown when
+  // the read failed — report disabled so the add-method controls don't offer
+  // a flow that may not exist.
+  return { configured: true, enabled: false, paymentMethods: [], error };
 }
 
 export async function loadAccountPaymentMethods(

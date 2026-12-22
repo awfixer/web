@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 
 import {
   accountsHref,
+  authRedirectTarget,
   dashHref,
   dashInternalToPublic,
   dashPublicToInternal,
@@ -14,6 +15,7 @@ import {
   mfaHref,
   retiredHostRedirect,
   safeRedirectTarget,
+  signupHref,
   siteHref,
   siteRedirectUrl,
   surfaceForHost,
@@ -159,6 +161,12 @@ describe("cross-host hrefs", () => {
     expect(loginHref("https://dash.acw.rest/orders", "acw.rest")).toBe(
       "https://accounts.acw.rest/login?redirect=https%3A%2F%2Fdash.acw.rest%2Forders",
     );
+    expect(loginHref("/noise/secret", "acw.rest")).toBe(
+      "https://accounts.acw.rest/login?redirect=https%3A%2F%2Facw.rest%2Fnoise%2Fsecret",
+    );
+    expect(signupHref("/noise/secret?ref=post", "acw.rest")).toBe(
+      "https://accounts.acw.rest/signup?redirect=https%3A%2F%2Facw.rest%2Fnoise%2Fsecret%3Fref%3Dpost",
+    );
     expect(
       mfaHref(
         { stepup: true, redirect: "https://dash.acw.rest/" },
@@ -166,6 +174,25 @@ describe("cross-host hrefs", () => {
       ),
     ).toBe(
       "https://accounts.acw.rest/mfa?redirect=https%3A%2F%2Fdash.acw.rest%2F&stepup=1",
+    );
+    expect(mfaHref({ redirect: "/support" }, "acw.rest")).toBe(
+      "https://accounts.acw.rest/mfa?redirect=https%3A%2F%2Facw.rest%2Fsupport",
+    );
+  });
+
+  test("relative post-auth targets resolve to the site host in production", () => {
+    expect(authRedirectTarget("/noise/secret", "accounts.acw.rest")).toBe(
+      "https://acw.rest/noise/secret",
+    );
+    expect(authRedirectTarget("/support?ticket=1", "accounts.acw.rest")).toBe(
+      "https://acw.rest/support?ticket=1",
+    );
+    expect(authRedirectTarget("/cart", "localhost")).toBe("/cart");
+    expect(
+      authRedirectTarget("https://dash.acw.rest/orders", "accounts.acw.rest"),
+    ).toBe("https://dash.acw.rest/orders");
+    expect(authRedirectTarget("https://evil.example/", "acw.rest")).toBe(
+      undefined,
     );
   });
 

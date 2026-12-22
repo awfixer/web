@@ -165,10 +165,15 @@ export const getBotDashboard = GET(async (): Promise<BotDashboard> => {
   const account = await requireStepUpAccount();
   const discordId = await linkedDiscordId(account.id);
 
+  // The status call and (when linked) the user call are independent — start
+  // both now so the snapshot waits on one bot round-trip, not two.
+  const userResultPromise = discordId
+    ? botApi(`/api/bot/users/${encodeURIComponent(discordId)}`, { discordId })
+    : null;
   const statusResult = await botApi("/api/bot/status");
   const status = statusResult.ok ? mapStatus(statusResult.data) : null;
 
-  if (!discordId) {
+  if (!discordId || !userResultPromise) {
     return {
       configured: statusResult.ok,
       status,
@@ -185,10 +190,7 @@ export const getBotDashboard = GET(async (): Promise<BotDashboard> => {
     };
   }
 
-  const userResult = await botApi(
-    `/api/bot/users/${encodeURIComponent(discordId)}`,
-    { discordId },
-  );
+  const userResult = await userResultPromise;
   if (!userResult.ok) {
     return {
       configured: statusResult.ok,

@@ -29,28 +29,7 @@ export async function linkedDiscordId(userId: string): Promise<string | null> {
   }
 }
 
-function hex(buffer: ArrayBuffer): string {
-  return Array.from(new Uint8Array(buffer))
-    .map((byte) => byte.toString(16).padStart(2, "0"))
-    .join("");
-}
-
-async function hmacHex(secret: string, message: string): Promise<string> {
-  const encoder = new TextEncoder();
-  const key = await crypto.subtle.importKey(
-    "raw",
-    encoder.encode(secret),
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["sign"],
-  );
-  const signature = await crypto.subtle.sign(
-    "HMAC",
-    key,
-    encoder.encode(message),
-  );
-  return hex(signature);
-}
+import { hmacSha256Hex } from "../lib/hmac";
 
 export interface BotApiResult {
   ok: boolean;
@@ -89,7 +68,7 @@ export async function botApi(
   const method = options.method ?? "GET";
   const discordId = options.discordId ?? "";
   const timestamp = Math.floor(Date.now() / 1000).toString();
-  const signature = await hmacHex(
+  const signature = await hmacSha256Hex(
     secret,
     `${timestamp}\n${method}\n${path}\n${discordId}`,
   );

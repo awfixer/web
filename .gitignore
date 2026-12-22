@@ -43,3 +43,6 @@ Thumbs.db
 
 # Audit output
 audit-results/
+
+# Incremental typecheck caches
+*.tsbuildinfo

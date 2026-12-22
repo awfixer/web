@@ -30,6 +30,7 @@ let sentry: SentryModule | null = null;
 let options: SentryClientOptions | null = null;
 let loading: Promise<void> | null = null;
 let listenersInstalled = false;
+let retryListenerInstalled = false;
 let pendingUser: SentryUser | undefined;
 let userWasSet = false;
 const pendingCaptures: PendingCapture[] = [];
@@ -89,9 +90,23 @@ async function loadSentry(): Promise<void> {
       sentry = Sentry;
       flushPending(Sentry);
     })
-    .catch(() => {
-      // Never let telemetry loading affect the app; retry on the next trigger.
+    .catch((error) => {
+      // Never let telemetry loading affect the app. The first trigger already
+      // removed its listeners, so re-arm one to retry on the next
+      // interaction; pending captures stay queued until a load succeeds.
       loading = null;
+      console.warn("[sentry] browser SDK failed to load, will retry", error);
+      if (typeof window !== "undefined" && !retryListenerInstalled) {
+        retryListenerInstalled = true;
+        window.addEventListener(
+          "pointerdown",
+          () => {
+            retryListenerInstalled = false;
+            void loadSentry();
+          },
+          { once: true, passive: true },
+        );
+      }
     });
 
   return loading;

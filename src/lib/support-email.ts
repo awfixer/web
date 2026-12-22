@@ -121,6 +121,9 @@ export function buildSupportReplyAddress(
   token: string,
   domain: string,
 ): string {
+  // Defensive normalization: callers may pass a raw env value ("@domain").
+  // supportReplyDomain() already normalizes; this keeps the lib function
+  // correct on its own.
   const cleanDomain = domain.trim().replace(/^@+/, "").toLowerCase();
   return `ticket+${token.toLowerCase()}@${cleanDomain}`;
 }

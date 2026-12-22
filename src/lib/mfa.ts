@@ -69,7 +69,7 @@ export function accountIsMfaVerified(input: {
   );
 }
 
-export { safeRedirectTarget } from "./hosts";
+export { authRedirectTarget, safeRedirectTarget } from "./hosts";
 
 /**
  * How long a fresh passkey assertion unlocks accounts.acw.rest and

@@ -253,21 +253,39 @@ function redirectPagesToShop(request: Request): Response | undefined {
 // Generate /llms.txt on demand from the same catalog that renders /index.
 // The shop catalog lives in Medusa, so product entries are included when the
 // backend is reachable and omitted when it is not.
+//
+// Every /llms.txt request otherwise re-runs two sequential Medusa fetches
+// (region + product list); the browser max-age doesn't help Worker isolates
+// or crawlers, so the isolate keeps a short-lived copy of the last catalog.
+const CATALOG_CACHE_TTL_MS = 120_000;
+let cachedCatalog: { at: number; products: ShopProduct[] } | null = null;
+
+async function siteIndexProducts(): Promise<ShopProduct[]> {
+  const now = Date.now();
+  if (cachedCatalog && now - cachedCatalog.at < CATALOG_CACHE_TTL_MS) {
+    return cachedCatalog.products;
+  }
+  try {
+    const catalog = await loadShopCatalog();
+    const products =
+      catalog.configured && !catalog.error ? catalog.products : [];
+    cachedCatalog = { at: now, products };
+    return products;
+  } catch {
+    // Keep the static index available even if the shop backend is down; keep
+    // serving the last good list until the TTL expires, then drop it.
+    if (cachedCatalog) return cachedCatalog.products;
+    return [];
+  }
+}
+
 async function serveLlmsTxt(request: Request): Promise<Response | undefined> {
   if (request.method !== "GET" && request.method !== "HEAD") return undefined;
   const url = new URL(request.url);
   if (surfaceForHost(url.hostname) !== "site") return undefined;
   if (url.pathname !== "/llms.txt") return undefined;
 
-  let products: ShopProduct[] = [];
-  try {
-    const catalog = await loadShopCatalog();
-    products = catalog.configured && !catalog.error ? catalog.products : [];
-  } catch {
-    // Keep the static index available even if the shop backend is down.
-  }
-
-  const body = renderLlmsTxt(url.origin, buildSiteIndex(products));
+  const body = renderLlmsTxt(url.origin, buildSiteIndex(await siteIndexProducts()));
   return new Response(request.method === "HEAD" ? null : body, {
     headers: {
       "content-type": "text/plain; charset=utf-8",

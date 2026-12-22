@@ -10,7 +10,7 @@ import { reload } from "@solidjs/web";
 import { GET } from "@solidjs/web/server-functions";
 
 import { findUser, listUsers, updateUser } from "../server/db";
-import { clearSession, getSession, setSession } from "../server/session";
+import { getSession } from "../server/session";
 
 // Reads are marked GET: without it, every server-function call is a POST,
 // and while a single-flight consumer is subscribed (src/App.tsx) the client
@@ -28,35 +28,14 @@ export const getUser = GET(async (id: string) => {
   return findUser(id) ?? { name: "Unknown", title: "No such user" };
 });
 
-// The session read: who is signed in. The cookie writes in login/logout
-// ride the outgoing response (see src/server/session.ts).
+// The session read: who is signed in. (The demo session cookie is only used
+// to gate renameUser; the real auth session lives in Better Auth.)
 export const getCurrentUser = GET(async () => {
   "use server";
   const userId = (await getSession())?.userId;
   const user = userId ? findUser(userId) : undefined;
   return user ? { id: userId!, ...user } : null;
 });
-
-// Mutations declare what they invalidate: `reload({ revalidate: key })`
-// stamps the key on the response (Solid's X-Revalidate header), and the
-// flight machinery scopes its work to it — the collection skips data the
-// caller already holds that no key names, re-executes declared queries the
-// loaders don't own (the session, on login/logout), and the client sweeps
-// whatever a key matches beyond the shipped payload. A mutation that
-// declares nothing keeps the unscoped behavior: rerun the page's loaders,
-// ship everything they produce.
-export async function login(id: string) {
-  "use server";
-  if (!findUser(id)) throw new Error(`No user "${id}"`);
-  await setSession({ userId: id });
-  return reload({ revalidate: "current-user" });
-}
-
-export async function logout() {
-  "use server";
-  await clearSession();
-  return reload({ revalidate: "current-user" });
-}
 
 export async function renameUser(input: { id: string; name: string }) {
   "use server";

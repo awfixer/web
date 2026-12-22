@@ -1,6 +1,7 @@
 import { GET } from "@solidjs/web/server-functions";
 
 import { requireAccount } from "../server/account";
+import { inputString } from "./inputs";
 import {
   addAccountCartItem,
   loadCartForAccount,
@@ -23,9 +24,9 @@ export const getShopCatalog = GET(async (): Promise<ShopCatalog> => {
 });
 
 export const getShopProduct = GET(
-  async (handle: string): Promise<ShopProductResult> => {
+  async (handle: unknown): Promise<ShopProductResult> => {
     "use server";
-    return loadShopProduct(handle);
+    return loadShopProduct(inputString(handle));
   },
 );
 
@@ -54,7 +55,11 @@ export async function addToCart(input: {
 }): Promise<CartView> {
   "use server";
   const account = await requireAccount();
-  return addAccountCartItem(account, input.variantId, input.quantity);
+  return addAccountCartItem(
+    account,
+    inputString(input?.variantId),
+    input?.quantity,
+  );
 }
 
 export async function updateCartItem(input: {
@@ -63,11 +68,15 @@ export async function updateCartItem(input: {
 }): Promise<CartView> {
   "use server";
   const account = await requireAccount();
-  return updateAccountCartItem(account, input.itemId, input.quantity);
+  return updateAccountCartItem(
+    account,
+    inputString(input?.itemId),
+    input?.quantity,
+  );
 }
 
 export async function removeCartItem(itemId: string): Promise<CartView> {
   "use server";
   const account = await requireAccount();
-  return removeAccountCartItem(account, itemId);
+  return removeAccountCartItem(account, inputString(itemId));
 }

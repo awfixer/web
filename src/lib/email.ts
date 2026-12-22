@@ -134,6 +134,11 @@ function supportEmailShell(options: {
 </html>`;
 }
 
+// Sends sit on live request paths (Better Auth callbacks, support actions) on
+// a runtime where fetch has no default timeout; a stalled Resend call must not
+// hang sign-up or support requests. A timeout counts as a failed send.
+const SEND_TIMEOUT_MS = 10_000;
+
 async function sendEmail(options: {
   to: string;
   subject: string;
@@ -142,30 +147,45 @@ async function sendEmail(options: {
   idempotencyKey: string;
   replyTo?: string;
 }): Promise<boolean> {
-  const { error } = await resend.emails.send(
-    {
-      from: env.EMAIL_FROM,
-      to: [options.to],
-      subject: options.subject,
-      html: options.html,
-      text: options.text,
-      ...(options.replyTo ? { replyTo: options.replyTo } : {}),
-    },
-    { idempotencyKey: options.idempotencyKey },
-  );
+  try {
+    const { error } = await resend.emails.send(
+      {
+        from: env.EMAIL_FROM,
+        to: [options.to],
+        subject: options.subject,
+        html: options.html,
+        text: options.text,
+        ...(options.replyTo ? { replyTo: options.replyTo } : {}),
+      },
+      {
+        idempotencyKey: options.idempotencyKey,
+        signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
+      },
+    );
 
-  if (error) {
+    if (error) {
+      Sentry.captureException(error, {
+        tags: { area: "email", operation: "resend.send" },
+        extra: { idempotencyKey: options.idempotencyKey },
+      });
+      console.error("[email] Resend send failed", {
+        idempotencyKey: options.idempotencyKey,
+        message: error.message,
+      });
+      return false;
+    }
+    return true;
+  } catch (error) {
     Sentry.captureException(error, {
       tags: { area: "email", operation: "resend.send" },
       extra: { idempotencyKey: options.idempotencyKey },
     });
-    console.error("[email] Resend send failed", {
+    console.error("[email] Resend send threw", {
       idempotencyKey: options.idempotencyKey,
-      message: error.message,
+      message: error instanceof Error ? error.message : String(error),
     });
     return false;
   }
-  return true;
 }
 
 export async function sendVerificationEmail(options: {

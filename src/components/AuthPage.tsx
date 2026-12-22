@@ -2,10 +2,9 @@ import { For, Show, createMemo, createSignal, onSettled } from "solid-js";
 import { useQueryClient } from "@tanstack/solid-query";
 
 import { authClient } from "../lib/auth-client";
-import { dashHref, siteHref } from "../lib/hosts";
+import { authRedirectTarget, dashHref, siteHref } from "../lib/hosts";
 import { checkPasswordBreached } from "../lib/hibp";
 import { captureException, setSentryUser } from "../lib/sentry-client";
-import { safeRedirectTarget } from "../lib/mfa";
 import { navItems } from "../lib/nav";
 import { currentHostname } from "../lib/runtime-url";
 import TurnstileWidget from "./TurnstileWidget";
@@ -168,7 +167,8 @@ function SignupSuccess(props: { email: string; redirect?: string }) {
 export default function AuthPage(props: { mode: AuthMode; redirect?: string }) {
   const queryClient = useQueryClient();
   const isSignup = createMemo(() => props.mode === "signup");
-  const redirectTarget = () => safeRedirectTarget(props.redirect);
+  const redirectTarget = () =>
+    authRedirectTarget(props.redirect, currentHostname());
   const [pending, setPending] = createSignal(false);
   const [error, setError] = createSignal<string | null>(null);
   const [signupEmail, setSignupEmail] = createSignal<string | null>(null);

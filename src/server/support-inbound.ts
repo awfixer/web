@@ -160,6 +160,14 @@ function isSupportReplyRecipient(recipient: string): boolean {
   return ticketTokenFromRecipients([recipient], domain) !== null;
 }
 
+// One run fetches bodies for at most this many candidates; the rest stay for
+// the next run (the minute cron catches up, and on-demand polls are bounded
+// so a /support render never waits on a week of mail).
+const POLL_FETCH_LIMIT = 10;
+// Wall-clock budget for a single poll so callers (cron or /support read)
+// always return promptly even if Resend is slow.
+const POLL_BUDGET_MS = 12_000;
+
 /**
  * Poll Resend's Receiving API for owner replies. The Resend plan's webhook
  * endpoint limit may be full, so the Worker's one-minute cron is the primary
@@ -191,31 +199,45 @@ export async function runSupportEmailPoll(
   const existing = await existingSupportEmailIds(
     candidates.map((email) => email.id),
   );
+  const deadline = Date.now() + POLL_BUDGET_MS;
+  let fetchedCount = 0;
 
   for (const candidate of candidates) {
+    if (fetchedCount >= POLL_FETCH_LIMIT || Date.now() > deadline) break;
     if (existing.has(candidate.id)) {
       result.skipped += 1;
       continue;
     }
-    const fetched = await receivingResend.emails.receiving.get(candidate.id);
-    if (fetched.error || !fetched.data) {
-      Sentry.captureException(
-        fetched.error ??
-          new Error("Resend receiving get returned no data."),
-        {
-          tags: { area: "support", operation: "pollGet" },
-          extra: { emailId: candidate.id },
-        },
+    // One bad candidate (network hiccup, DB error, malformed mail) must not
+    // abort the rest of the batch or reject the whole poll; the next run
+    // re-fetches anything not stored yet.
+    try {
+      const fetched = await receivingResend.emails.receiving.get(candidate.id);
+      if (fetched.error || !fetched.data) {
+        Sentry.captureException(
+          fetched.error ??
+            new Error("Resend receiving get returned no data."),
+          {
+            tags: { area: "support", operation: "pollGet" },
+            extra: { emailId: candidate.id },
+          },
+        );
+        continue;
+      }
+      result.fetched += 1;
+      fetchedCount += 1;
+      const ingested = await ingestSupportInboundEmail(
+        fetched.data,
+        candidate.id,
       );
-      continue;
+      if (ingested.stored) result.stored += 1;
+      else result.skipped += 1;
+    } catch (error) {
+      Sentry.captureException(error, {
+        tags: { area: "support", operation: "pollCandidate" },
+        extra: { emailId: candidate.id },
+      });
     }
-    result.fetched += 1;
-    const ingested = await ingestSupportInboundEmail(
-      fetched.data,
-      candidate.id,
-    );
-    if (ingested.stored) result.stored += 1;
-    else result.skipped += 1;
   }
   return result;
 }

@@ -1,7 +1,7 @@
 import "server-only";
 
 import { neon } from "@neondatabase/serverless";
-import { and, asc, count, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, inArray } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/neon-http";
 import { env } from "virtual:solid-env/server";
 
@@ -111,23 +111,27 @@ export async function insertSupportTicket(input: {
   now?: Date;
 }): Promise<void> {
   const now = input.now ?? new Date();
-  await supportDb.insert(supportTicket).values({
-    id: input.id,
-    ref: input.ref,
-    userId: input.userId,
-    replyToken: input.replyToken,
-    subject: input.subject,
-    createdAt: now,
-    updatedAt: now,
-  });
-  await supportDb.insert(supportMessage).values({
-    id: input.messageId,
-    ticketId: input.id,
-    direction: "user",
-    source: "web",
-    body: input.body,
-    createdAt: now,
-  });
+  // One Neon HTTP batch = one transaction: the ticket row and its opening
+  // message are stored together or not at all (no empty-thread tickets).
+  await supportDb.batch([
+    supportDb.insert(supportTicket).values({
+      id: input.id,
+      ref: input.ref,
+      userId: input.userId,
+      replyToken: input.replyToken,
+      subject: input.subject,
+      createdAt: now,
+      updatedAt: now,
+    }),
+    supportDb.insert(supportMessage).values({
+      id: input.messageId,
+      ticketId: input.id,
+      direction: "user",
+      source: "web",
+      body: input.body,
+      createdAt: now,
+    }),
+  ]);
 }
 
 export async function existingSupportEmailIds(
@@ -188,18 +192,43 @@ export async function insertSupportReply(input: {
   now?: Date;
 }): Promise<void> {
   const now = input.now ?? new Date();
-  await supportDb.insert(supportMessage).values({
-    id: input.id,
-    ticketId: input.ticketId,
-    direction: "user",
-    source: "web",
-    body: input.body,
-    createdAt: now,
-  });
-  await supportDb
-    .update(supportTicket)
-    .set({ updatedAt: now })
-    .where(eq(supportTicket.id, input.ticketId));
+  await supportDb.batch([
+    supportDb.insert(supportMessage).values({
+      id: input.id,
+      ticketId: input.ticketId,
+      direction: "user",
+      source: "web",
+      body: input.body,
+      createdAt: now,
+    }),
+    supportDb
+      .update(supportTicket)
+      .set({ updatedAt: now })
+      .where(eq(supportTicket.id, input.ticketId)),
+  ]);
+}
+
+/**
+ * Count this account's web+email replies in the trailing day. Used to keep a
+ * hostile signed-in account from email-bombing the owner inbox through the
+ * (per-reply) support notification.
+ */
+export async function countRecentSupportReplies(
+  userId: string,
+  since: Date,
+): Promise<number> {
+  const [row] = await supportDb
+    .select({ value: count() })
+    .from(supportMessage)
+    .innerJoin(supportTicket, eq(supportTicket.id, supportMessage.ticketId))
+    .where(
+      and(
+        eq(supportTicket.userId, userId),
+        eq(supportMessage.direction, "user"),
+        gt(supportMessage.createdAt, since),
+      ),
+    );
+  return Number(row?.value ?? 0);
 }
 
 /**

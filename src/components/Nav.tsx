@@ -88,8 +88,14 @@ export default function Nav(props: { variant?: "site" | "dash" } = {}) {
   );
   const signedIn = createMemo(() => Boolean(account.data));
   const authRedirect = createMemo(() => {
-    const path = pathname();
-    if (path === "/login" || path === "/signup") return undefined;
+    const current = location();
+    if (
+      current.pathname === "/" ||
+      current.pathname === "/login" ||
+      current.pathname === "/signup"
+    ) {
+      return undefined;
+    }
     return currentPublicUrl();
   });
 

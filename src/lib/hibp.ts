@@ -38,6 +38,10 @@ export function parseRangeResponse(body: string, suffix: string): number {
   return 0;
 }
 
+// Signup only: a stalled range API must not leave the form's breach-status
+// promise hanging, so the fetch is time-boxed and reads as "unavailable".
+const RANGE_TIMEOUT_MS = 5000;
+
 export async function checkPasswordBreached(
   password: string,
   fetcher: typeof fetch = fetch,
@@ -51,6 +55,7 @@ export async function checkPasswordBreached(
     const response = await fetcher(`${RANGE_URL}${prefix}`, {
       method: "GET",
       headers: { "Add-Padding": "true" },
+      signal: AbortSignal.timeout(RANGE_TIMEOUT_MS),
     });
     if (!response.ok) return { status: "unavailable" };
     const body = await response.text();

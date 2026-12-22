@@ -60,16 +60,6 @@ export function retiredHostRedirect(
   return `${acwOrigin("dash", hostname)}${path}${search}`;
 }
 
-export function hostnameFromHostHeader(hostHeader: string | null): string {
-  if (!hostHeader) return "";
-  const trimmed = hostHeader.trim().toLowerCase();
-  if (trimmed.startsWith("[")) {
-    const end = trimmed.indexOf("]");
-    return end === -1 ? trimmed : trimmed.slice(0, end + 1);
-  }
-  return trimmed.split(":")[0] ?? trimmed;
-}
-
 /** Auth pages that move to accounts.acw.rest in production. */
 export const AUTH_PATHS = [
   "/login",
@@ -127,7 +117,6 @@ const PUBLIC_PREFIXES = [
 export function isPublicSitePath(pathname: string): boolean {
   const path = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
   if (PUBLIC_EXACT.has(path)) return true;
-  if (path === "/pages") return true;
   return PUBLIC_PREFIXES.some((prefix) => path.startsWith(prefix));
 }
 
@@ -205,12 +194,25 @@ export function dashRedirectUrl(path: string, hostname: string): string {
   return `${acwOrigin("dash", hostname)}${path}`;
 }
 
+export function authRedirectTarget(
+  value: unknown,
+  hostname: string,
+): string | undefined {
+  const safe = safeRedirectTarget(value);
+  if (!safe) return undefined;
+  if (safe.startsWith("/")) return siteRedirectUrl(safe, hostname);
+  return safe;
+}
+
 export function loginHref(
   redirect: string | undefined,
   hostname: string,
 ): string {
-  const path = redirect
-    ? `/login?redirect=${encodeURIComponent(redirect)}`
+  const target = redirect
+    ? authRedirectTarget(redirect, hostname)
+    : undefined;
+  const path = target
+    ? `/login?redirect=${encodeURIComponent(target)}`
     : "/login";
   return accountsHref(path, hostname);
 }
@@ -219,8 +221,11 @@ export function signupHref(
   redirect: string | undefined,
   hostname: string,
 ): string {
-  const path = redirect
-    ? `/signup?redirect=${encodeURIComponent(redirect)}`
+  const target = redirect
+    ? authRedirectTarget(redirect, hostname)
+    : undefined;
+  const path = target
+    ? `/signup?redirect=${encodeURIComponent(target)}`
     : "/signup";
   return accountsHref(path, hostname);
 }
@@ -230,7 +235,10 @@ export function mfaHref(
   hostname: string,
 ): string {
   const params = new URLSearchParams();
-  if (options.redirect) params.set("redirect", options.redirect);
+  if (options.redirect) {
+    const target = authRedirectTarget(options.redirect, hostname);
+    if (target) params.set("redirect", target);
+  }
   if (options.stepup) params.set("stepup", "1");
   if (options.verified) params.set("verified", options.verified);
   const query = params.toString();

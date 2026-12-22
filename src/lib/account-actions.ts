@@ -7,6 +7,7 @@ import {
   setDefaultAccountPaymentMethod,
   updateAccountAddress as updateAddress,
 } from "./medusa";
+import { inputBoolean, inputString, inputText } from "./inputs";
 import type {
   AccountAddressInput,
   AccountAddressesView,
@@ -14,20 +15,54 @@ import type {
   AccountPaymentMethodSetupType,
 } from "./account-types";
 
-function requireAddressId(addressId: string): string {
-  const trimmed = addressId.trim();
+const MAX_ADDRESS_FIELD = 300;
+
+function nullableText(value: unknown): string | null {
+  const text = inputText(value, MAX_ADDRESS_FIELD);
+  return text ? text : null;
+}
+
+/**
+ * Coerce a remotely-callable address payload into the typed input: malformed
+ * values become empty strings (→ the usual "required field" validation) and
+ * every free-text field is length-capped before it reaches Medusa.
+ */
+function addressInputFrom(value: unknown): AccountAddressInput {
+  const raw =
+    typeof value === "object" && value !== null
+      ? (value as Record<string, unknown>)
+      : {};
+  return {
+    label: nullableText(raw.label),
+    firstName: nullableText(raw.firstName),
+    lastName: nullableText(raw.lastName),
+    company: nullableText(raw.company),
+    line1: inputText(raw.line1, MAX_ADDRESS_FIELD),
+    line2: nullableText(raw.line2),
+    city: inputText(raw.city, MAX_ADDRESS_FIELD),
+    province: nullableText(raw.province),
+    postalCode: nullableText(raw.postalCode),
+    countryCode: inputText(raw.countryCode, 8),
+    phone: nullableText(raw.phone),
+    isDefaultShipping: inputBoolean(raw.isDefaultShipping),
+    isDefaultBilling: inputBoolean(raw.isDefaultBilling),
+  };
+}
+
+function requireAddressId(addressId: unknown): string {
+  const trimmed = inputString(addressId).trim();
   if (!trimmed) throw new Error("Missing address.");
   return trimmed;
 }
 
-function requirePaymentMethodId(paymentMethodId: string): string {
-  const trimmed = paymentMethodId.trim();
+function requirePaymentMethodId(paymentMethodId: unknown): string {
+  const trimmed = inputString(paymentMethodId).trim();
   if (!trimmed) throw new Error("Missing payment method.");
   return trimmed;
 }
 
 function requirePaymentMethodSetupType(
-  type: AccountPaymentMethodSetupType,
+  type: unknown,
 ): AccountPaymentMethodSetupType {
   if (type !== "card" && type !== "cashapp") {
     throw new Error("Unsupported payment method.");
@@ -36,26 +71,26 @@ function requirePaymentMethodSetupType(
 }
 
 export async function createAccountAddress(
-  input: AccountAddressInput,
+  input: unknown,
 ): Promise<AccountAddressesView> {
   "use server";
-  return createAddress(await requireStepUpAccount(), input);
+  return createAddress(await requireStepUpAccount(), addressInputFrom(input));
 }
 
 export async function updateAccountAddress(
-  addressId: string,
-  input: AccountAddressInput,
+  addressId: unknown,
+  input: unknown,
 ): Promise<AccountAddressesView> {
   "use server";
   return updateAddress(
     await requireStepUpAccount(),
     requireAddressId(addressId),
-    input,
+    addressInputFrom(input),
   );
 }
 
 export async function deleteAccountAddress(
-  addressId: string,
+  addressId: unknown,
 ): Promise<AccountAddressesView> {
   "use server";
   return deleteAddress(
@@ -65,7 +100,7 @@ export async function deleteAccountAddress(
 }
 
 export async function createPaymentMethodSetup(
-  type: AccountPaymentMethodSetupType = "card",
+  type: unknown = "card",
 ): Promise<{
   clientSecret: string;
 }> {
@@ -77,7 +112,7 @@ export async function createPaymentMethodSetup(
 }
 
 export async function deleteAccountPaymentMethodAction(
-  paymentMethodId: string,
+  paymentMethodId: unknown,
 ): Promise<AccountPaymentMethodsView> {
   "use server";
   return deleteAccountPaymentMethod(
@@ -87,7 +122,7 @@ export async function deleteAccountPaymentMethodAction(
 }
 
 export async function setDefaultAccountPaymentMethodAction(
-  paymentMethodId: string,
+  paymentMethodId: unknown,
 ): Promise<AccountPaymentMethodsView> {
   "use server";
   return setDefaultAccountPaymentMethod(

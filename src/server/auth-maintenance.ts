@@ -59,7 +59,15 @@ export async function sendMfaRequirementReminders(): Promise<number> {
 }
 
 export async function runAuthMaintenance(now = new Date()) {
-  const deletedIds = await deleteUnverifiedAccounts(now);
-  const remindersSent = await sendMfaRequirementReminders();
+  // Each half is isolated: a failed delete query must not skip MFA reminder
+  // emails (and vice versa) — the next cron run retries both.
+  const deletedIds = await deleteUnverifiedAccounts(now).catch((error) => {
+    console.error("[auth-maintenance] deleteUnverifiedAccounts failed", error);
+    return [] as string[];
+  });
+  const remindersSent = await sendMfaRequirementReminders().catch((error) => {
+    console.error("[auth-maintenance] sendMfaRequirementReminders failed", error);
+    return 0;
+  });
   return { deletedIds, remindersSent };
 }

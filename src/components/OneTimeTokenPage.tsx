@@ -1,8 +1,7 @@
 import { Show, createSignal, onSettled } from "solid-js";
 
 import { authClient } from "../lib/auth-client";
-import { dashRedirectUrl } from "../lib/hosts";
-import { safeRedirectTarget } from "../lib/mfa";
+import { authRedirectTarget, dashRedirectUrl } from "../lib/hosts";
 import { captureException } from "../lib/sentry-client";
 import { currentHostname } from "../lib/runtime-url";
 import AppLink from "./AppLink";
@@ -43,7 +42,7 @@ export default function OneTimeTokenPage(props: {
       }
       setStage("done");
       const target =
-        safeRedirectTarget(props.redirect) ??
+        authRedirectTarget(props.redirect, currentHostname()) ??
         dashRedirectUrl("/", currentHostname());
       window.location.assign(target);
     } catch (cause) {
