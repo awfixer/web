@@ -28,6 +28,7 @@
   ],
   "exclude": [
     "node_modules",
+    "plugins",
     ".medusa/server",
     ".medusa/admin",
     ".cache",

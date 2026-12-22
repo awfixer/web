@@ -57,26 +57,42 @@ const resendFrom =
   process.env.EMAIL_FROM ||
   process.env.RESEND_FROM_EMAIL ||
   'acw <noreply@acw.rest>'
+const slackWebhookUrl = process.env.SLACK_WEBHOOK_URL
+const adminUrl = process.env.ADMIN_URL || 'https://a.acw.rest/app'
 
-const resendModules = resendApiKey
+const notificationProviders: Array<Record<string, any>> = []
+if (resendApiKey) {
+  notificationProviders.push({
+    resolve: './src/modules/resend',
+    id: 'resend',
+    options: {
+      channels: ['email'],
+      apiKey: resendApiKey,
+      from: resendFrom,
+      ...(process.env.RESEND_REPLY_TO
+        ? { replyTo: process.env.RESEND_REPLY_TO }
+        : {}),
+    },
+  })
+}
+if (slackWebhookUrl) {
+  notificationProviders.push({
+    resolve: '@codee-sh/medusa-plugin-automations/providers/slack',
+    id: 'mpn-slack',
+    options: {
+      channels: ['slack'],
+      webhook_url: slackWebhookUrl,
+      admin_url: adminUrl,
+    },
+  })
+}
+
+const notificationModules = notificationProviders.length
   ? [
       {
         resolve: '@medusajs/medusa/notification',
         options: {
-          providers: [
-            {
-              resolve: './src/modules/resend',
-              id: 'resend',
-              options: {
-                channels: ['email'],
-                apiKey: resendApiKey,
-                from: resendFrom,
-                ...(process.env.RESEND_REPLY_TO
-                  ? { replyTo: process.env.RESEND_REPLY_TO }
-                  : {}),
-              },
-            },
-          ],
+          providers: notificationProviders,
         },
       },
     ]
@@ -131,5 +147,40 @@ module.exports = defineConfig({
       cookieSecret: process.env.COOKIE_SECRET,
     },
   },
-  modules: [...redisModules, ...resendModules, ...stripeModules],
+  // @medusajs/cloud (Announcements) and @medusajs/draft-order (Orders >
+  // Drafts) are added automatically by defineConfig. The loyalty plugin is
+  // the only official plugin that must be registered explicitly.
+  plugins: [
+    {
+      resolve: '@medusajs/loyalty-plugin',
+      options: {},
+    },
+    {
+      resolve: '@codee-sh/medusa-plugin-notification-emails',
+      options: {
+        // Order emails stay opt-in so this doesn't duplicate the custom
+        // Resend order confirmation sent by src/subscribers/order-placed.ts.
+        subscribers: {},
+        customTranslations: {},
+        extend: { services: [] },
+      },
+    },
+    {
+      resolve: '@codee-sh/medusa-plugin-automations',
+      options: {
+        automations: {
+          actionsEnabled: {
+            email: true,
+            slack: Boolean(slackWebhookUrl),
+          },
+          extend: { actions: [] },
+        },
+      },
+    },
+    {
+      resolve: '@reorderjs/reorder',
+      options: {},
+    },
+  ],
+  modules: [...redisModules, ...notificationModules, ...stripeModules],
 })
