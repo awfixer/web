@@ -1,6 +1,7 @@
 import { For, Loading, Show, createMemo, createSignal } from "solid-js";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/solid-query";
 
+import { errorText } from "../lib/errors";
 import { supportTicketsQuery } from "../lib/queries";
 import { captureException } from "../lib/sentry-client";
 import {
@@ -17,14 +18,6 @@ import type {
 } from "../lib/support-types";
 import RouteStyles from "../lib/route-styles";
 import supportCss from "../styles/support.css?raw";
-
-function errorMessage(error: unknown, fallback: string): string {
-  if (error && typeof error === "object" && "message" in error) {
-    const message = (error as { message?: unknown }).message;
-    if (typeof message === "string" && message.trim()) return message;
-  }
-  return error instanceof Error ? error.message : fallback;
-}
 
 function formatDate(value: string): string {
   const date = new Date(value);
@@ -70,7 +63,7 @@ function TicketCard(props: { ticket: SupportTicketView }) {
 
   const replyError = createMemo(() =>
     reply.error
-      ? errorMessage(reply.error, "Could not send the reply. Try again.")
+      ? errorText(reply.error, "Could not send the reply. Try again.")
       : null,
   );
   const hasSupportReply = () =>
@@ -247,7 +240,7 @@ function SupportContent() {
 
   const createError = createMemo(() =>
     create.error
-      ? errorMessage(create.error, "Could not open the ticket. Try again.")
+      ? errorText(create.error, "Could not open the ticket. Try again.")
       : null,
   );
 

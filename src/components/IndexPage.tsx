@@ -1,6 +1,7 @@
 import { For, Loading, Show, createMemo } from "solid-js";
 import { useQuery } from "@tanstack/solid-query";
 
+import AppLink from "./AppLink";
 import { shopCatalogQuery } from "../lib/queries";
 import { ArrowUpRight } from "./Arrow";
 import {
@@ -12,29 +13,49 @@ import {
 import RouteStyles from "../lib/route-styles";
 import indexCss from "../styles/index.css?raw";
 
+// App routes get client-side navigation; cross-host links (accounts/dash) and
+// raw files (/llms.txt) stay plain anchors.
+function isAppPath(href: string): boolean {
+  return href.startsWith("/") && href !== "/llms.txt";
+}
+
 function IndexRow(props: { entry: SiteIndexEntry; index: number }) {
+  const inner = () => (
+    <>
+      <span class="index-number">
+        {String(props.index + 1).padStart(2, "0")}
+      </span>
+      <span class="index-copy">
+        <span class="index-entry-head">
+          <span class="index-entry-title">{props.entry.title}</span>
+          <Show when={props.entry.tag}>
+            {(tag) => <span class="index-tag caps">{tag()}</span>}
+          </Show>
+        </span>
+        <span class="index-entry-desc">{props.entry.description}</span>
+      </span>
+      <span class="index-path" aria-hidden="true">
+        {props.entry.href}
+      </span>
+      <span class="index-arrow" aria-hidden="true">
+        <ArrowUpRight />
+      </span>
+    </>
+  );
   return (
     <li>
-      <a class="index-row" href={props.entry.href}>
-        <span class="index-number">
-          {String(props.index + 1).padStart(2, "0")}
-        </span>
-        <span class="index-copy">
-          <span class="index-entry-head">
-            <span class="index-entry-title">{props.entry.title}</span>
-            <Show when={props.entry.tag}>
-              {(tag) => <span class="index-tag caps">{tag()}</span>}
-            </Show>
-          </span>
-          <span class="index-entry-desc">{props.entry.description}</span>
-        </span>
-        <span class="index-path" aria-hidden="true">
-          {props.entry.href}
-        </span>
-        <span class="index-arrow" aria-hidden="true">
-          <ArrowUpRight />
-        </span>
-      </a>
+      <Show
+        when={isAppPath(props.entry.href)}
+        fallback={
+          <a class="index-row" href={props.entry.href}>
+            {inner()}
+          </a>
+        }
+      >
+        <AppLink class="index-row" to={props.entry.href}>
+          {inner()}
+        </AppLink>
+      </Show>
     </li>
   );
 }

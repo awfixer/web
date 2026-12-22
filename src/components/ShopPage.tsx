@@ -5,6 +5,7 @@ import {
   createEffect,
   createMemo,
   createSignal,
+  onCleanup,
 } from "solid-js";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/solid-query";
 
@@ -25,6 +26,10 @@ function ProductCard(props: { product: ShopProduct; signedIn: boolean }) {
     null,
   );
   const [added, setAdded] = createSignal(false);
+  // Clear the "Added" timer when the card unmounts so it can't fire on a
+  // gone component (list reorders, route changes).
+  let addedTimer: number | undefined;
+  onCleanup(() => window.clearTimeout(addedTimer));
 
   const selectedVariant = createMemo(
     () =>
@@ -45,7 +50,8 @@ function ProductCard(props: { product: ShopProduct; signedIn: boolean }) {
     onSuccess: (cart) => {
       queryClient.setQueryData(cartQuery().queryKey, cart);
       setAdded(true);
-      window.setTimeout(() => setAdded(false), 1600);
+      window.clearTimeout(addedTimer);
+      addedTimer = window.setTimeout(() => setAdded(false), 1600);
     },
   }));
 

@@ -73,6 +73,7 @@ export default function TurnstileWidget(props: {
   action: string;
   resetKey: number;
   onToken: (token: string | null) => void;
+  onUnavailable?: (unavailable: boolean) => void;
 }) {
   let container: HTMLDivElement | undefined;
   let widgetId: string | undefined;
@@ -83,11 +84,42 @@ export default function TurnstileWidget(props: {
     let started = false;
     let hasToken = false;
     let pendingSubmit = false;
+    let renderedTheme: "light" | "dark" | null = null;
     const form = container?.closest("form") ?? null;
 
     function handleToken(token: string | null) {
       hasToken = Boolean(token);
       props.onToken(token);
+    }
+
+    function currentTheme(): "light" | "dark" {
+      return document.documentElement.classList.contains("light-mode")
+        ? "light"
+        : "dark";
+    }
+
+    function renderWidget() {
+      if (cancelled || !container || !window.turnstile) return;
+      // Removing and re-rendering on a theme change loses the solved check —
+      // acceptable for a rare toggle, and the alternative (an inverted-theme
+      // iframe) is a contrast bug.
+      renderedTheme = currentTheme();
+      widgetId = window.turnstile.render(container, {
+        sitekey: env.VITE_TURNSTILE_SITE_KEY,
+        action: props.action,
+        theme: renderedTheme,
+        size: "flexible",
+        callback: (token) => {
+          handleToken(token);
+          if (pendingSubmit && form) {
+            pendingSubmit = false;
+            form.requestSubmit();
+          }
+        },
+        "expired-callback": () => handleToken(null),
+        "error-callback": () => handleToken(null),
+        "timeout-callback": () => handleToken(null),
+      });
     }
 
     function start() {
@@ -96,25 +128,8 @@ export default function TurnstileWidget(props: {
       cleanupTriggers();
       loadTurnstileScript()
         .then(() => {
-          if (cancelled || !container || !window.turnstile) return;
-          widgetId = window.turnstile.render(container, {
-            sitekey: env.VITE_TURNSTILE_SITE_KEY,
-            action: props.action,
-            theme: document.documentElement.classList.contains("light-mode")
-              ? "light"
-              : "dark",
-            size: "flexible",
-            callback: (token) => {
-              handleToken(token);
-              if (pendingSubmit && form) {
-                pendingSubmit = false;
-                form.requestSubmit();
-              }
-            },
-            "expired-callback": () => handleToken(null),
-            "error-callback": () => handleToken(null),
-            "timeout-callback": () => handleToken(null),
-          });
+          if (cancelled) return;
+          renderWidget();
         })
         .catch((error) => {
           if (cancelled) return;
@@ -122,10 +137,29 @@ export default function TurnstileWidget(props: {
             tags: { area: "auth", operation: "turnstile.load" },
           });
           setLoadError(true);
+          props.onUnavailable?.(true);
           handleToken(null);
           pendingSubmit = false;
         });
     }
+
+    // Track the theme by observing the class the toggle sets; the widget is
+    // captured once at render time, so it must re-render to follow.
+    const themeObserver = new MutationObserver(() => {
+      if (cancelled || !started || loadError()) return;
+      if (renderedTheme && renderedTheme !== currentTheme()) {
+        if (widgetId && window.turnstile) {
+          window.turnstile.remove(widgetId);
+          widgetId = undefined;
+        }
+        handleToken(null);
+        renderWidget();
+      }
+    });
+    themeObserver.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["class"],
+    });
 
     function onFormActivity() {
       start();
@@ -160,6 +194,7 @@ export default function TurnstileWidget(props: {
 
     return () => {
       cancelled = true;
+      themeObserver.disconnect();
       cleanupTriggers();
       if (widgetId && window.turnstile) window.turnstile.remove(widgetId);
       widgetId = undefined;

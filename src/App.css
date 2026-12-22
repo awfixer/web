@@ -875,6 +875,13 @@ time {
   opacity: 0.82;
 }
 
+.drawer-signout-error {
+  margin: 0.8rem 0 0;
+  color: var(--auth-error);
+  font-size: 1.1rem;
+  line-height: 1.4;
+}
+
 .drawer-star svg {
   width: 2.2rem;
   height: 2.2rem;
@@ -1106,6 +1113,23 @@ time {
 .doc-note a {
   color: var(--foreground);
   text-underline-offset: 0.2em;
+}
+
+/* Root route-error fallback: same shell as a doc page, hairline actions. */
+.route-error-actions {
+  margin: 2.4rem 0 0;
+  display: flex;
+  gap: 2rem;
+}
+
+.route-error-actions button,
+.route-error-actions a {
+  color: var(--foreground);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  min-height: 4.4rem;
+  display: inline-flex;
+  align-items: center;
 }
 
 .page-prose,

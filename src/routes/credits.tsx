@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/solid-router";
 
+import AppLink from "../components/AppLink";
 import { pageHead } from "../lib/meta";
 
 export const Route = createFileRoute("/credits")({
@@ -38,8 +39,8 @@ function CreditsPage() {
           </div>
         </dl>
         <p class="doc-note">
-          <a href="/index">Index</a> / <a href="/who">Who</a> /{" "}
-          <a href="/llms.txt">llms.txt</a>
+          <AppLink to="/index">Index</AppLink> / <AppLink to="/who">Who</AppLink>{" "}
+          / <a href="/llms.txt">llms.txt</a>
         </p>
       </article>
     </main>

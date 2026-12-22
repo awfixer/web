@@ -7,6 +7,7 @@ import {
   unlinkBotLink,
   type BotDashboard,
 } from "../lib/bot";
+import { errorText } from "../lib/errors";
 import { dashRedirectUrl } from "../lib/hosts";
 import { botDashboardQuery } from "../lib/queries";
 import { currentHostname } from "../lib/runtime-url";
@@ -25,15 +26,6 @@ const PROVIDER_ERRORS: Record<string, string> = {
   unauthorized: "The provider rejected the authorization. Try again.",
   failed: "Could not connect that account. Try again.",
 };
-
-function errorText(error: unknown, fallback: string): string {
-  if (error && typeof error === "object" && "message" in error) {
-    const message = (error as { message?: unknown }).message;
-    if (typeof message === "string" && message.trim()) return message;
-  }
-  return error instanceof Error ? error.message : fallback;
-}
-
 function membershipLabel(state: BotDashboard["memberState"]): string {
   switch (state) {
     case "member":
@@ -346,6 +338,9 @@ export default function ConnectionsPage(props: {
                     </Show>
                     <Show when={provider.configured && canUseBot()}>
                       <div class="dash-actions">
+                        {/* `variables` is the provider of the in-flight (or
+                            last-failed) mutation, so one shared mutation
+                            never flips every panel's pending state. */}
                         <Show
                           when={provider.connected}
                           fallback={
@@ -353,9 +348,13 @@ export default function ConnectionsPage(props: {
                               type="button"
                               class="account-button account-button-primary"
                               onClick={() => connectMutation.mutate(provider.id)}
-                              disabled={connectMutation.isPending}
+                              disabled={
+                                connectMutation.isPending &&
+                                connectMutation.variables !== provider.id
+                              }
                             >
-                              {connectMutation.isPending
+                              {connectMutation.isPending &&
+                              connectMutation.variables === provider.id
                                 ? "Opening…"
                                 : `Connect ${provider.label}`}
                             </button>
@@ -365,9 +364,13 @@ export default function ConnectionsPage(props: {
                             type="button"
                             class="account-button"
                             onClick={() => connectMutation.mutate(provider.id)}
-                            disabled={connectMutation.isPending}
+                            disabled={
+                              connectMutation.isPending &&
+                              connectMutation.variables !== provider.id
+                            }
                           >
-                            {connectMutation.isPending
+                            {connectMutation.isPending &&
+                            connectMutation.variables === provider.id
                               ? "Opening…"
                               : "Reconnect"}
                           </button>
@@ -375,16 +378,25 @@ export default function ConnectionsPage(props: {
                             type="button"
                             class="account-button"
                             onClick={() => unlinkMutation.mutate(provider.id)}
-                            disabled={unlinkMutation.isPending}
+                            disabled={
+                              unlinkMutation.isPending &&
+                              unlinkMutation.variables !== provider.id
+                            }
                           >
-                            {unlinkMutation.isPending
+                            {unlinkMutation.isPending &&
+                            unlinkMutation.variables === provider.id
                               ? "Disconnecting…"
                               : "Disconnect"}
                           </button>
                         </Show>
                       </div>
                     </Show>
-                    <Show when={connectMutation.error}>
+                    <Show
+                      when={
+                        connectMutation.error &&
+                        connectMutation.variables === provider.id
+                      }
+                    >
                       {(error) => (
                         <p class="shop-error" role="alert">
                           {errorText(
@@ -394,7 +406,12 @@ export default function ConnectionsPage(props: {
                         </p>
                       )}
                     </Show>
-                    <Show when={unlinkMutation.error}>
+                    <Show
+                      when={
+                        unlinkMutation.error &&
+                        unlinkMutation.variables === provider.id
+                      }
+                    >
                       {(error) => (
                         <p class="shop-error" role="alert">
                           {errorText(

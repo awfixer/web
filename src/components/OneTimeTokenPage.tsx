@@ -1,20 +1,13 @@
 import { Show, createSignal, onSettled } from "solid-js";
 
 import { authClient } from "../lib/auth-client";
+import { errorText } from "../lib/errors";
 import { authRedirectTarget, dashRedirectUrl } from "../lib/hosts";
 import { captureException } from "../lib/sentry-client";
 import { currentHostname } from "../lib/runtime-url";
 import AppLink from "./AppLink";
 import RouteStyles from "../lib/route-styles";
 import authCss from "../styles/auth.css?raw";
-
-function errorText(error: unknown, fallback: string): string {
-  if (error && typeof error === "object" && "message" in error) {
-    const message = (error as { message?: unknown }).message;
-    if (typeof message === "string" && message.trim()) return message;
-  }
-  return error instanceof Error ? error.message : fallback;
-}
 
 export default function OneTimeTokenPage(props: {
   token?: string;

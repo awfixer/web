@@ -4,7 +4,9 @@ import {
   redirect,
   useLocation,
 } from "@tanstack/solid-router";
+import { Errored } from "solid-js";
 
+import AppLink from "../components/AppLink";
 import { AppOutlet } from "../components/AppRouter";
 import AuthChrome from "../components/AuthChrome";
 import ClientHead from "../components/ClientHead";
@@ -66,7 +68,40 @@ function RootLayout() {
           <Nav variant="dash" />
         </Show>
       </Show>
-      <AppOutlet />
+      {/* Client-side route errors (a failed query, a thrown loader) would
+          otherwise unmount the app into a blank page after hydration. The
+          boundary keeps the chrome alive and heals on reset/navigation. */}
+      <Errored fallback={RouteErrorFallback}>
+        <AppOutlet />
+      </Errored>
     </>
+  );
+}
+
+function RouteErrorFallback(err: () => unknown, reset: () => void) {
+  return (
+    <main class="doc-page">
+      <div class="doc-rail caps" aria-hidden="true">
+        <span>acw</span>
+        <span>error</span>
+      </div>
+      <article class="doc-article">
+        <header class="doc-header">
+          <p class="doc-kicker caps">Route error</p>
+          <h1>Something broke here</h1>
+        </header>
+        <p class="doc-note" role="alert">
+          This page failed to render. Try again; if it keeps failing, the
+          problem is ours to fix.
+          {import.meta.env.DEV ? ` — ${String(err())}` : ""}
+        </p>
+        <p class="route-error-actions">
+          <button type="button" onClick={reset}>
+            Try again
+          </button>
+          <AppLink to="/">Home</AppLink>
+        </p>
+      </article>
+    </main>
   );
 }

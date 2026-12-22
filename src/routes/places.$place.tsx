@@ -10,7 +10,6 @@ import AppLink from "../components/AppLink";
 
 export const Route = createFileRoute("/places/$place")({
   head: async ({ params }) => {
-    const { getPlace } = await import("../lib/places");
     const place = getPlace(params.place);
     return place
       ? pageHead(

@@ -2,20 +2,13 @@ import { Show, createSignal, onSettled } from "solid-js";
 import { useQuery, useQueryClient } from "@tanstack/solid-query";
 
 import { authClient } from "../lib/auth-client";
+import { errorText } from "../lib/errors";
 import { authRedirectTarget, dashHref, loginHref } from "../lib/hosts";
 import { accountQuery } from "../lib/queries";
 import { currentHostname } from "../lib/runtime-url";
 import { captureException } from "../lib/sentry-client";
 import RouteStyles from "../lib/route-styles";
 import authCss from "../styles/auth.css?raw";
-
-function authErrorText(error: unknown, fallback: string): string {
-  if (error && typeof error === "object" && "message" in error) {
-    const message = (error as { message?: unknown }).message;
-    if (typeof message === "string" && message.trim()) return message;
-  }
-  return error instanceof Error ? error.message : fallback;
-}
 
 export default function MfaPage(props: {
   redirect?: string;
@@ -88,7 +81,7 @@ export default function MfaPage(props: {
         createSession: true,
       });
       if (result.error) {
-        setError(authErrorText(result.error, "Could not create the passkey."));
+        setError(errorText(result.error, "Could not create the passkey."));
         return;
       }
       await refreshAccount();
@@ -98,7 +91,7 @@ export default function MfaPage(props: {
         tags: { area: "auth", operation: "mfaCreatePasskey" },
       });
       setError(
-        authErrorText(
+        errorText(
           cause,
           "Could not create the passkey. Check your connection and try again.",
         ),
@@ -116,7 +109,7 @@ export default function MfaPage(props: {
     try {
       const result = await authClient.signIn.passkey();
       if (result.error) {
-        setError(authErrorText(result.error, "Passkey verification failed."));
+        setError(errorText(result.error, "Passkey verification failed."));
         return;
       }
       await refreshAccount();
@@ -126,7 +119,7 @@ export default function MfaPage(props: {
         tags: { area: "auth", operation: "mfaVerifyPasskey" },
       });
       setError(
-        authErrorText(
+        errorText(
           cause,
           "Passkey verification failed. Try again or use another device.",
         ),
@@ -153,7 +146,7 @@ export default function MfaPage(props: {
       });
       if (result.error) {
         setError(
-          authErrorText(
+          errorText(
             result.error,
             "Could not send the verification email.",
           ),

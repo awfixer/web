@@ -5,7 +5,15 @@ import {
   type LinkComponentProps,
 } from "@tanstack/solid-router";
 
-type AppLinkProps = LinkComponentProps<"a">;
+type AppLinkProps = Omit<LinkComponentProps<"a">, "to"> & {
+  /**
+   * TanStack's typed route union, widened with `(string & {})` so
+   * runtime-built hrefs (site-index entries, dashHref results) are legal.
+   * The literal union keeps autocomplete and checking for every static call
+   * site; dynamic hrefs were never type-checkable.
+   */
+  to: LinkComponentProps<"a">["to"] | (string & {});
+};
 
 const LOCAL_KEYS = [
   "to",

@@ -229,6 +229,7 @@ function AccountContent(props: {
     null,
   );
   const [signOutPending, setSignOutPending] = createSignal(false);
+  const [signOutError, setSignOutError] = createSignal<string | null>(null);
   const [deletePending, setDeletePending] = createSignal(false);
   const [deleteError, setDeleteError] = createSignal<string | null>(null);
 
@@ -306,6 +307,7 @@ function AccountContent(props: {
   async function signOut() {
     if (signOutPending()) return;
     setSignOutPending(true);
+    setSignOutError(null);
     try {
       await authClient.signOut();
       queryClient.removeQueries({ queryKey: ["account"] });
@@ -320,6 +322,7 @@ function AccountContent(props: {
       captureException(cause, {
         tags: { area: "auth", operation: "signOut" },
       });
+      setSignOutError("Signing out failed. Try again.");
     } finally {
       setSignOutPending(false);
     }
@@ -412,6 +415,7 @@ function AccountContent(props: {
           </section>
           </Show>
 
+          <Show when={show("security") || show("notifications") || show("developer")}>
           <section class="account-band" aria-labelledby="account-settings">
             <header class="account-band-head">
               <h2 id="account-settings">
@@ -419,9 +423,7 @@ function AccountContent(props: {
                   ? "Notifications"
                   : section() === "developer"
                     ? "Developer"
-                    : section() === "security"
-                      ? "Security"
-                      : "Account settings"}
+                    : "Security"}
               </h2>
             </header>
             <div class="account-layout">
@@ -698,6 +700,11 @@ function AccountContent(props: {
               >
                 {signOutPending() ? "Signing out…" : "Sign out"}
               </button>
+              <Show when={signOutError()}>
+                <p class="shop-error" role="alert">
+                  {signOutError()}
+                </p>
+              </Show>
             </section>
           </Show>
 
@@ -756,6 +763,7 @@ function AccountContent(props: {
           </Show>
             </div>
           </section>
+          </Show>
 
           <Show when={show("admin")}>
           <Show when={current().isAdmin} fallback={<p class="shop-status">Admins only.</p>}>

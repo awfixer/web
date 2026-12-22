@@ -7,6 +7,7 @@ import {
   setDefaultAccountPaymentMethodAction,
 } from "../../lib/account-actions";
 import type { AccountPaymentMethod } from "../../lib/account-types";
+import { errorTextOrNull } from "../../lib/errors";
 import { accountPaymentMethodsQuery } from "../../lib/queries";
 import AccountPanel from "./AccountPanel";
 import StripeCardForm from "./StripeCardForm";
@@ -60,11 +61,6 @@ function methodMeta(method: AccountPaymentMethod): string | null {
   return parts.join(" / ");
 }
 
-function errorText(error: unknown): string | null {
-  if (!error) return null;
-  return error instanceof Error ? error.message : String(error);
-}
-
 type AddMethod = "card" | "cashapp";
 
 export default function PaymentMethodsPanel(props: {
@@ -90,7 +86,7 @@ export default function PaymentMethodsPanel(props: {
     },
     onError: (error) => {
       setActionError(
-        errorText(error) ?? "Could not remove the payment method.",
+        errorTextOrNull(error) ?? "Could not remove the payment method.",
       );
     },
   }));
@@ -107,7 +103,7 @@ export default function PaymentMethodsPanel(props: {
     onError: (error) => {
       setDefaultingId(null);
       setActionError(
-        errorText(error) ?? "Could not update the default payment method.",
+        errorTextOrNull(error) ?? "Could not update the default payment method.",
       );
     },
   }));

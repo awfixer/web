@@ -270,12 +270,14 @@ export default function BotPage() {
                   )}
                 </Show>
                 <div class="dash-actions">
-                  <a
-                    href={dashHref("/connections", host())}
+                  {/* Same-origin on dash.acw.rest: keep this in the SPA (like
+                      the membership panel) instead of a full reload. */}
+                  <AppLink
+                    to={dashHref("/connections", host())}
                     class="account-button"
                   >
                     Manage Spotify
-                  </a>
+                  </AppLink>
                 </div>
               </section>
 

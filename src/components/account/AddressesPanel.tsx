@@ -11,6 +11,7 @@ import type {
   AccountAddressInput,
 } from "../../lib/account-types";
 import { COUNTRIES } from "../../lib/countries";
+import { errorTextOrNull } from "../../lib/errors";
 import { accountAddressesQuery } from "../../lib/queries";
 import AccountPanel from "./AccountPanel";
 
@@ -33,11 +34,6 @@ function cityLine(address: AccountAddress): string | null {
     .filter((part): part is string => Boolean(part && part.trim()))
     .join(" ");
   return line || null;
-}
-
-function errorText(error: unknown): string | null {
-  if (!error) return null;
-  return error instanceof Error ? error.message : String(error);
 }
 
 function AddressForm(props: {
@@ -65,7 +61,7 @@ function AddressForm(props: {
       );
     },
     onError: (error) => {
-      setFormError(errorText(error) ?? "Could not save the address.");
+      setFormError(errorTextOrNull(error) ?? "Could not save the address.");
     },
   }));
 
@@ -322,7 +318,7 @@ export default function AddressesPanel() {
       setStatus("Address removed.");
     },
     onError: (error) => {
-      setActionError(errorText(error) ?? "Could not remove the address.");
+      setActionError(errorTextOrNull(error) ?? "Could not remove the address.");
     },
   }));
 

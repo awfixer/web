@@ -1,6 +1,7 @@
 import { For, Show, createSignal, onSettled } from "solid-js";
 
 import { authClient } from "../../lib/auth-client";
+import { errorText } from "../../lib/errors";
 import { captureException } from "../../lib/sentry-client";
 import AccountPanel from "./AccountPanel";
 import AccountTime from "./AccountTime";
@@ -15,15 +16,6 @@ interface ApiKeyRow {
   lastRequest?: string | Date | null;
   expiresAt?: string | Date | null;
 }
-
-function errorText(error: unknown, fallback: string): string {
-  if (error && typeof error === "object" && "message" in error) {
-    const message = (error as { message?: unknown }).message;
-    if (typeof message === "string" && message.trim()) return message;
-  }
-  return error instanceof Error ? error.message : fallback;
-}
-
 async function copyText(text: string): Promise<boolean> {
   try {
     if (!navigator.clipboard) return false;

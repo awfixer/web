@@ -2,20 +2,12 @@ import { For, Show, createSignal } from "solid-js";
 import { useQuery, useQueryClient } from "@tanstack/solid-query";
 
 import { authClient } from "../../lib/auth-client";
+import { errorText } from "../../lib/errors";
 import type { AccountPasskey } from "../../lib/account-types";
 import { accountQuery } from "../../lib/queries";
 import { captureException } from "../../lib/sentry-client";
 import AccountPanel from "./AccountPanel";
 import AccountTime from "./AccountTime";
-
-function errorText(error: unknown, fallback: string): string {
-  if (error && typeof error === "object" && "message" in error) {
-    const message = (error as { message?: unknown }).message;
-    if (typeof message === "string" && message.trim()) return message;
-  }
-  return error instanceof Error ? error.message : fallback;
-}
-
 function passkeyLabel(passkey: AccountPasskey): string {
   return passkey.name || passkey.provider || "Passkey";
 }

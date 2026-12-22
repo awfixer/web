@@ -26,6 +26,7 @@ import {
   signupHref,
 } from "../lib/hosts";
 import { currentHostname, currentPublicUrl } from "../lib/runtime-url";
+import { captureException } from "../lib/sentry-client";
 import { toggleTheme } from "../lib/theme";
 import { accountQuery } from "../lib/queries";
 import AppLink from "./AppLink";
@@ -106,6 +107,7 @@ export default function Nav(props: { variant?: "site" | "dash" } = {}) {
   // The dialog body is not hydrated until it is first needed (hover/focus of
   // the toggle pre-mounts it, click mounts synchronously before showModal).
   const [drawerMounted, setDrawerMounted] = createSignal(false);
+  const [signOutError, setSignOutError] = createSignal(false);
 
   let dialog: HTMLDialogElement | undefined;
   let wheel: HTMLDivElement | undefined;
@@ -146,6 +148,7 @@ export default function Nav(props: { variant?: "site" | "dash" } = {}) {
   }
 
   async function handleSignOut() {
+    setSignOutError(false);
     try {
       const { authClient } = await import("../lib/auth-client");
       await authClient.signOut();
@@ -159,7 +162,12 @@ export default function Nav(props: { variant?: "site" | "dash" } = {}) {
         navigate({ to: "/" });
       }
     } catch (cause) {
+      // Say what failed instead of leaving the drawer open, silent.
       console.error("sign out failed", cause);
+      captureException(cause, {
+        tags: { area: "auth", operation: "signOut" },
+      });
+      setSignOutError(true);
     }
   }
 
@@ -457,6 +465,11 @@ export default function Nav(props: { variant?: "site" | "dash" } = {}) {
               >
                 Sign out
               </button>
+              <Show when={signOutError()}>
+                <p class="drawer-signout-error" role="alert">
+                  Signing out failed. Try again.
+                </p>
+              </Show>
             </Show>
           </div>
 

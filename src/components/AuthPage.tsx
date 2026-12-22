@@ -171,6 +171,7 @@ export default function AuthPage(props: { mode: AuthMode; redirect?: string }) {
     authRedirectTarget(props.redirect, currentHostname());
   const [pending, setPending] = createSignal(false);
   const [error, setError] = createSignal<string | null>(null);
+  const [captchaUnavailable, setCaptchaUnavailable] = createSignal(false);
   const [signupEmail, setSignupEmail] = createSignal<string | null>(null);
   const [showPassword, setShowPassword] = createSignal(false);
   const [captchaToken, setCaptchaToken] = createSignal<string | null>(null);
@@ -251,7 +252,11 @@ export default function AuthPage(props: { mode: AuthMode; redirect?: string }) {
     const token = captchaToken();
 
     if (!token) {
-      setError("Complete the verification check and try again.");
+      // When the widget itself could not load it already explains that next
+      // to the form; don't pile on an instruction the user can't follow.
+      if (!captchaUnavailable()) {
+        setError("Complete the verification check and try again.");
+      }
       return;
     }
 
@@ -578,6 +583,7 @@ export default function AuthPage(props: { mode: AuthMode; redirect?: string }) {
                   action="auth"
                   resetKey={captchaResetKey()}
                   onToken={setCaptchaToken}
+                  onUnavailable={setCaptchaUnavailable}
                 />
               </div>
 

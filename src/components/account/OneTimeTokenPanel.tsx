@@ -1,17 +1,9 @@
 import { Show, createSignal } from "solid-js";
 
 import { authClient } from "../../lib/auth-client";
+import { errorText } from "../../lib/errors";
 import { captureException } from "../../lib/sentry-client";
 import AccountPanel from "./AccountPanel";
-
-function errorText(error: unknown, fallback: string): string {
-  if (error && typeof error === "object" && "message" in error) {
-    const message = (error as { message?: unknown }).message;
-    if (typeof message === "string" && message.trim()) return message;
-  }
-  return error instanceof Error ? error.message : fallback;
-}
-
 export default function OneTimeTokenPanel() {
   const [pending, setPending] = createSignal(false);
   const [link, setLink] = createSignal<string | null>(null);

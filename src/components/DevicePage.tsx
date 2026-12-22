@@ -2,6 +2,7 @@ import { Show, createSignal, onSettled } from "solid-js";
 import { useQuery } from "@tanstack/solid-query";
 
 import { authClient } from "../lib/auth-client";
+import { errorText } from "../lib/errors";
 import { dashRedirectUrl } from "../lib/hosts";
 import { accountQuery } from "../lib/queries";
 import { currentHostname } from "../lib/runtime-url";
@@ -17,15 +18,6 @@ interface DeviceRequestDetails {
   client_id?: string;
   scope?: string;
 }
-
-function errorText(error: unknown, fallback: string): string {
-  if (error && typeof error === "object" && "message" in error) {
-    const message = (error as { message?: unknown }).message;
-    if (typeof message === "string" && message.trim()) return message;
-  }
-  return error instanceof Error ? error.message : fallback;
-}
-
 function normalizeCode(value: string): string {
   return value.trim().toUpperCase();
 }
