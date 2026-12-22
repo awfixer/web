@@ -19,6 +19,9 @@ describe("nav map", () => {
       angle: -110,
       slot: 110,
     });
+    for (const [index, item] of navItems.entries()) {
+      expect(item.label).toBe(`${index + 1}. ${item.title}`);
+    }
   });
 
   test("resolves nested routes and titles", () => {

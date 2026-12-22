@@ -5,9 +5,9 @@ const rawNavItems = [
   { to: "/places", label: "4. Places", title: "Places" },
   { to: "/shop", label: "5. Shop", title: "Shop" },
   { to: "/pod", label: "6. Pod", title: "Pod" },
-  { to: "/cart", label: "Cart", title: "Cart" },
-  { to: "/credits", label: "Credits", title: "Credits" },
-  { to: "/who", label: "Who is ACW", title: "Who is ACW" },
+  { to: "/cart", label: "7. Cart", title: "Cart" },
+  { to: "/credits", label: "8. Credits", title: "Credits" },
+  { to: "/who", label: "9. Who is ACW", title: "Who is ACW" },
 ] as const;
 
 export type NavTo = (typeof rawNavItems)[number]["to"];
