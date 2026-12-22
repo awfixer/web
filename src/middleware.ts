@@ -17,7 +17,6 @@ import {
   accountsHref,
   acwOrigin,
   dashInternalToPublic,
-  dashPublicToInternal,
   isAuthPath,
   isKnownGatedSitePath,
   isLocalHostname,
@@ -179,13 +178,10 @@ async function hostGate(
         ),
       };
     }
-    if (pathname !== "/dash" && !pathname.startsWith("/dash/")) {
-      const rewritten = new URL(request.url);
-      rewritten.pathname = dashPublicToInternal(pathname);
-      return {
-        request: new Request(rewritten.toString(), request),
-      };
-    }
+    // Leave the public path (/orders, /connections, ...) on the request:
+    // the router's rewrite maps it to the internal /dash/* routes. Rewriting
+    // here made the SSR router canonicalize /dash/orders back to /orders in a
+    // 307 loop.
     return {};
   }
 

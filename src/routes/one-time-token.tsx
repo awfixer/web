@@ -3,10 +3,8 @@ import { createFileRoute } from "@tanstack/solid-router";
 import OneTimeTokenPage from "../components/OneTimeTokenPage";
 import { pageHead } from "../lib/meta";
 import { safeRedirectTarget } from "../lib/mfa";
+import { searchString } from "../lib/search";
 
-function searchString(value: unknown): string | undefined {
-  return typeof value === "string" && value.length > 0 ? value : undefined;
-}
 
 export const Route = createFileRoute("/one-time-token")({
   validateSearch: (search: Record<string, unknown>) => ({

@@ -11,10 +11,8 @@ import {
   accountSubscriptionsQuery,
   prefetch,
 } from "../lib/queries";
+import { searchString } from "../lib/search";
 
-function searchString(value: unknown): string | undefined {
-  return typeof value === "string" && value.length > 0 ? value : undefined;
-}
 
 export const Route = createFileRoute("/dash/shop")({
   validateSearch: (search: Record<string, unknown>) => ({
