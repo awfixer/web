@@ -1,14 +1,7 @@
 import { siteHref } from "../lib/hosts";
 import { currentHostname } from "../lib/runtime-url";
 import { toggleTheme } from "../lib/theme";
-
-function SquareIcon() {
-  return (
-    <svg width="13" height="14" viewBox="0 0 13 14" fill="none" aria-hidden="true">
-      <rect x="0" y="0.2" width="12.8" height="12.8" fill="currentColor" />
-    </svg>
-  );
-}
+import { SquareIcon } from "./Arrow";
 
 /**
  * Minimal acw shell for accounts.acw.rest: the mark, a link back to the site,

@@ -31,7 +31,6 @@ import accountCss from "../styles/account.css?raw";
 
 function VerificationBanner(props: {
   email: string;
-  verified: boolean;
 }) {
   const [state, setState] = createSignal<"idle" | "sending" | "sent" | "error">(
     "idle",
@@ -81,7 +80,7 @@ function VerificationBanner(props: {
         type="button"
         class="account-button"
         onClick={resend}
-        disabled={state() === "sending" || state() === "sent" || props.verified}
+        disabled={state() === "sending" || state() === "sent"}
       >
         {state() === "sending"
           ? "Sending…"
@@ -456,10 +455,7 @@ function AccountContent(props: {
               </p>
 
               <Show when={!current().emailVerified}>
-                <VerificationBanner
-                  email={current().email}
-                  verified={current().emailVerified}
-                />
+                <VerificationBanner email={current().email} />
               </Show>
 
               <form

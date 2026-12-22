@@ -30,14 +30,7 @@ import { captureException } from "../lib/sentry-client";
 import { toggleTheme } from "../lib/theme";
 import { accountQuery } from "../lib/queries";
 import AppLink from "./AppLink";
-
-function SquareIcon() {
-  return (
-    <svg width="13" height="14" viewBox="0 0 13 14" fill="none" aria-hidden="true">
-      <rect x="0" y="0.2" width="12.8" height="12.8" fill="currentColor" />
-    </svg>
-  );
-}
+import { SquareIcon, StarIcon } from "./Arrow";
 
 function DotsIcon() {
   return (
@@ -55,18 +48,6 @@ function CloseIcon() {
       <path
         d="M12.05 1.4 10.65 0 6.02 4.62 1.4 0 0 1.4l4.62 4.62L0 10.65l1.4 1.4 4.62-4.62 4.63 4.62 1.4-1.4-4.62-4.63L12.05 1.4Z"
         fill="currentColor"
-      />
-    </svg>
-  );
-}
-
-function StarIcon() {
-  return (
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <path
-        d="M12 2v20M2 12h20M4.9 4.9l14.2 14.2M19.1 4.9 4.9 19.1"
-        stroke="currentColor"
-        stroke-width="1.6"
       />
     </svg>
   );
@@ -124,6 +105,25 @@ export default function Nav(props: { variant?: "site" | "dash" } = {}) {
     (target) => {
       setRotation((current) => nearestEquivalentAngle(current, target));
     },
+  );
+
+  // Focus follows the drawer panels: entering the info pane moves focus to
+  // its close button (the info button just went inert), and returning to the
+  // menu restores focus to the info button so keyboard users keep their place.
+  let infoToggleButton: HTMLButtonElement | undefined;
+  let infoCloseButton: HTMLButtonElement | undefined;
+  let previousPanel: "menu" | "info" | null = null;
+  createEffect(
+    () => panel(),
+    (next) => {
+      if (next === "info") {
+        infoCloseButton?.focus();
+      } else if (previousPanel === "info" && drawerOpen()) {
+        infoToggleButton?.focus();
+      }
+      previousPanel = next;
+    },
+    { defer: true },
   );
 
   function mountDrawer() {
@@ -357,6 +357,7 @@ export default function Nav(props: { variant?: "site" | "dash" } = {}) {
             </div>
 
             <button
+              ref={infoToggleButton}
               class="nav-info-button"
               type="button"
               onClick={() => setPanel("info")}
@@ -530,6 +531,7 @@ export default function Nav(props: { variant?: "site" | "dash" } = {}) {
             <span>( i )</span>
             <span>Info</span>
             <button
+              ref={infoCloseButton}
               class="info-close"
               type="button"
               onClick={() => setPanel("menu")}

@@ -7,6 +7,7 @@ import { checkPasswordBreached } from "../lib/hibp";
 import { captureException, setSentryUser } from "../lib/sentry-client";
 import { navItems } from "../lib/nav";
 import { currentHostname } from "../lib/runtime-url";
+import { StarIcon } from "./Arrow";
 import TurnstileWidget from "./TurnstileWidget";
 import AppLink from "./AppLink";
 import RouteStyles from "../lib/route-styles";
@@ -23,25 +24,6 @@ function loginMethodLabel(method: string): string {
 
 function breachErrorMessage(count: number): string {
   return `This password has appeared in ${count.toLocaleString()} data breach${count === 1 ? "" : "es"}. Choose a different password.`;
-}
-
-function AuthStar() {
-  return (
-    <svg
-      class="auth-dial-star"
-      width="22"
-      height="22"
-      viewBox="0 0 24 24"
-      fill="none"
-      aria-hidden="true"
-    >
-      <path
-        d="M12 2v20M2 12h20M4.9 4.9l14.2 14.2M19.1 4.9 4.9 19.1"
-        stroke="currentColor"
-        stroke-width="1.6"
-      />
-    </svg>
-  );
 }
 
 // The nav wheel, translated into a static poster: the site index arranged
@@ -65,7 +47,7 @@ function AuthWheel() {
         </div>
         <span class="auth-dial-dot" />
         <span class="auth-dial-core">
-          <AuthStar />
+          <StarIcon class="auth-dial-star" />
         </span>
       </div>
       <div class="auth-dial-foot caps">

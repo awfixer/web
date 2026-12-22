@@ -37,3 +37,32 @@ export function ArrowLeft() {
     </svg>
   );
 }
+
+/** Solid square used as the acw mark in the nav and auth shells. */
+export function SquareIcon() {
+  return (
+    <svg width="13" height="14" viewBox="0 0 13 14" fill="none" aria-hidden="true">
+      <rect x="0" y="0.2" width="12.8" height="12.8" fill="currentColor" />
+    </svg>
+  );
+}
+
+/** Eight-point star; the nav wheel's mark and the auth dial's center. */
+export function StarIcon(props: { class?: string } = {}) {
+  return (
+    <svg
+      class={props.class}
+      width="22"
+      height="22"
+      viewBox="0 0 24 24"
+      fill="none"
+      aria-hidden="true"
+    >
+      <path
+        d="M12 2v20M2 12h20M4.9 4.9l14.2 14.2M19.1 4.9 4.9 19.1"
+        stroke="currentColor"
+        stroke-width="1.6"
+      />
+    </svg>
+  );
+}
