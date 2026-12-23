@@ -68,7 +68,7 @@
   "devDependencies": {
     "@changesets/cli": "^2.29.8",
     "@medusajs/admin-sdk": "2.25.0",
-    "@medusajs/cli": "2.25.0",
+    "@medusajs/cli": "2.25.3",
     "@medusajs/framework": "2.25.0",
     "@medusajs/icons": "2.25.0",
     "@medusajs/medusa": "2.25.0",
