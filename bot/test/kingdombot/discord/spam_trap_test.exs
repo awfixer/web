@@ -9,7 +9,7 @@ defmodule Kingdombot.Discord.SpamTrapTest do
   alias Nostrum.Struct.Message.Component
   alias Nostrum.Struct.User
 
-  @channel_id 158_519_792_598_909_762
+  @channel_id 1_585_197_925_989_097_623
   @guild_id 100
   @bot_id 999
   @user_id 400
@@ -36,6 +36,7 @@ defmodule Kingdombot.Discord.SpamTrapTest do
 
   test "hard-codes the trap channel" do
     assert SpamTrap.channel_id() == @channel_id
+    assert to_string(SpamTrap.channel_id()) == "1585197925989097623"
     assert SpamTrap.trap_channel?(@channel_id)
     refute SpamTrap.trap_channel?(@other_channel_id)
     refute SpamTrap.trap_channel?(nil)

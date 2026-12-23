@@ -12,7 +12,7 @@ defmodule Kingdombot.Discord.SpamTrap do
 
   alias Kingdombot.Discord.DiscordApi
 
-  @channel_id 158_519_792_598_909_762
+  @channel_id 1_585_197_925_989_097_623
   @components_v2_flag 32_768
   @container_type 17
   @text_display_type 10
