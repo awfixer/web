@@ -59,27 +59,108 @@ export interface AccountOrdersView {
   error?: string;
 }
 
+export type SubscriptionTier = "base" | "pro" | "max";
+export type SubscriptionFundingType = "store_credit" | "card" | "other";
+
+export interface SubscriptionPlan {
+  tier: SubscriptionTier;
+  title: string;
+  handle: string;
+  description: string | null;
+  features: string[];
+  productId: string | null;
+  variantId: string | null;
+  variantTitle: string | null;
+  price: number | null;
+  currencyCode: string;
+  intervalLabel: string;
+  available: boolean;
+}
+
+export interface SubscriptionFunding {
+  type: SubscriptionFundingType | null;
+  methodId: string | null;
+}
+
+export interface SubscriptionScheduledPlan {
+  tier: SubscriptionTier | null;
+  title: string | null;
+  effectiveAt: string | null;
+}
+
+export interface SubscriptionPaymentRecovery {
+  state: string;
+  retryEligible: boolean;
+  attemptCount: number;
+  maxAttempts: number;
+  nextRetryAt: string | null;
+  lastErrorCode: string | null;
+  lastErrorMessage: string | null;
+}
+
 export interface AccountSubscription {
+  id: string;
   reference: string;
   status: string;
-  createdAt: string | null;
-  productTitle: string | null;
+  tier: SubscriptionTier | null;
+  productTitle: string;
   variantTitle: string | null;
-  thumbnail: string | null;
-  frequencyLabel: string;
+  price: number | null;
+  currencyCode: string | null;
+  intervalLabel: string;
+  createdAt: string | null;
+  startedAt: string | null;
   nextRenewalAt: string | null;
+  lastRenewalAt: string | null;
+  pausedAt: string | null;
+  cancelledAt: string | null;
+  cancelEffectiveAt: string | null;
   skipNextCycle: boolean;
   isTrial: boolean;
   trialEndsAt: string | null;
-  unitPrice: number | null;
-  currencyCode: string | null;
+  funding: SubscriptionFunding;
+  scheduledPlan: SubscriptionScheduledPlan | null;
+  paymentRecovery: SubscriptionPaymentRecovery | null;
 }
 
-export interface AccountSubscriptionsView {
+export interface AccountSubscriptionCard {
+  id: string;
+  brand: string;
+  last4: string | null;
+  expMonth: number | null;
+  expYear: number | null;
+  isDefault: boolean;
+}
+
+export interface AccountSubscriptionStoreCredit {
+  id: string;
+  currencyCode: string;
+  balance: number;
+}
+
+export interface AccountSubscriptionOverview {
   configured: boolean;
+  plans: SubscriptionPlan[];
   subscriptions: AccountSubscription[];
+  storeCreditAccounts: AccountSubscriptionStoreCredit[];
+  cards: AccountSubscriptionCard[];
+  currencyCode: string;
+  paymentProviders: {
+    storeCredit: boolean;
+    card: boolean;
+  };
   error?: string;
 }
+
+/**
+ * Subscription mutations return their outcome instead of throwing: Solid's
+ * production server-function boundary masks uncaught errors as "Internal
+ * Server Error", which hides useful messages like an insufficient store-credit
+ * balance or a missing saved card.
+ */
+export type SubscriptionActionResult =
+  | { ok: true; overview: AccountSubscriptionOverview }
+  | { ok: false; error: string };
 
 export interface AccountGiftCard {
   code: string;

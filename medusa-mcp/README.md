@@ -55,7 +55,7 @@ The server also starts when credentials are missing: tools return a clear config
 
 ## Tools
 
-`get_store_info` is always registered. Groups can be limited with `MEDUSA_MCP_TOOLSETS` (`orders,customers,products,catalog,inventory,pricing,promotions,raw`; empty = all).
+`get_store_info` is always registered. Groups can be limited with `MEDUSA_MCP_TOOLSETS` (`orders,customers,products,catalog,inventory,pricing,promotions,subscriptions,store_credit,raw`; empty = all).
 
 | Toolset | Read tools | Write tools (hidden when `MEDUSA_MCP_READ_ONLY=true`) |
 | --- | --- | --- |
@@ -67,6 +67,8 @@ The server also starts when credentials are missing: tools return a clear config
 | customers | `list_customers`, `get_customer`, `list_customer_groups` | `save_customer`, `save_customer_group`, `delete_customer_group` |
 | promotions | `list_promotions` | `create_promotion`, `update_promotion`, `delete_promotion` |
 | pricing | `list_price_lists` | `save_price_list`, `delete_price_list` |
+| subscriptions | `list_subscriptions`, `get_subscription`, `list_plan_offers`, `get_plan_offer` | `pause_subscription`, `resume_subscription`, `cancel_subscription`, `schedule_subscription_plan_change`, `update_subscription_payment_method`, `save_plan_offer`, `toggle_plan_offer` |
+| store_credit | `list_store_credit_accounts`, `get_store_credit_account`, `list_store_credit_transactions` | `save_store_credit_account`, `credit_store_credit_account`, `debit_store_credit_account` |
 | raw | `medusa_request` (GET) | `medusa_request` (POST/DELETE) |
 
 Notes:
@@ -80,9 +82,9 @@ Notes:
 
 ### Plugin routes in this backend
 
-This repo registers vendored Reorder, notification-email and automation plugins. The dedicated tools cover core commerce; use `medusa_request` for their Admin APIs, for example:
+This repo registers vendored Reorder, notification-email and automation plugins. Dedicated tools cover subscriptions, plan offers and store-credit accounts (`medusa_request` reaches the rest):
 
-- **Subscriptions (Reorder):** `GET /admin/subscriptions`, `GET /admin/subscriptions/:id`, `GET /admin/subscription-offers`, `GET /admin/renewals`, `GET /admin/dunning`, `GET /admin/cancellations`, `GET /admin/subscription-settings`, `GET /admin/subscription-analytics/...`; actions include `POST /admin/subscriptions/:id/pause`, `/resume`, `/cancel`, `/schedule-plan-change`, `/update-shipping-address`.
+- **Subscriptions (Reorder):** dedicated tools wrap `/admin/subscriptions` (list/get, pause, resume, cancel, schedule plan change, update payment method), `/admin/subscription-offers` (list/get, create/update via `save_plan_offer`, toggle), and `/admin/store-credit-accounts` (list/get/transactions, create, credit, debit). Use `medusa_request` for `GET /admin/renewals`, `/admin/dunning`, `/admin/cancellations`, `/admin/subscription-settings`, `/admin/subscription-analytics/...`, and other plugin actions such as `/update-shipping-address`.
 - **Notification emails:** `GET /admin/mpn/templates`, `/admin/mpn/templates/types`, `/admin/mpn/notifications`, `/admin/mpn/events`, `/admin/mpn/available-templates`; `POST /admin/mpn/render-template`. These routes require admin JWT auth (`MEDUSA_ADMIN_EMAIL` + `MEDUSA_ADMIN_PASSWORD`).
 - **Automations:** `/admin/mpn/automations`, `/admin/mpn/automations/available-events`, `/available-triggers`, `/available-actions`, `/actions`, `/rules`. Also require admin JWT auth.
 

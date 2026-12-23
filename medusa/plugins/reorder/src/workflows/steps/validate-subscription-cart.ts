@@ -24,6 +24,7 @@ export type ValidateSubscriptionCartStepInput = {
 type CartLineItemRecord = {
   id: string
   quantity: number
+  requires_shipping?: boolean | null
   metadata?: Record<string, unknown> | null
   variant?: {
     id: string
@@ -177,6 +178,15 @@ export const validateSubscriptionCartStep = createStep(
     )
 
     const paymentContext = await buildPaymentContext(container, cart)
+    // Digital plans (no-shipping line items) do not have an address. The
+    // column is not nullable, so an empty object is stored and renewal order
+    // creation omits it when there is nothing to send.
+    const requiresShipping = items.some(
+      (item) => item.requires_shipping !== false
+    )
+    const shippingAddress = requiresShipping
+      ? buildShippingAddress(cart.shipping_address)
+      : ({} as SubscriptionShippingAddress)
 
     return new StepResponse<ValidatedSubscriptionCart>({
       cart_id: cart.id,
@@ -195,7 +205,7 @@ export const validateSubscriptionCartStep = createStep(
         sku: subscriptionItem.variant?.sku ?? null,
       },
       pricing_snapshot: pricingSnapshot,
-      shipping_address: buildShippingAddress(cart.shipping_address),
+      shipping_address: shippingAddress,
       payment_context: paymentContext,
       trial_days:
         effectiveConfig.rules?.trial_enabled && effectiveConfig.rules.trial_days
@@ -227,6 +237,7 @@ async function loadCart(
       "payment_collection.id",
       "payment_collection.payment_sessions.*",
       "items.*",
+      "items.requires_shipping",
       "items.variant.id",
       "items.variant.title",
       "items.variant.sku",
@@ -368,7 +379,7 @@ async function buildPaymentContext(
     cart.payment_collection?.payment_sessions?.find((entry) => {
       const data = entry.data ?? {}
 
-      return typeof data.payment_method === "string" && !!data.payment_method
+      return !!readPaymentMethodReference(data.payment_method)
     }) ??
     cart.payment_collection?.payment_sessions?.[0] ??
     null
@@ -379,8 +390,12 @@ async function buildPaymentContext(
     )
   }
 
+  // Stripe returns the PaymentIntent's `payment_method` expanded as an
+  // object (`{ id: "pm_..." }`), while store-credit sessions and the plugin's
+  // own payment context use a plain string. Accept both shapes so the chosen
+  // saved card is recorded instead of falling back to the newest saved one.
   const paymentMethodReference =
-    readNullableString(session.data?.payment_method) ??
+    readPaymentMethodReference(session.data?.payment_method) ??
     (await resolveSavedPaymentMethodReference(
       container,
       cart.customer,
@@ -462,4 +477,15 @@ function readString(value: unknown) {
 
 function readNullableString(value: unknown) {
   return typeof value === "string" && value.trim() ? value.trim() : null
+}
+
+function readPaymentMethodReference(value: unknown) {
+  const direct = readNullableString(value)
+  if (direct) return direct
+
+  if (value && typeof value === "object" && "id" in value) {
+    return readNullableString((value as { id?: unknown }).id)
+  }
+
+  return null
 }

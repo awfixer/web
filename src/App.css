@@ -333,6 +333,7 @@ time {
 .index-tag,
 .noise-tag,
 .shop-test-badge,
+.shop-subscription-badge,
 .account-badge {
   display: inline-flex;
   align-items: center;

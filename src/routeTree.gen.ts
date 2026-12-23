@@ -38,6 +38,7 @@ import { Route as DashDeveloperRouteImport } from './routes/dash.developer'
 import { Route as DashNotificationsRouteImport } from './routes/dash.notifications'
 import { Route as DashSecurityRouteImport } from './routes/dash.security'
 import { Route as DashShopRouteImport } from './routes/dash.shop'
+import { Route as DashSubscriptionsRouteImport } from './routes/dash.subscriptions'
 import { Route as LegalIndexRouteImport } from './routes/legal.index'
 import { Route as LegalSlugRouteImport } from './routes/legal.$slug'
 import { Route as NoiseIndexRouteImport } from './routes/noise.index'
@@ -197,6 +198,11 @@ const DashShopRoute = DashShopRouteImport.update({
   path: '/shop',
   getParentRoute: () => DashRoute,
 } as any)
+const DashSubscriptionsRoute = DashSubscriptionsRouteImport.update({
+  id: '/subscriptions',
+  path: '/subscriptions',
+  getParentRoute: () => DashRoute,
+} as any)
 const LegalIndexRoute = LegalIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -292,6 +298,7 @@ export interface FileRoutesByFullPath {
   '/dash/notifications': typeof DashNotificationsRoute
   '/dash/security': typeof DashSecurityRoute
   '/dash/shop': typeof DashShopRoute
+  '/dash/subscriptions': typeof DashSubscriptionsRoute
   '/legal/$slug': typeof LegalSlugRoute
   '/noise/$slug': typeof NoiseSlugRoute
   '/pages/$slug': typeof PagesSlugRoute
@@ -329,6 +336,7 @@ export interface FileRoutesByTo {
   '/dash/notifications': typeof DashNotificationsRoute
   '/dash/security': typeof DashSecurityRoute
   '/dash/shop': typeof DashShopRoute
+  '/dash/subscriptions': typeof DashSubscriptionsRoute
   '/legal/$slug': typeof LegalSlugRoute
   '/noise/$slug': typeof NoiseSlugRoute
   '/pages/$slug': typeof PagesSlugRoute
@@ -374,6 +382,7 @@ export interface FileRoutesById {
   '/dash/notifications': typeof DashNotificationsRoute
   '/dash/security': typeof DashSecurityRoute
   '/dash/shop': typeof DashShopRoute
+  '/dash/subscriptions': typeof DashSubscriptionsRoute
   '/legal/$slug': typeof LegalSlugRoute
   '/noise/$slug': typeof NoiseSlugRoute
   '/pages/$slug': typeof PagesSlugRoute
@@ -420,6 +429,7 @@ export interface FileRouteTypes {
     | '/dash/notifications'
     | '/dash/security'
     | '/dash/shop'
+    | '/dash/subscriptions'
     | '/legal/$slug'
     | '/noise/$slug'
     | '/pages/$slug'
@@ -457,6 +467,7 @@ export interface FileRouteTypes {
     | '/dash/notifications'
     | '/dash/security'
     | '/dash/shop'
+    | '/dash/subscriptions'
     | '/legal/$slug'
     | '/noise/$slug'
     | '/pages/$slug'
@@ -501,6 +512,7 @@ export interface FileRouteTypes {
     | '/dash/notifications'
     | '/dash/security'
     | '/dash/shop'
+    | '/dash/subscriptions'
     | '/legal/$slug'
     | '/noise/$slug'
     | '/pages/$slug'
@@ -746,6 +758,13 @@ declare module '@tanstack/solid-router' {
       preLoaderRoute: typeof DashShopRouteImport
       parentRoute: typeof DashRoute
     }
+    '/dash/subscriptions': {
+      id: '/dash/subscriptions'
+      path: '/subscriptions'
+      fullPath: '/dash/subscriptions'
+      preLoaderRoute: typeof DashSubscriptionsRouteImport
+      parentRoute: typeof DashRoute
+    }
     '/legal/': {
       id: '/legal/'
       path: '/'
@@ -848,6 +867,7 @@ interface DashRouteChildren {
   DashNotificationsRoute: typeof DashNotificationsRoute
   DashSecurityRoute: typeof DashSecurityRoute
   DashShopRoute: typeof DashShopRoute
+  DashSubscriptionsRoute: typeof DashSubscriptionsRoute
   DashIndexRoute: typeof DashIndexRoute
 }
 
@@ -859,6 +879,7 @@ const DashRouteChildren: DashRouteChildren = {
   DashNotificationsRoute: DashNotificationsRoute,
   DashSecurityRoute: DashSecurityRoute,
   DashShopRoute: DashShopRoute,
+  DashSubscriptionsRoute: DashSubscriptionsRoute,
   DashIndexRoute: DashIndexRoute,
 }
 

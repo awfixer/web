@@ -13,7 +13,7 @@ function instructions(cfg: MedusaConfig): string {
       "). Orders can be referenced by their number (e.g. 1042) or order_... ID; products by ID or handle.",
     "Ask the user for explicit confirmation before canceling, refunding, deleting or other destructive changes. Destructive tools also ask through MCP elicitation when the client supports it.",
     "Use medusa_request only when no dedicated tool fits. It only reaches /admin/ paths; writes to api-keys, users and invites are blocked. Use it for custom plugin routes available in this backend:",
-    "- Subscriptions (Reorder): /admin/subscriptions (list/detail), /admin/subscription-offers, /admin/renewals, /admin/dunning, /admin/cancellations, /admin/subscription-settings, /admin/subscription-analytics/*. Writes include POST /admin/subscriptions/:id/pause, /resume, /cancel, /schedule-plan-change, /update-shipping-address.",
+    "- Subscriptions (Reorder): dedicated tools cover subscriptions (list/get, pause, resume, cancel, schedule plan change, update payment method), plan offers (list/get, save, toggle) and store credit accounts (list/get, transactions, create, credit, debit). Use medusa_request for renewals, dunning, cancellations, subscription settings and analytics: /admin/renewals, /admin/dunning, /admin/cancellations, /admin/subscription-settings, /admin/subscription-analytics/*.",
     "- Notification emails: /admin/mpn/templates, /admin/mpn/templates/types, /admin/mpn/notifications, /admin/mpn/events, /admin/mpn/available-templates, /admin/mpn/render-template.",
     "- Automations: /admin/mpn/automations, /admin/mpn/automations/available-events, /available-triggers, /available-actions, /actions, /rules.",
     cfg.adminEmail && cfg.adminPassword

@@ -1,6 +1,9 @@
 import { describe, expect, test } from "vitest";
 
 import {
+  dashNavItemForPath,
+  dashNavItems,
+  dashTitleForPath,
   nearestEquivalentAngle,
   nearestNavItem,
   navItemForPath,
@@ -37,6 +40,23 @@ describe("nav map", () => {
     expect(navTitleForPath("/pages/thing")).toBe("Pages");
     expect(navTitleForPath("/support")).toBe("Support");
     expect(navTitleForPath("/unknown")).toBe("acw");
+  });
+
+  test("has nine 40-degree dashboard slots including subscriptions", () => {
+    expect(dashNavItems).toHaveLength(9);
+    expect(new Set(dashNavItems.map((item) => item.to)).size).toBe(9);
+    expect(dashNavItems[0]).toMatchObject({ to: "/dash", angle: 90, slot: -90 });
+    expect(
+      dashNavItems.find((item) => item.to === "/dash/subscriptions"),
+    ).toMatchObject({
+      label: "3. Subscriptions",
+      angle: 10,
+      slot: -10,
+    });
+    expect(dashNavItemForPath("/dash/subscriptions")?.title).toBe(
+      "Subscriptions",
+    );
+    expect(dashTitleForPath("/dash/subscriptions")).toBe("Subscriptions");
   });
 
   test("snaps rotation to the nearest nav item without spinning", () => {

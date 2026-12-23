@@ -26,7 +26,6 @@ import OrdersPanel from "./account/OrdersPanel";
 import PasskeysPanel from "./account/PasskeysPanel";
 import PaymentMethodsPanel from "./account/PaymentMethodsPanel";
 import StoreCreditPanel from "./account/StoreCreditPanel";
-import SubscriptionsPanel from "./account/SubscriptionsPanel";
 import accountCss from "../styles/account.css?raw";
 
 function VerificationBanner(props: {
@@ -408,7 +407,6 @@ function AccountContent(props: {
                 paymentSetupType={props.paymentSetupType}
                 paymentSetupStatus={props.paymentSetupStatus}
               />
-              <SubscriptionsPanel />
               <GiftCardsPanel />
             </div>
           </section>
@@ -801,7 +799,7 @@ export default function AccountPage(props: {
               : "Your account";
   const lede = () =>
     props.section === "shop"
-      ? "Store credit, orders, addresses, payment methods, subscriptions, and gift cards."
+      ? "Store credit, orders, addresses, payment methods, and gift cards."
       : props.section === "notifications"
         ? "Optional email updates — transactional account and order mail is always sent."
         : props.section === "developer"
@@ -810,7 +808,7 @@ export default function AccountPage(props: {
             ? "Profile, email, passkeys, password, sessions, and account deletion."
             : props.section === "admin"
               ? "User administration for account admins."
-              : "Store credit, orders, addresses, payment methods, subscriptions, gift cards, and account settings.";
+              : "Store credit, orders, addresses, payment methods, gift cards, and account settings.";
   return (
     <main class="account-page">
       <RouteStyles id="account" css={accountCss} />

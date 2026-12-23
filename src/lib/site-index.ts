@@ -126,7 +126,7 @@ const accountSection: SiteIndexSection = {
       title: "Dashboard",
       href: "https://dash.acw.rest/",
       description:
-        "manage your profile, email verification, security, API keys, JWTs, one-time sign-in links, notification preferences, store credit, orders, addresses, saved cards, Cash App Pay, subscriptions, gift cards, and Kingdombot connections.",
+        "manage your profile, email verification, security, API keys, JWTs, one-time sign-in links, notification preferences, store credit, orders, addresses, saved cards, Cash App Pay, subscriptions, gift cards, and Kingdombot connections. Subscriptions for Base, Pro, and Max memberships live at dash.acw.rest/subscriptions.",
     },
     {
       title: "Sign in",

@@ -311,6 +311,44 @@ beforeAll(() => {
       if (req.method === "GET" && url.pathname === "/admin/subscriptions") {
         return json({ subscriptions: [{ id: "sub_1", status: "active" }], count: 1, limit: 20, offset: 0 });
       }
+      if (req.method === "GET" && url.pathname === "/admin/subscriptions/sub_1") {
+        return json({ subscription: { id: "sub_1", status: "active", reference: "SUB-1" } });
+      }
+      if (req.method === "POST" && /^\/admin\/subscriptions\/sub_1\/(pause|resume|cancel|schedule-plan-change|payment-method)$/.test(url.pathname)) {
+        return json({ subscription: { id: "sub_1", status: "active" }, body });
+      }
+      if (req.method === "GET" && url.pathname === "/admin/subscription-offers") {
+        return json({ plan_offers: [{ id: "offer_1", name: "Pro monthly" }], count: 1, limit: 20, offset: 0 });
+      }
+      if (req.method === "GET" && url.pathname === "/admin/subscription-offers/offer_1") {
+        return json({ plan_offer: { id: "offer_1", name: "Pro monthly", allowed_frequencies: [{ interval: "month", value: 1 }] } });
+      }
+      if (req.method === "POST" && (url.pathname === "/admin/subscription-offers" || url.pathname === "/admin/subscription-offers/offer_1")) {
+        return json({ plan_offer: { id: url.pathname.endsWith("/offer_1") ? "offer_1" : "offer_new", ...body } });
+      }
+      if (req.method === "POST" && url.pathname === "/admin/subscription-offers/offer_1/toggle") {
+        return json({ plan_offer: { id: "offer_1", is_enabled: body.is_enabled } });
+      }
+      if (req.method === "GET" && url.pathname === "/admin/store-credit-accounts") {
+        return json({
+          store_credit_accounts: [{ id: "sc_acc_1", customer_id: "cus_1", currency_code: "usd", balance: 30 }],
+          count: 1,
+          limit: 20,
+          offset: 0,
+        });
+      }
+      if (req.method === "GET" && url.pathname === "/admin/store-credit-accounts/sc_acc_1") {
+        return json({ store_credit_account: { id: "sc_acc_1", balance: 30 } });
+      }
+      if (req.method === "GET" && url.pathname === "/admin/store-credit-accounts/sc_acc_1/transactions") {
+        return json({ transactions: [{ id: "sc_trx_1", type: "credit", amount: 30 }], count: 1, limit: 20, offset: 0 });
+      }
+      if (req.method === "POST" && url.pathname === "/admin/store-credit-accounts") {
+        return json({ store_credit_account: { id: "sc_acc_new", ...body, balance: 0 } });
+      }
+      if (req.method === "POST" && /^\/admin\/store-credit-accounts\/sc_acc_1\/(credit|debit)$/.test(url.pathname)) {
+        return json({ store_credit_account: { id: "sc_acc_1", balance: url.pathname.endsWith("/credit") ? 55 : 10, body } });
+      }
       if (req.method === "GET" && url.pathname === "/admin/echo") {
         return json({ ok: true, query: Object.fromEntries(url.searchParams) });
       }
@@ -477,8 +515,19 @@ describe("MCP server", () => {
     expect(names).toContain("create_product");
     expect(names).toContain("delete_product");
     expect(names).toContain("set_stock_level");
+    expect(names).toContain("list_subscriptions");
+    expect(names).toContain("cancel_subscription");
+    expect(names).toContain("save_plan_offer");
+    expect(names).toContain("toggle_plan_offer");
+    expect(names).toContain("list_store_credit_accounts");
+    expect(names).toContain("credit_store_credit_account");
+    expect(names).toContain("debit_store_credit_account");
     expect(names).toContain("medusa_request");
     expect(names).not.toContain("save_product");
+    const debitCredit = tools.find((tool) => tool.name === "debit_store_credit_account")!;
+    expect(debitCredit.annotations?.destructiveHint).toBe(true);
+    const listOffers = tools.find((tool) => tool.name === "list_plan_offers")!;
+    expect(listOffers.annotations?.readOnlyHint).toBe(true);
     const deleteProduct = tools.find((tool) => tool.name === "delete_product")!;
     expect(deleteProduct.annotations?.destructiveHint).toBe(true);
     const listOrders = tools.find((tool) => tool.name === "list_orders")!;
@@ -493,6 +542,13 @@ describe("MCP server", () => {
     expect(names).toContain("list_orders");
     expect(names).not.toContain("cancel_order");
     expect(names).not.toContain("create_product");
+    expect(names).toContain("get_subscription");
+    expect(names).toContain("list_plan_offers");
+    expect(names).toContain("list_store_credit_accounts");
+    expect(names).not.toContain("pause_subscription");
+    expect(names).not.toContain("save_plan_offer");
+    expect(names).not.toContain("credit_store_credit_account");
+    expect(names).not.toContain("debit_store_credit_account");
     const raw = tools.find((tool) => tool.name === "medusa_request")!;
     const schema = raw.inputSchema as any;
     expect(schema.properties.method.enum).toEqual(["GET"]);
@@ -649,6 +705,87 @@ describe("MCP server", () => {
     const request = requests.find((item) => item.path === "/admin/echo")!;
     expect(request.headers.get("cf-access-client-id")).toBe("access-id");
     expect(request.headers.get("cf-access-client-secret")).toBe("access-secret");
+    await connection.close();
+  });
+
+  test("manages subscriptions, plan offers, and store credit through dedicated tools", async () => {
+    const connection = await connect(makeConfig());
+    requests.length = 0;
+
+    const list = await connection.client.callTool({ name: "list_subscriptions", arguments: { status: ["active"] } });
+    expect(list.isError).not.toBe(true);
+    expect(JSON.parse(textOf(list)).subscriptions[0].id).toBe("sub_1");
+    expect(requests[0]?.path).toBe("/admin/subscriptions");
+    expect(requests[0]?.query.get("status[]")).toBe("active");
+
+    const paused = await connection.client.callTool({
+      name: "pause_subscription",
+      arguments: { subscription_id: "sub_1", reason: "Customer asked" },
+    });
+    expect(paused.isError).not.toBe(true);
+    const pauseRequest = requests.find((request) => request.path === "/admin/subscriptions/sub_1/pause");
+    expect(pauseRequest?.body).toEqual({ reason: "Customer asked" });
+
+    const detail = await connection.client.callTool({ name: "get_subscription", arguments: { subscription_id: "sub_1" } });
+    expect(JSON.parse(textOf(detail)).subscription.reference).toBe("SUB-1");
+
+    requests.length = 0;
+    const created = await connection.client.callTool({
+      name: "save_plan_offer",
+      arguments: {
+        name: "Pro monthly",
+        scope: "product",
+        product_id: "prod_pro",
+        allowed_frequencies: [{ interval: "month", value: 1 }],
+      },
+    });
+    expect(created.isError).not.toBe(true);
+    const createRequest = requests.find((request) => request.method === "POST" && request.path === "/admin/subscription-offers");
+    expect(createRequest?.body).toMatchObject({
+      name: "Pro monthly",
+      scope: "product",
+      product_id: "prod_pro",
+      is_enabled: true,
+      allowed_frequencies: [{ interval: "month", value: 1 }],
+    });
+
+    requests.length = 0;
+    const updated = await connection.client.callTool({
+      name: "save_plan_offer",
+      arguments: { offer_id: "offer_1", is_enabled: false, discounts: null },
+    });
+    expect(updated.isError).not.toBe(true);
+    const updateRequest = requests.find((request) => request.path === "/admin/subscription-offers/offer_1");
+    expect(updateRequest?.body).toEqual({ is_enabled: false, discounts: null });
+
+    const toggled = await connection.client.callTool({
+      name: "toggle_plan_offer",
+      arguments: { offer_id: "offer_1", is_enabled: true },
+    });
+    expect(toggled.isError).not.toBe(true);
+
+    const offers = await connection.client.callTool({ name: "list_plan_offers", arguments: { frequency: "month" } });
+    expect(JSON.parse(textOf(offers)).plan_offers[0].id).toBe("offer_1");
+
+    requests.length = 0;
+    const accounts = await connection.client.callTool({ name: "list_store_credit_accounts", arguments: { customer_id: "cus_1" } });
+    expect(accounts.isError).not.toBe(true);
+    expect(JSON.parse(textOf(accounts)).store_credit_accounts[0].balance).toBe(30);
+    expect(requests[0]?.query.get("customer_id")).toBe("cus_1");
+
+    const credit = await connection.client.callTool({
+      name: "credit_store_credit_account",
+      arguments: { account_id: "sc_acc_1", amount: 25, note: "Refund" },
+    });
+    expect(credit.isError).not.toBe(true);
+    const debit = await connection.client.callTool({
+      name: "debit_store_credit_account",
+      arguments: { account_id: "sc_acc_1", amount: 5 },
+    });
+    expect(debit.isError).not.toBe(true);
+    expect(requests.some((request) => request.path === "/admin/store-credit-accounts/sc_acc_1/credit" && request.body?.amount === 25)).toBe(true);
+    expect(requests.some((request) => request.path === "/admin/store-credit-accounts/sc_acc_1/debit" && request.body?.amount === 5)).toBe(true);
+
     await connection.close();
   });
 

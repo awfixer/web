@@ -32,13 +32,16 @@ you want to adapt it. Licensed under [MIT](./LICENSE).
   authorization, stored in Neon Postgres through Drizzle
   (`src/lib/auth-schema.ts`).
   `/account` renders store credit, orders, editable shipping addresses, saved
-  cards and Cash App Pay, passkey management, subscriptions, gift cards, API
-  keys/JWT, one-time links, admin tools for admins, and profile/security
-  settings.
-- **Shop** — Medusa v2.25 storefront at `/shop` and `/shop/item/<handle>`,
-  instant search backed by Medusa Search, and account-gated carts. Checkout
-  supports Stripe when configured; order confirmations and automatic store
-  credit notices go out through Resend.
+  cards and Cash App Pay, passkey management, gift cards, API keys/JWT,
+  one-time links, admin tools for admins, and profile/security settings.
+- **Shop & subscriptions** — Medusa v2.25 storefront at `/shop` and
+  `/shop/item/<handle>`, instant search backed by Medusa Search, and
+  account-gated carts. Base ($5/month), Pro ($25/month), and Max ($100/month)
+  memberships are Medusa products shown in `/shop`; subscribe, switch, pause,
+  cancel, or retry failed payments from `/dash/subscriptions`, paying with
+  store credit or a saved Stripe card. Ordinary cart checkout is not connected
+  yet; order confirmations and automatic store credit notices go out through
+  Resend.
 - **Support** — account-gated `/support` tickets: a user opens a ticket, the
   site owner receives it by email and replies from their mail client, and the
   Worker polls Resend's Receiving API every minute to append the reply to the
@@ -100,10 +103,12 @@ you want to adapt it. Licensed under [MIT](./LICENSE).
   and `dash.bot.acw.rest` (the old host now 308-redirects here). Requires a signed-in session plus a passkey
   assertion from the last 15 minutes (stale step-up redirects to
   `accounts.acw.rest/mfa?stepup=1&redirect=...`). Sections: Overview, Shop
-  (store credit, orders, addresses, payment methods, subscriptions, gift
-  cards), Connections (Discord/Spotify/GitHub), Bot (status, membership, now
-  playing), Notifications, Security, Developer, Admin. Uses a dashboard variant
-  of the radial nav wheel.
+  (store credit, orders, addresses, payment methods, gift cards),
+  Subscriptions (Base/Pro/Max plans, current plan, store credit or saved card
+  funding, pause/resume/cancel, failed-payment retry), Connections
+  (Discord/Spotify/GitHub), Bot (status, membership, now playing),
+  Notifications, Security, Developer, Admin. Uses a 9-item dashboard variant of
+  the radial nav wheel.
 - **`discordbot.acw.rest`** — the bot's edge Worker: Discord interactions
   (`/interactions`), public `/health`, GET/HEAD proxied to Fly for the restyled
   status page (Better Auth-gated, MFA session required) and the stateless
@@ -131,7 +136,7 @@ you want to adapt it. Licensed under [MIT](./LICENSE).
 | `/mfa` | Required email verification → passkey MFA setup/challenge gate, plus the step-up passkey check (`?stepup=1`) |
 | `/device` | Signed-in device authorization approval page (`user_code`; requires a fresh passkey step-up) |
 | `/one-time-token` | Verifies a single-use sign-in link and redirects |
-| `/dash/*` | Internal dashboard routes (`/dash`, `/dash/shop`, `/dash/connections`, `/dash/bot`, `/dash/notifications`, `/dash/security`, `/dash/developer`, `/dash/admin`); `dash.acw.rest/<section>` maps to them in production, localhost serves `/dash/*`. `acw.rest/account` 308s to `dash.acw.rest` |
+| `/dash/*` | Internal dashboard routes (`/dash`, `/dash/shop`, `/dash/subscriptions`, `/dash/connections`, `/dash/bot`, `/dash/notifications`, `/dash/security`, `/dash/developer`, `/dash/admin`); `dash.acw.rest/<section>` maps to them in production, localhost serves `/dash/*`. `acw.rest/account` 308s to `dash.acw.rest` |
 | `/support` | Account-gated support tickets and email-backed reply threads (stays on acw.rest behind the global gate) |
 | `/who`, `/credits` | About page (`content/about.md`) and colophon |
 | `/index`, `/llms.txt` | Human-readable and markdown site indexes |
@@ -288,18 +293,19 @@ must set `BETTER_AUTH_URL=https://acw.rest` and
   (Have I Been Pwned checked), notification preferences, change-email, and
   account deletion, plus developer access (API keys and JWT), one-time
   sign-in links, and admin tools when the account is an admin, plus shop
-  panels: store credit, orders, subscriptions, gift cards, editable
-  shipping/billing addresses (add, edit, delete, default), and Stripe saved
-  payment methods (cards via Card Element, Cash App Pay via Cash App's
-  authorization flow, set default, remove). Optional product-update/newsletter
-  preferences are stored in Neon (`src/lib/notifications.ts`); transactional
-  emails are always sent. The shop panels call signed Medusa endpoints:
-  addresses and saved payment methods use the Worker-provisioned canonical
-  Medusa customer (`ensureAccountCustomer`), while store
-  credit/orders/subscriptions/gift cards resolve all matching customers by the
-  verified account email. Each panel handles loading, unconfigured, empty, and
-  error states; without `VITE_STRIPE_PUBLISHABLE_KEY` the add form is disabled
-  while saved methods still list.
+  panels: store credit, orders, gift cards, editable shipping/billing addresses
+  (add, edit, delete, default), and Stripe saved payment methods (cards via
+  Card Element, Cash App Pay via Cash App's authorization flow, set default,
+  remove). Subscriptions live in their own dashboard section/page. Optional
+  product-update/newsletter preferences are stored in Neon
+  (`src/lib/notifications.ts`); transactional emails are always sent. Shop and
+  subscription panels call signed Medusa endpoints: addresses and saved payment
+  methods use the Worker-provisioned canonical Medusa customer
+  (`ensureAccountCustomer`), while store credit/orders/subscriptions/gift cards
+  resolve all matching customers by the verified account email. Each panel
+  handles loading, unconfigured, empty, and error states; without
+  `VITE_STRIPE_PUBLISHABLE_KEY` the add form is disabled while saved methods
+  still list.
 - `/cart` is account-gated: `beforeLoad` redirects signed-out visitors and
   every cart server function calls `requireAccount()`. The server maps Better
   Auth user ids to Medusa carts/customers in the Neon `account_cart` table
@@ -394,8 +400,9 @@ Other integrations, documented in [medusa/README.md](./medusa/README.md):
 
 The local stdio MCP server in `medusa-mcp/` gives agents a guarded Admin API
 toolset (products/variants, orders/fulfillment, inventory, customers,
-categories/collections, promotions, price lists, and a `medusa_request` escape
-hatch for plugin routes). It is installed in `.mcp.json` (Claude Code) and
+categories/collections, promotions, price lists, Reorder subscriptions and
+plan offers, store credit accounts, and a `medusa_request` escape hatch for
+other plugin routes). It is installed in `.mcp.json` (Claude Code) and
 `opencode.json` (OpenCode) with no secrets in either file. See
 [medusa-mcp/README.md](./medusa-mcp/README.md) for the full tool and safety
 reference. To connect it:

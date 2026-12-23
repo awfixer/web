@@ -18,6 +18,7 @@ export interface ShopProduct {
   thumbnail: string | null;
   images: string[];
   isTestItem: boolean;
+  subscriptionTier: "base" | "pro" | "max" | null;
   variants: ShopVariant[];
 }
 

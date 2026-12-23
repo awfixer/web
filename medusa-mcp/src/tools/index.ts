@@ -10,6 +10,8 @@ import { registerCatalogTools } from "./catalog.js";
 import { registerInventoryTools } from "./inventory.js";
 import { registerPricingTools } from "./pricing.js";
 import { registerPromotionTools } from "./promotions.js";
+import { registerSubscriptionTools } from "./subscriptions.js";
+import { registerStoreCreditTools } from "./store-credit.js";
 import { registerRawTool } from "./raw.js";
 
 const MODULES: Record<Toolset, (ctx: ToolContext) => void> = {
@@ -20,6 +22,8 @@ const MODULES: Record<Toolset, (ctx: ToolContext) => void> = {
   inventory: registerInventoryTools,
   pricing: registerPricingTools,
   promotions: registerPromotionTools,
+  subscriptions: registerSubscriptionTools,
+  store_credit: registerStoreCreditTools,
   raw: registerRawTool,
 };
 

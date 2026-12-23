@@ -8,7 +8,6 @@ import {
   accountOrdersQuery,
   accountPaymentMethodsQuery,
   accountStoreCreditQuery,
-  accountSubscriptionsQuery,
   prefetch,
 } from "../lib/queries";
 import { searchString } from "../lib/search";
@@ -25,7 +24,6 @@ export const Route = createFileRoute("/dash/shop")({
   loader: ({ context }) => {
     prefetch(context.queryClient, accountStoreCreditQuery());
     prefetch(context.queryClient, accountOrdersQuery());
-    prefetch(context.queryClient, accountSubscriptionsQuery());
     prefetch(context.queryClient, accountGiftCardsQuery());
     prefetch(context.queryClient, accountAddressesQuery());
     prefetch(context.queryClient, accountPaymentMethodsQuery());
@@ -33,7 +31,7 @@ export const Route = createFileRoute("/dash/shop")({
   head: () =>
     pageHead(
       "Shop - acw dashboard",
-      "Store credit, orders, addresses, payment methods, subscriptions, and gift cards.",
+      "Store credit, orders, addresses, payment methods, and gift cards.",
     ),
   component: DashShopRoute,
 });

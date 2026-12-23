@@ -109,34 +109,49 @@ const stripePaymentMethodConfiguration =
   process.env.STRIPE_PAYMENT_METHOD_CONFIGURATION ||
   'pmc_1TygbAIWyzmMy2KjCuFyh6H0'
 
-const stripeModules = stripeApiKey
-  ? [
-      {
-        resolve: '@medusajs/medusa/payment',
-        options: {
-          providers: [
-            {
-              resolve: '@medusajs/medusa/payment-stripe',
-              id: 'stripe',
-              options: {
-                apiKey: stripeApiKey,
-                webhookSecret: process.env.STRIPE_WEBHOOK_SECRET || '',
-                // Dynamic payment methods let the Stripe Dashboard config
-                // control which methods show (card wallets now, stablecoins
-                // once Stripe approves the Crypto payment method).
-                automaticPaymentMethods: true,
-                paymentMethodConfiguration: stripePaymentMethodConfiguration,
-                paymentDescription: 'acw order',
-                ...(process.env.STRIPE_API_VERSION
-                  ? { apiVersion: process.env.STRIPE_API_VERSION }
-                  : {}),
-              },
-            },
-          ],
+// Store credit is always available as a payment provider (it settles against
+// the loyalty plugin's ledger), so the payment module is always configured.
+// Stripe joins the same module when its key is present.
+const paymentModule = [
+  {
+    resolve: '@medusajs/medusa/payment',
+    // The store-credit provider settles against the loyalty plugin's ledger and
+    // uses the locking/query modules, so expose them in the Payment module's
+    // local container (providers only receive that container's cradle).
+    definition: {
+      dependencies: ['logger', 'store_credit', 'query', 'locking'],
+    },
+    options: {
+      providers: [
+        {
+          resolve: './src/modules/store-credit-payment',
+          options: {},
         },
-      },
-    ]
-  : []
+        ...(stripeApiKey
+          ? [
+              {
+                resolve: '@medusajs/medusa/payment-stripe',
+                id: 'stripe',
+                options: {
+                  apiKey: stripeApiKey,
+                  webhookSecret: process.env.STRIPE_WEBHOOK_SECRET || '',
+                  // Dynamic payment methods let the Stripe Dashboard config
+                  // control which methods show (card wallets now, stablecoins
+                  // once Stripe approves the Crypto payment method).
+                  automaticPaymentMethods: true,
+                  paymentMethodConfiguration: stripePaymentMethodConfiguration,
+                  paymentDescription: 'acw order',
+                  ...(process.env.STRIPE_API_VERSION
+                    ? { apiVersion: process.env.STRIPE_API_VERSION }
+                    : {}),
+                },
+              },
+            ]
+          : []),
+      ],
+    },
+  },
+]
 
 module.exports = defineConfig({
   projectConfig: {
@@ -185,5 +200,5 @@ module.exports = defineConfig({
       options: {},
     },
   ],
-  modules: [...redisModules, ...notificationModules, ...stripeModules],
+  modules: [...redisModules, ...notificationModules, ...paymentModule],
 })

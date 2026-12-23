@@ -7,7 +7,6 @@ import {
   loadAccountOrders,
   loadAccountPaymentMethods,
   loadAccountStoreCredit,
-  loadAccountSubscriptions,
 } from "./medusa";
 import type {
   AccountAddressesView,
@@ -15,7 +14,6 @@ import type {
   AccountOrdersView,
   AccountPaymentMethodsView,
   AccountStoreCreditView,
-  AccountSubscriptionsView,
 } from "./account-types";
 
 export const getAccountStoreCredit = GET(
@@ -29,13 +27,6 @@ export const getAccountOrders = GET(async (): Promise<AccountOrdersView> => {
   "use server";
   return loadAccountOrders(await requireStepUpAccount());
 });
-
-export const getAccountSubscriptions = GET(
-  async (): Promise<AccountSubscriptionsView> => {
-    "use server";
-    return loadAccountSubscriptions(await requireStepUpAccount());
-  },
-);
 
 export const getAccountGiftCards = GET(
   async (): Promise<AccountGiftCardsView> => {

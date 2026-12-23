@@ -23,6 +23,7 @@
     "test:unit": "TEST_TYPE=unit NODE_OPTIONS=--experimental-vm-modules jest --silent --runInBand --forceExit",
     "db:migrate": "node scripts/build-plugins.mjs && medusa db:migrate",
     "seed:demo": "medusa exec ./src/scripts/seed-demo-products.ts",
+    "seed:subscriptions": "medusa exec ./src/scripts/seed-subscription-plans.ts",
     "sanity:sync": "medusa exec ./src/scripts/sync-products-to-sanity.ts",
     "user:create": "medusa user -e \"$MEDUSA_ADMIN_EMAIL\" -p \"$MEDUSA_ADMIN_PASSWORD\"",
     "predeploy": "medusa db:migrate"

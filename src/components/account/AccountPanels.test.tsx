@@ -11,7 +11,6 @@ import type {
   AccountOrdersView,
   AccountPaymentMethodsView,
   AccountStoreCreditView,
-  AccountSubscriptionsView,
 } from "../../lib/account-types";
 import {
   accountAddressesQuery,
@@ -19,7 +18,6 @@ import {
   accountOrdersQuery,
   accountPaymentMethodsQuery,
   accountStoreCreditQuery,
-  accountSubscriptionsQuery,
   createQueryClient,
 } from "../../lib/queries";
 import { expectNoAxeViolations } from "../../test/a11y";
@@ -29,7 +27,6 @@ import GiftCardsPanel from "./GiftCardsPanel";
 import OrdersPanel from "./OrdersPanel";
 import PaymentMethodsPanel from "./PaymentMethodsPanel";
 import StoreCreditPanel from "./StoreCreditPanel";
-import SubscriptionsPanel from "./SubscriptionsPanel";
 
 const actionMocks = vi.hoisted(() => ({
   createAccountAddress: vi.fn(),
@@ -99,27 +96,6 @@ const ordersView: AccountOrdersView = {
   count: 1,
   limit: 10,
   offset: 0,
-};
-
-const subscriptionsView: AccountSubscriptionsView = {
-  configured: true,
-  subscriptions: [
-    {
-      reference: "sub_123",
-      status: "active",
-      createdAt: "2026-12-01T00:00:00.000Z",
-      productTitle: "Daily Coffee",
-      variantTitle: "Whole bean",
-      thumbnail: null,
-      frequencyLabel: "Every month",
-      nextRenewalAt: "2027-01-01T00:00:00.000Z",
-      skipNextCycle: false,
-      isTrial: false,
-      trialEndsAt: null,
-      unitPrice: 18,
-      currencyCode: "usd",
-    },
-  ],
 };
 
 const giftCardsView: AccountGiftCardsView = {
@@ -296,25 +272,6 @@ describe("account commerce panels", () => {
       "href",
       "/shop",
     );
-  });
-
-  test("SubscriptionsPanel renders recurring details", () => {
-    const { getByRole, getByText } = renderPanel(
-      () => <SubscriptionsPanel />,
-      (client) => {
-        client.setQueryData(
-          accountSubscriptionsQuery().queryKey,
-          subscriptionsView,
-        );
-      },
-    );
-
-    expect(
-      getByRole("heading", { level: 3, name: "Subscriptions" }),
-    ).toBeInTheDocument();
-    expect(getByText("Daily Coffee")).toBeInTheDocument();
-    expect(getByText(/sub_123/)).toHaveTextContent("Every month");
-    expect(getByText("Active")).toBeInTheDocument();
   });
 
   test("GiftCardsPanel renders code and value", () => {
@@ -571,7 +528,6 @@ describe("account commerce panels", () => {
     const queryClient = createQueryClient();
     queryClient.setQueryData(accountStoreCreditQuery().queryKey, storeCreditView);
     queryClient.setQueryData(accountOrdersQuery().queryKey, ordersView);
-    queryClient.setQueryData(accountSubscriptionsQuery().queryKey, subscriptionsView);
     queryClient.setQueryData(accountGiftCardsQuery().queryKey, giftCardsView);
     queryClient.setQueryData(accountAddressesQuery().queryKey, addressesView);
     queryClient.setQueryData(
@@ -587,7 +543,6 @@ describe("account commerce panels", () => {
             <OrdersPanel />
             <AddressesPanel />
             <PaymentMethodsPanel />
-            <SubscriptionsPanel />
             <GiftCardsPanel />
           </Wrapper>
         </TestRouter>

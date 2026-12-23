@@ -16,7 +16,7 @@ import { addToCart } from "../lib/shop";
 import { formatMoney } from "../lib/money";
 import type { ShopProduct } from "../lib/shop-types";
 import ShopSearchResults from "./ShopSearch";
-import { loginHref, signupHref, siteRedirectUrl } from "../lib/hosts";
+import { dashHref, loginHref, signupHref, siteRedirectUrl } from "../lib/hosts";
 import { currentHostname } from "../lib/runtime-url";
 import AppLink from "./AppLink";
 
@@ -106,8 +106,16 @@ function ProductCard(props: { product: ShopProduct; signedIn: boolean }) {
               <span class="shop-test-badge caps">Test item</span>
             </Show>
           </div>
-          <span class="shop-price">{priceLabel()}</span>
+          <span class="shop-price">
+            {priceLabel()}
+            <Show when={props.product.subscriptionTier}>
+              <span class="shop-price-cadence"> / month</span>
+            </Show>
+          </span>
         </div>
+        <Show when={props.product.subscriptionTier}>
+          <span class="shop-subscription-badge caps">Subscription</span>
+        </Show>
         <Show when={props.product.description}>
           {(description) => <p class="shop-card-desc">{description()}</p>}
         </Show>
@@ -116,48 +124,63 @@ function ProductCard(props: { product: ShopProduct; signedIn: boolean }) {
           fallback={<p class="shop-card-unavailable">Currently unavailable</p>}
         >
           <div class="shop-card-actions">
-            <Show when={props.product.variants.length > 1}>
-              <label class="shop-variant-field">
-                <span class="sr-only">Choose variant</span>
-                <select
-                  class="shop-variant-select"
-                  value={selectedVariant()?.id ?? ""}
-                  disabled={add.isPending}
-                  onChange={(event) =>
-                    setSelectedVariantId(event.currentTarget.value)
-                  }
-                >
-                  <For each={props.product.variants}>
-                    {(variant) => (
-                      <option value={variant.id}>{variant.title}</option>
-                    )}
-                  </For>
-                </select>
-              </label>
-            </Show>
             <Show
-              when={props.signedIn}
+              when={!props.product.subscriptionTier}
               fallback={
                 <a
-                  href={loginHref(siteRedirectUrl("/shop", currentHostname()), currentHostname())}
+                  href={dashHref(
+                    `/subscriptions?plan=${props.product.subscriptionTier}`,
+                    currentHostname(),
+                  )}
                   class="shop-add shop-add-link"
                 >
-                  Sign in to add
+                  Subscribe
                 </a>
               }
             >
-              <button
-                class="shop-add"
-                type="button"
-                onClick={handleAdd}
-                disabled={add.isPending || !selectedVariant()}
+              <Show when={props.product.variants.length > 1}>
+                <label class="shop-variant-field">
+                  <span class="sr-only">Choose variant</span>
+                  <select
+                    class="shop-variant-select"
+                    value={selectedVariant()?.id ?? ""}
+                    disabled={add.isPending}
+                    onChange={(event) =>
+                      setSelectedVariantId(event.currentTarget.value)
+                    }
+                  >
+                    <For each={props.product.variants}>
+                      {(variant) => (
+                        <option value={variant.id}>{variant.title}</option>
+                      )}
+                    </For>
+                  </select>
+                </label>
+              </Show>
+              <Show
+                when={props.signedIn}
+                fallback={
+                  <a
+                    href={loginHref(siteRedirectUrl("/shop", currentHostname()), currentHostname())}
+                    class="shop-add shop-add-link"
+                  >
+                    Sign in to add
+                  </a>
+                }
               >
-                {add.isPending
-                  ? "Adding…"
-                  : added()
-                    ? "Added to cart"
-                    : "Add to cart"}
-              </button>
+                <button
+                  class="shop-add"
+                  type="button"
+                  onClick={handleAdd}
+                  disabled={add.isPending || !selectedVariant()}
+                >
+                  {add.isPending
+                    ? "Adding…"
+                    : added()
+                      ? "Added to cart"
+                      : "Add to cart"}
+                </button>
+              </Show>
             </Show>
           </div>
           <Show when={addError()}>

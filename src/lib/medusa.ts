@@ -22,7 +22,13 @@ import type {
   AccountStoreCreditTransaction,
   AccountStoreCreditView,
   AccountSubscription,
-  AccountSubscriptionsView,
+  AccountSubscriptionCard,
+  AccountSubscriptionOverview,
+  AccountSubscriptionStoreCredit,
+  SubscriptionFundingType,
+  SubscriptionPaymentRecovery,
+  SubscriptionPlan,
+  SubscriptionTier,
 } from "./account-types";
 import {
   deleteAccountCart,
@@ -153,14 +159,24 @@ function toShopProduct(
   if (product.thumbnail && !images.includes(product.thumbnail)) {
     images.unshift(product.thumbnail);
   }
+  const handle = product.handle ?? product.id;
+  const rawTier = metadata?.subscription_tier;
+  const subscriptionTier =
+    rawTier === "base" || rawTier === "pro" || rawTier === "max"
+      ? rawTier
+      : metadata?.subscription_plan === true &&
+          (handle === "base" || handle === "pro" || handle === "max")
+        ? handle
+        : null;
   return {
     id: product.id,
     title: product.title ?? "Untitled",
     description: product.description ?? null,
-    handle: product.handle ?? product.id,
+    handle,
     thumbnail: product.thumbnail ?? null,
     images,
     isTestItem: metadata?.test_item === true,
+    subscriptionTier,
     variants: ((product.variants ?? []) as VariantWithPrice[]).map((variant) =>
       toShopVariant(variant, fallbackCurrency),
     ),
@@ -189,7 +205,13 @@ function toCartView(cart: HttpTypes.StoreCart): CartView {
 
 async function getDefaultRegion(sdk: Medusa) {
   const { regions } = await sdk.store.region.list();
-  const region = regions?.[0];
+  // The storefront prices in USD; Medusa can have additional regional
+  // currencies (for example the starter Europe/EUR region), so prefer the USD
+  // region over whichever region happens to come back first.
+  const region =
+    regions?.find(
+      (entry) => (entry.currency_code ?? "").toLowerCase() === "usd",
+    ) ?? regions?.[0];
   if (!region) {
     throw new Error("Medusa has no region configured yet.");
   }
@@ -713,7 +735,14 @@ type AccountEndpoint =
   | "/store/account/payment-methods"
   | "/store/account/payment-methods/setup-intent"
   | "/store/account/payment-methods/delete"
-  | "/store/account/payment-methods/default";
+  | "/store/account/payment-methods/default"
+  | "/store/account/subscriptions/checkout"
+  | `/store/account/subscriptions/${string}/pause`
+  | `/store/account/subscriptions/${string}/resume`
+  | `/store/account/subscriptions/${string}/cancel`
+  | `/store/account/subscriptions/${string}/plan`
+  | `/store/account/subscriptions/${string}/funding`
+  | `/store/account/subscriptions/${string}/retry-payment`;
 
 function finiteNumber(value: unknown): number {
   const parsed =
@@ -751,6 +780,7 @@ async function requestAccountResource<T>(
   path: AccountEndpoint,
   account: Account,
   payload: Record<string, unknown> = {},
+  timeoutMs = 10_000,
 ): Promise<T> {
   const secret = env.ACCOUNT_API_SECRET;
   if (!secret) {
@@ -794,7 +824,7 @@ async function requestAccountResource<T>(
     method: "POST",
     headers,
     body,
-    signal: AbortSignal.timeout(10_000),
+    signal: AbortSignal.timeout(timeoutMs),
   });
 
   if (!response.ok) {
@@ -997,68 +1027,369 @@ export async function loadAccountOrders(
   }
 }
 
-interface RawSubscription {
+interface RawSubscriptionPlan {
+  tier?: unknown;
+  title?: unknown;
+  handle?: unknown;
+  description?: unknown;
+  features?: unknown;
+  product_id?: unknown;
+  variant_id?: unknown;
+  variant_title?: unknown;
+  price?: unknown;
+  currency_code?: unknown;
+  available?: unknown;
+}
+
+interface RawAccountSubscription {
+  id?: unknown;
   reference?: unknown;
   status?: unknown;
+  tier?: unknown;
+  product_title?: unknown;
+  variant_title?: unknown;
+  price?: unknown;
+  currency_code?: unknown;
+  interval_label?: unknown;
   created_at?: unknown;
+  started_at?: unknown;
   next_renewal_at?: unknown;
-  frequency_label?: unknown;
-  frequency_interval?: unknown;
-  frequency_value?: unknown;
+  last_renewal_at?: unknown;
+  paused_at?: unknown;
+  cancelled_at?: unknown;
+  cancel_effective_at?: unknown;
   skip_next_cycle?: unknown;
   is_trial?: unknown;
   trial_ends_at?: unknown;
-  product_title?: unknown;
-  variant_title?: unknown;
-  thumbnail?: unknown;
-  unit_price?: unknown;
-  currency_code?: unknown;
+  funding?: { type?: unknown; method_id?: unknown } | null;
+  scheduled_plan?: { tier?: unknown; title?: unknown; effective_at?: unknown } | null;
+  payment_recovery?: {
+    state?: unknown;
+    retry_eligible?: unknown;
+    attempt_count?: unknown;
+    max_attempts?: unknown;
+    next_retry_at?: unknown;
+    last_error_code?: unknown;
+    last_error_message?: unknown;
+  } | null;
 }
 
-function mapSubscription(subscription: RawSubscription): AccountSubscription {
+interface RawSubscriptionStoreCreditAccount {
+  id?: unknown;
+  currency_code?: unknown;
+  balance?: unknown;
+}
+
+interface RawSubscriptionCard {
+  id?: unknown;
+  brand?: unknown;
+  last4?: unknown;
+  exp_month?: unknown;
+  exp_year?: unknown;
+  is_default?: unknown;
+}
+
+interface RawSubscriptionOverview {
+  plans?: RawSubscriptionPlan[];
+  subscriptions?: RawAccountSubscription[];
+  store_credit_accounts?: RawSubscriptionStoreCreditAccount[];
+  cards?: RawSubscriptionCard[];
+  currency_code?: unknown;
+  payment_providers?: { store_credit?: unknown; card?: unknown } | null;
+}
+
+function subscriptionTier(value: unknown): SubscriptionTier | null {
+  return value === "base" || value === "pro" || value === "max" ? value : null;
+}
+
+function fundingType(value: unknown): SubscriptionFundingType | null {
+  return value === "store_credit" || value === "card" || value === "other"
+    ? value
+    : null;
+}
+
+function mapSubscriptionPlan(raw: RawSubscriptionPlan): SubscriptionPlan | null {
+  const tier = subscriptionTier(raw.tier);
+  if (!tier) return null;
+  const features = Array.isArray(raw.features)
+    ? raw.features
+        .filter((entry): entry is string => typeof entry === "string")
+        .map((entry) => entry.trim())
+        .filter(Boolean)
+    : [];
   return {
-    reference: stringOrNull(subscription.reference) ?? "Subscription",
-    status: stringOrNull(subscription.status) ?? "active",
-    createdAt: isoOrNull(subscription.created_at),
-    productTitle: stringOrNull(subscription.product_title),
-    variantTitle: stringOrNull(subscription.variant_title),
-    thumbnail: stringOrNull(subscription.thumbnail),
-    frequencyLabel:
-      stringOrNull(subscription.frequency_label) ?? "Recurring",
-    nextRenewalAt: isoOrNull(subscription.next_renewal_at),
-    skipNextCycle: subscription.skip_next_cycle === true,
-    isTrial: subscription.is_trial === true,
-    trialEndsAt: isoOrNull(subscription.trial_ends_at),
-    unitPrice: optionalNumber(subscription.unit_price),
-    currencyCode: stringOrNull(subscription.currency_code)?.toLowerCase() ?? null,
+    tier,
+    title: stringOrNull(raw.title) ?? tier,
+    handle: stringOrNull(raw.handle) ?? tier,
+    description: stringOrNull(raw.description),
+    features,
+    productId: stringOrNull(raw.product_id),
+    variantId: stringOrNull(raw.variant_id),
+    variantTitle: stringOrNull(raw.variant_title),
+    price: optionalNumber(raw.price),
+    currencyCode: (stringOrNull(raw.currency_code) ?? "usd").toLowerCase(),
+    intervalLabel: "Month",
+    available: raw.available === true,
   };
 }
 
-export async function loadAccountSubscriptions(
+function mapSubscriptionRecovery(
+  raw: RawAccountSubscription["payment_recovery"],
+): SubscriptionPaymentRecovery | null {
+  if (!raw) return null;
+  const state = stringOrNull(raw.state);
+  if (!state) return null;
+  return {
+    state,
+    retryEligible: raw.retry_eligible === true,
+    attemptCount: Math.round(finiteNumber(raw.attempt_count)),
+    maxAttempts: Math.round(finiteNumber(raw.max_attempts)),
+    nextRetryAt: isoOrNull(raw.next_retry_at),
+    lastErrorCode: stringOrNull(raw.last_error_code),
+    lastErrorMessage: stringOrNull(raw.last_error_message),
+  };
+}
+
+function mapSubscription(raw: RawAccountSubscription): AccountSubscription | null {
+  const id = stringOrNull(raw.id);
+  if (!id) return null;
+  return {
+    id,
+    reference: stringOrNull(raw.reference) ?? "Subscription",
+    status: stringOrNull(raw.status) ?? "active",
+    tier: subscriptionTier(raw.tier),
+    productTitle: stringOrNull(raw.product_title) ?? "Subscription",
+    variantTitle: stringOrNull(raw.variant_title),
+    price: optionalNumber(raw.price),
+    currencyCode: stringOrNull(raw.currency_code)?.toLowerCase() ?? null,
+    intervalLabel: stringOrNull(raw.interval_label) ?? "Every month",
+    createdAt: isoOrNull(raw.created_at),
+    startedAt: isoOrNull(raw.started_at),
+    nextRenewalAt: isoOrNull(raw.next_renewal_at),
+    lastRenewalAt: isoOrNull(raw.last_renewal_at),
+    pausedAt: isoOrNull(raw.paused_at),
+    cancelledAt: isoOrNull(raw.cancelled_at),
+    cancelEffectiveAt: isoOrNull(raw.cancel_effective_at),
+    skipNextCycle: raw.skip_next_cycle === true,
+    isTrial: raw.is_trial === true,
+    trialEndsAt: isoOrNull(raw.trial_ends_at),
+    funding: {
+      type: fundingType(raw.funding?.type),
+      methodId: stringOrNull(raw.funding?.method_id),
+    },
+    scheduledPlan: raw.scheduled_plan
+      ? {
+          tier: subscriptionTier(raw.scheduled_plan.tier),
+          title: stringOrNull(raw.scheduled_plan.title),
+          effectiveAt: isoOrNull(raw.scheduled_plan.effective_at),
+        }
+      : null,
+    paymentRecovery: mapSubscriptionRecovery(raw.payment_recovery),
+  };
+}
+
+function mapSubscriptionOverview(
+  raw: RawSubscriptionOverview,
+): AccountSubscriptionOverview {
+  const plans = (raw.plans ?? [])
+    .map(mapSubscriptionPlan)
+    .filter((plan): plan is SubscriptionPlan => plan !== null);
+  const subscriptions = (raw.subscriptions ?? [])
+    .map(mapSubscription)
+    .filter((subscription): subscription is AccountSubscription => subscription !== null);
+  const storeCreditAccounts: AccountSubscriptionStoreCredit[] = (
+    raw.store_credit_accounts ?? []
+  )
+    .map((account) => {
+      const id = stringOrNull(account.id);
+      if (!id) return null;
+      return {
+        id,
+        currencyCode: (stringOrNull(account.currency_code) ?? "usd").toLowerCase(),
+        balance: finiteNumber(account.balance),
+      };
+    })
+    .filter((account): account is AccountSubscriptionStoreCredit => account !== null);
+  const cards: AccountSubscriptionCard[] = (raw.cards ?? [])
+    .map((card) => {
+      const id = stringOrNull(card.id);
+      if (!id) return null;
+      return {
+        id,
+        brand: stringOrNull(card.brand) ?? "card",
+        last4: stringOrNull(card.last4),
+        expMonth: optionalNumber(card.exp_month),
+        expYear: optionalNumber(card.exp_year),
+        isDefault: card.is_default === true,
+      };
+    })
+    .filter((card): card is AccountSubscriptionCard => card !== null);
+
+  return {
+    configured: true,
+    plans,
+    subscriptions,
+    storeCreditAccounts,
+    cards,
+    currencyCode: (stringOrNull(raw.currency_code) ?? "usd").toLowerCase(),
+    paymentProviders: {
+      storeCredit: raw.payment_providers?.store_credit === true,
+      card: raw.payment_providers?.card === true,
+    },
+  };
+}
+
+function emptySubscriptionOverview(
+  configured: boolean,
+  error?: string,
+): AccountSubscriptionOverview {
+  return {
+    configured,
+    plans: [],
+    subscriptions: [],
+    storeCreditAccounts: [],
+    cards: [],
+    currencyCode: "usd",
+    paymentProviders: { storeCredit: false, card: false },
+    ...(error ? { error } : {}),
+  };
+}
+
+async function fetchSubscriptionOverview(
   account: Account,
-): Promise<AccountSubscriptionsView> {
+  config: MedusaConfig,
+): Promise<AccountSubscriptionOverview> {
+  const { customerId } = await accountCustomerContext(account, config);
+  const response = await requestAccountResource<RawSubscriptionOverview>(
+    config,
+    "/store/account/subscriptions",
+    account,
+    { customerId },
+    15_000,
+  );
+  return mapSubscriptionOverview(response);
+}
+
+export async function loadSubscriptionOverview(
+  account: Account,
+): Promise<AccountSubscriptionOverview> {
   const config = medusaConfig();
-  if (!config) return { configured: false, subscriptions: [] };
+  if (!config) return emptySubscriptionOverview(false);
 
   try {
-    const response = await requestAccountResource<{
-      subscriptions?: RawSubscription[];
-    }>(config, "/store/account/subscriptions", account);
-    return {
-      configured: true,
-      subscriptions: (response.subscriptions ?? []).map(mapSubscription),
-    };
+    return await fetchSubscriptionOverview(account, config);
   } catch (error) {
     Sentry.captureException(error, {
-      tags: { area: "medusa", operation: "loadAccountSubscriptions" },
+      tags: { area: "medusa", operation: "loadSubscriptionOverview" },
     });
-    console.error("medusa: failed to load account subscriptions", error);
-    return {
-      configured: true,
-      subscriptions: [],
-      error: "Your subscriptions could not be loaded right now.",
-    };
+    console.error("medusa: failed to load subscription overview", error);
+    return emptySubscriptionOverview(
+      true,
+      "Your subscriptions could not be loaded right now.",
+    );
   }
+}
+
+async function runSubscriptionMutation(
+  account: Account,
+  path: AccountEndpoint,
+  payload: Record<string, unknown> = {},
+): Promise<AccountSubscriptionOverview> {
+  const config = requireMedusaConfig();
+  const { customerId } = await accountCustomerContext(account, config);
+  // Subscription checkout runs several Medusa workflows (cart, payment
+  // session, order, subscription record, renewal cycle). On production those
+  // can take longer than 30 seconds, so allow up to Cloudflare's 100-second
+  // proxy window minus a safety margin.
+  await requestAccountResource(
+    config,
+    path,
+    account,
+    { customerId, ...payload },
+    90_000,
+  );
+  return await fetchSubscriptionOverview(account, config);
+}
+
+function subscriptionPath(subscriptionId: string, action: string): AccountEndpoint {
+  const id = subscriptionId.trim();
+  if (!/^[A-Za-z0-9_-]+$/.test(id)) {
+    throw new Error("Invalid subscription.");
+  }
+  return `/store/account/subscriptions/${id}/${action}` as AccountEndpoint;
+}
+
+export async function checkoutAccountSubscription(
+  account: Account,
+  input: {
+    plan: SubscriptionTier;
+    funding: "store_credit" | "card";
+    paymentMethodId?: string | null;
+  },
+): Promise<AccountSubscriptionOverview> {
+  return runSubscriptionMutation(account, "/store/account/subscriptions/checkout", {
+    plan: input.plan,
+    funding: input.funding,
+    payment_method_id: input.paymentMethodId ?? null,
+  });
+}
+
+export async function pauseAccountSubscription(
+  account: Account,
+  subscriptionId: string,
+): Promise<AccountSubscriptionOverview> {
+  return runSubscriptionMutation(account, subscriptionPath(subscriptionId, "pause"));
+}
+
+export async function resumeAccountSubscription(
+  account: Account,
+  subscriptionId: string,
+): Promise<AccountSubscriptionOverview> {
+  return runSubscriptionMutation(account, subscriptionPath(subscriptionId, "resume"));
+}
+
+export async function cancelAccountSubscription(
+  account: Account,
+  subscriptionId: string,
+): Promise<AccountSubscriptionOverview> {
+  return runSubscriptionMutation(account, subscriptionPath(subscriptionId, "cancel"));
+}
+
+export async function changeAccountSubscriptionPlan(
+  account: Account,
+  input: {
+    subscriptionId: string;
+    plan: SubscriptionTier;
+    funding: "store_credit" | "card";
+    paymentMethodId?: string | null;
+  },
+): Promise<AccountSubscriptionOverview> {
+  return runSubscriptionMutation(account, subscriptionPath(input.subscriptionId, "plan"), {
+    plan: input.plan,
+    funding: input.funding,
+    payment_method_id: input.paymentMethodId ?? null,
+  });
+}
+
+export async function changeAccountSubscriptionFunding(
+  account: Account,
+  input: {
+    subscriptionId: string;
+    funding: "store_credit" | "card";
+    paymentMethodId?: string | null;
+  },
+): Promise<AccountSubscriptionOverview> {
+  return runSubscriptionMutation(account, subscriptionPath(input.subscriptionId, "funding"), {
+    funding: input.funding,
+    payment_method_id: input.paymentMethodId ?? null,
+  });
+}
+
+export async function retryAccountSubscriptionPayment(
+  account: Account,
+  subscriptionId: string,
+): Promise<AccountSubscriptionOverview> {
+  return runSubscriptionMutation(account, subscriptionPath(subscriptionId, "retry-payment"));
 }
 
 interface RawGiftCard {

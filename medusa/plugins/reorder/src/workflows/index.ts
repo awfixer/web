@@ -1,4 +1,8 @@
 export {
+  createSubscriptionFromCartWorkflow,
+  default as createSubscriptionFromCartWorkflowDefault,
+} from "../subscription-flows/create-subscription-from-cart"
+export {
   cancelSubscriptionWorkflow,
   default as cancelSubscriptionWorkflowDefault,
 } from "./cancel-subscription"

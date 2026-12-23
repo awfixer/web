@@ -15,8 +15,8 @@ import {
   getAccountOrders,
   getAccountPaymentMethods,
   getAccountStoreCredit,
-  getAccountSubscriptions,
 } from "./account-shop";
+import { getSubscriptionOverview } from "./subscriptions";
 import { getNoiseHome, getNoisePost } from "./noise";
 import { getNotificationPreferences } from "./notifications";
 import {
@@ -87,10 +87,10 @@ export const accountOrdersQuery = () =>
     queryFn: () => getAccountOrders(),
   });
 
-export const accountSubscriptionsQuery = () =>
+export const subscriptionOverviewQuery = () =>
   queryOptions({
     queryKey: ["account", "subscriptions"],
-    queryFn: () => getAccountSubscriptions(),
+    queryFn: () => getSubscriptionOverview(),
   });
 
 export const accountGiftCardsQuery = () =>

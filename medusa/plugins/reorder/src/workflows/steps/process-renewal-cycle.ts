@@ -460,6 +460,13 @@ async function createRenewalOrder(
     )
   }
 
+  // Digital subscriptions store an empty object rather than a shipping
+  // address. Omit it from the renewal order instead of sending a blank address
+  // to `createOrderWorkflow`.
+  const shippingAddress = cart.shipping_address ?? subscription.shipping_address
+  const hasShippingAddress =
+    !!shippingAddress && Object.keys(shippingAddress).length > 0
+
   const orderResult = await createOrderWorkflow(container).run({
     input: {
       region_id: cart.region_id,
@@ -467,7 +474,7 @@ async function createRenewalOrder(
       customer_id: subscription.customer_id,
       email: cart.email ?? subscription.customer_snapshot?.email ?? undefined,
       currency_code: cart.currency_code,
-      shipping_address: cart.shipping_address ?? subscription.shipping_address,
+      ...(hasShippingAddress ? { shipping_address: shippingAddress } : {}),
       billing_address: cart.billing_address ?? undefined,
       items: buildOrderItems(cart, subscription, appliedPendingChanges),
       shipping_methods: buildShippingMethods(cart),
@@ -543,6 +550,13 @@ async function createRenewalOrder(
           customer_id: subscription.customer_id,
           data: {
             payment_method: paymentContext.payment_method_reference,
+            customer_id: subscription.customer_id,
+            currency_code: cart.currency_code,
+            // Stable across dunning retries so providers such as store credit
+            // can charge a renewal cycle at most once.
+            charge_key: `renewal:${cycle.id}`,
+            renewal_cycle_id: cycle.id,
+            subscription_id: subscription.id,
             off_session: true,
             confirm: true,
             capture_method: "automatic",

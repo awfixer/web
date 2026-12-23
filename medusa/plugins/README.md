@@ -70,3 +70,18 @@ server output.
   the Medusa `2.25.0` `CompensateFn<T>` signature.
 - Added explicit return/entry types in `normalize-log-event.ts` for the newer
   TypeScript compiler baseline.
+- Digital/no-shipping subscriptions: `validate-subscription-cart` treats a
+  subscription line item with `requires_shipping: false` as non-shippable and
+  stores an empty shipping address instead of failing; `process-renewal-cycle`
+  omits the shipping address from renewal orders when it is empty.
+- Subscription checkout accepts Stripe's expanded `payment_method` object
+  (`{ id }`) as well as a plain string reference, so the selected saved card is
+  recorded in the subscription payment context instead of falling back to the
+  newest saved card.
+- Renewal payment sessions include `charge_key: renewal:<cycle_id>`,
+  `customer_id`, `currency_code`, `renewal_cycle_id` and `subscription_id` in
+  their provider data, letting providers such as store credit charge a cycle
+  at most once across dunning retries.
+- `workflows/index.ts` also exports `createSubscriptionFromCartWorkflow` so the
+  Medusa app's signed subscription checkout route can run the same flow as the
+  Store API `/subscribe` route.

@@ -18,6 +18,8 @@ export const TOOLSETS = [
   "inventory",
   "pricing",
   "promotions",
+  "subscriptions",
+  "store_credit",
   "raw",
 ] as const;
 export type Toolset = (typeof TOOLSETS)[number];

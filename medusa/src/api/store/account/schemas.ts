@@ -19,6 +19,26 @@ export const PaymentMethodSetupSchema = CustomerIdSchema.extend({
   payment_method_type: z.enum(["card", "cashapp"]).default("card"),
 });
 
+export const SubscriptionPlanSchema = z.enum(["base", "pro", "max"]);
+export const SubscriptionFundingSchema = z.enum(["store_credit", "card"]);
+
+export const SubscriptionCheckoutSchema = CustomerIdSchema.extend({
+  plan: SubscriptionPlanSchema,
+  funding: SubscriptionFundingSchema.default("store_credit"),
+  payment_method_id: z.string().trim().min(1).nullable().optional(),
+});
+
+export const SubscriptionPlanChangeSchema = CustomerIdSchema.extend({
+  plan: SubscriptionPlanSchema,
+  funding: SubscriptionFundingSchema.default("store_credit"),
+  payment_method_id: z.string().trim().min(1).nullable().optional(),
+});
+
+export const SubscriptionFundingChangeSchema = CustomerIdSchema.extend({
+  funding: SubscriptionFundingSchema,
+  payment_method_id: z.string().trim().min(1).nullable().optional(),
+});
+
 export const AddressFieldsSchema = z.object({
   address_name: nullableText(120),
   first_name: z.string().trim().min(1, "First name is required.").max(120),

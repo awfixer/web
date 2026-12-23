@@ -267,13 +267,18 @@ rules, and content carry it.
   OneTimeTokenPage split-panel and poster compositions keep their tokens and
   zero-radius controls.
 - **dash.acw.rest** — the merged dashboard reuses the site's radial wheel
-  (`<Nav variant="dash" />`, 8 sections at 45°: Overview, Shop, Connections,
-  Bot, Notifications, Security, Developer, Admin), toolbar, acw mark, theme
-  toggle, drawer, and info pane. Drawer links point back to acw.rest. Pages use
-  the `account.css` panel grid, the `shop-header` masthead pattern, `caps`
-  micro labels, zero radius, and hairlines. New panels (`ConnectionsPage`,
-  `BotPage`, `DashOverviewPage`) use only existing tokens and the
-  `account-*`/`dash-*` classes — no accent colors, shadows, or new radii.
+  (`<Nav variant="dash" />`, 9 sections at 40°: Overview, Shop, Subscriptions,
+  Connections, Bot, Notifications, Security, Developer, Admin), toolbar, acw
+  mark, theme toggle, drawer, and info pane. Drawer links point back to
+  acw.rest. Pages use the `account.css` panel grid, the `shop-header` masthead
+  pattern, `caps` micro labels, zero radius, and hairlines. New panels
+  (`ConnectionsPage`, `BotPage`, `DashOverviewPage`) use only existing tokens
+  and the `account-*`/`dash-*` classes — no accent colors, shadows, or new
+  radii. `SubscriptionsPage` follows the same contract: a three-column plan
+  grid that collapses to one column, mono prices, hairline plan cards, a
+  native `<fieldset>` radio group for store credit vs. saved card, inline
+  cancellation confirmation, and a bordered recovery panel for failed payments;
+  selected plan cards change border weight, not color.
 - **Bot status page** (`bot/priv/static/assets/app.css`, checked in) mirrors the
   same contract without a build step: `light-dark()` tokens, hairline ledger
   rows, mono display next to a serif lede, square theme toggle, bracketed

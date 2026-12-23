@@ -13,12 +13,13 @@ const rawNavItems = [
 const rawDashNavItems = [
   { to: "/dash", label: "1. Overview", title: "Overview" },
   { to: "/dash/shop", label: "2. Shop", title: "Shop" },
-  { to: "/dash/connections", label: "3. Connections", title: "Connections" },
-  { to: "/dash/bot", label: "4. Bot", title: "Bot" },
-  { to: "/dash/notifications", label: "5. Notifications", title: "Notifications" },
-  { to: "/dash/security", label: "6. Security", title: "Security" },
-  { to: "/dash/developer", label: "7. Developer", title: "Developer" },
-  { to: "/dash/admin", label: "8. Admin", title: "Admin" },
+  { to: "/dash/subscriptions", label: "3. Subscriptions", title: "Subscriptions" },
+  { to: "/dash/connections", label: "4. Connections", title: "Connections" },
+  { to: "/dash/bot", label: "5. Bot", title: "Bot" },
+  { to: "/dash/notifications", label: "6. Notifications", title: "Notifications" },
+  { to: "/dash/security", label: "7. Security", title: "Security" },
+  { to: "/dash/developer", label: "8. Developer", title: "Developer" },
+  { to: "/dash/admin", label: "9. Admin", title: "Admin" },
 ] as const;
 
 export type NavTo =

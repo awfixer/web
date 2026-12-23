@@ -13,7 +13,12 @@ const SECTIONS = [
   {
     to: "/dash/shop",
     label: "Shop",
-    copy: "Store credit, orders, addresses, payment methods, subscriptions, and gift cards.",
+    copy: "Store credit, orders, addresses, payment methods, and gift cards.",
+  },
+  {
+    to: "/dash/subscriptions",
+    label: "Subscriptions",
+    copy: "Base, Pro, and Max memberships paid with store credit or a saved card.",
   },
   {
     to: "/dash/connections",

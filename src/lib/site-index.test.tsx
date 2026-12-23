@@ -55,6 +55,7 @@ describe("site index", () => {
         thumbnail: null,
         images: [],
         isTestItem: true,
+        subscriptionTier: null,
         variants: [],
       },
     ]);
@@ -82,6 +83,7 @@ describe("site index", () => {
         thumbnail: null,
         images: [],
         isTestItem: false,
+        subscriptionTier: null,
         variants: [],
       },
       {
@@ -92,6 +94,7 @@ describe("site index", () => {
         thumbnail: null,
         images: [],
         isTestItem: false,
+        subscriptionTier: null,
         variants: [],
       },
     ]);
