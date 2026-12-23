@@ -2,9 +2,10 @@ defmodule Kingdombot.Discord.RoleKeeper do
   @moduledoc """
   Stores sticky role assignments `(guild_id, role_id, user_id)`.
 
-  Assignments are persisted to a JSON file when `STICKY_ROLES_FILE` (or the
-  `:sticky_roles_file` application env) is configured, so sticky roles survive
-  bot restarts and deploys. When no file is configured, state is in-memory only.
+  In production (`:role_keeper_store` = `:postgres`) every read/write goes to
+  the shared Neon Postgres `bot_sticky_roles` table so any Fly Machine can
+  assign and enforce roles. Local dev/tests can still use an in-memory or JSON
+  file store.
   """
 
   use GenServer
@@ -18,8 +19,32 @@ defmodule Kingdombot.Discord.RoleKeeper do
   @spec start_link(keyword()) :: GenServer.on_start()
   def start_link(opts \\ []) do
     name = Keyword.get(opts, :name, __MODULE__)
+    store = resolve_store(opts)
     file = Keyword.get(opts, :file, Application.get_env(:kingdombot, :sticky_roles_file))
-    GenServer.start_link(__MODULE__, %{file: file}, name: name)
+    db = Keyword.get(opts, :db, Kingdombot.DB)
+    db_server = Keyword.get(opts, :db_server, Kingdombot.DB)
+
+    GenServer.start_link(
+      __MODULE__,
+      %{store: store, file: file, db: db, db_server: db_server},
+      name: name
+    )
+  end
+
+  defp resolve_store(opts) do
+    cond do
+      Keyword.has_key?(opts, :store) ->
+        Keyword.fetch!(opts, :store)
+
+      Keyword.has_key?(opts, :file) ->
+        if Keyword.get(opts, :file), do: :file, else: :memory
+
+      Application.get_env(:kingdombot, :role_keeper_store) == :postgres ->
+        :postgres
+
+      true ->
+        if Application.get_env(:kingdombot, :sticky_roles_file), do: :file, else: :memory
+    end
   end
 
   @doc "Records a sticky role assignment for a user."
@@ -65,11 +90,34 @@ defmodule Kingdombot.Discord.RoleKeeper do
   end
 
   @impl true
-  def init(%{file: file}) do
-    {:ok, %{file: file, assignments: load_assignments(file)}}
+  def init(%{store: :postgres} = config) do
+    {:ok, %{store: :postgres, db: config.db, db_server: config.db_server}}
+  end
+
+  def init(%{store: store, file: file}) do
+    {:ok, %{store: store, file: file, assignments: load_assignments(file)}}
   end
 
   @impl true
+  def handle_call({:assign, {guild_id, role_id, user_id}}, _from, %{store: :postgres} = state) do
+    case db_query(
+           state,
+           """
+           INSERT INTO bot_sticky_roles (guild_id, role_id, user_id)
+           VALUES ($1, $2, $3)
+           ON CONFLICT (guild_id, role_id, user_id) DO NOTHING
+           """,
+           [guild_id, role_id, user_id]
+         ) do
+      {:ok, _result} ->
+        {:reply, :ok, state}
+
+      {:error, reason} ->
+        Logger.warning("Could not persist sticky role to Postgres: #{inspect(reason)}")
+        {:reply, :ok, state}
+    end
+  end
+
   def handle_call({:assign, assignment}, _from, state) do
     if MapSet.member?(state.assignments, assignment) do
       {:reply, :ok, state}
@@ -80,6 +128,21 @@ defmodule Kingdombot.Discord.RoleKeeper do
     end
   end
 
+  def handle_call({:unassign, {guild_id, role_id, user_id}}, _from, %{store: :postgres} = state) do
+    case db_query(
+           state,
+           "DELETE FROM bot_sticky_roles WHERE guild_id = $1 AND role_id = $2 AND user_id = $3",
+           [guild_id, role_id, user_id]
+         ) do
+      {:ok, _result} ->
+        {:reply, :ok, state}
+
+      {:error, reason} ->
+        Logger.warning("Could not remove sticky role from Postgres: #{inspect(reason)}")
+        {:reply, :ok, state}
+    end
+  end
+
   def handle_call({:unassign, assignment}, _from, state) do
     if MapSet.member?(state.assignments, assignment) do
       new_state = %{state | assignments: MapSet.delete(state.assignments, assignment)}
@@ -87,6 +150,21 @@ defmodule Kingdombot.Discord.RoleKeeper do
       {:reply, :ok, new_state}
     else
       {:reply, :ok, state}
+    end
+  end
+
+  def handle_call({:remove_role, guild_id, role_id}, _from, %{store: :postgres} = state) do
+    case db_query(
+           state,
+           "DELETE FROM bot_sticky_roles WHERE guild_id = $1 AND role_id = $2",
+           [guild_id, role_id]
+         ) do
+      {:ok, _result} ->
+        {:reply, :ok, state}
+
+      {:error, reason} ->
+        Logger.warning("Could not remove sticky role from Postgres: #{inspect(reason)}")
+        {:reply, :ok, state}
     end
   end
 
@@ -107,6 +185,32 @@ defmodule Kingdombot.Discord.RoleKeeper do
     end
   end
 
+  def handle_call(
+        {:missing_roles, guild_id, user_id, current_role_ids},
+        _from,
+        %{store: :postgres} = state
+      ) do
+    missing =
+      case db_query(
+             state,
+             """
+             SELECT role_id FROM bot_sticky_roles
+             WHERE guild_id = $1 AND user_id = $2 AND NOT (role_id = ANY($3::bigint[]))
+             ORDER BY role_id
+             """,
+             [guild_id, user_id, current_role_ids]
+           ) do
+        {:ok, rows} ->
+          Enum.map(rows, fn [role_id] -> role_id end)
+
+        {:error, reason} ->
+          Logger.warning("Could not load sticky roles from Postgres: #{inspect(reason)}")
+          []
+      end
+
+    {:reply, missing, state}
+  end
+
   def handle_call({:missing_roles, guild_id, user_id, current_role_ids}, _from, state) do
     current = MapSet.new(current_role_ids)
 
@@ -120,6 +224,26 @@ defmodule Kingdombot.Discord.RoleKeeper do
     {:reply, missing, state}
   end
 
+  def handle_call(:assignments, _from, %{store: :postgres} = state) do
+    assignments =
+      case db_query(
+             state,
+             "SELECT guild_id, role_id, user_id FROM bot_sticky_roles ORDER BY guild_id, role_id, user_id",
+             []
+           ) do
+        {:ok, rows} ->
+          Enum.map(rows, fn [guild_id, role_id, user_id] ->
+            %{guild_id: guild_id, role_id: role_id, user_id: user_id}
+          end)
+
+        {:error, reason} ->
+          Logger.warning("Could not load sticky roles from Postgres: #{inspect(reason)}")
+          []
+      end
+
+    {:reply, assignments, state}
+  end
+
   def handle_call(:assignments, _from, state) do
     assignments =
       state.assignments
@@ -131,8 +255,27 @@ defmodule Kingdombot.Discord.RoleKeeper do
     {:reply, assignments, state}
   end
 
+  def handle_call(:count, _from, %{store: :postgres} = state) do
+    count =
+      case db_query(state, "SELECT count(*) FROM bot_sticky_roles", []) do
+        {:ok, [[count]]} when is_integer(count) -> count
+        _other -> 0
+      end
+
+    {:reply, count, state}
+  end
+
   def handle_call(:count, _from, state) do
     {:reply, MapSet.size(state.assignments), state}
+  end
+
+  defp db_query(state, sql, params) do
+    case state.db.query(sql, params, server: state.db_server) do
+      {:ok, %{rows: rows}} -> {:ok, rows}
+      {:ok, rows} when is_list(rows) -> {:ok, rows}
+      {:error, reason} -> {:error, reason}
+      other -> {:error, other}
+    end
   end
 
   defp normalize_tuple(guild_id, role_id, user_id) do

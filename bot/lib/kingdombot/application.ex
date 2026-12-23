@@ -19,19 +19,21 @@ defmodule Kingdombot.Application do
     {:ok, _} = Application.ensure_all_started(:opentelemetry)
 
     setup_opentelemetry()
-    maybe_start_nostrum()
 
     children =
       [
         {Phoenix.PubSub, name: Kingdombot.PubSub},
         Kingdombot.Telemetry.Exporter,
-        Kingdombot.Discord.Triggers,
-        Kingdombot.Discord.RoleKeeper,
-        Kingdombot.Accounts,
-        Kingdombot.Accounts.PlaybackCache,
-        {Finch, name: Kingdombot.Finch},
-        Kingdombot.Status
-      ] ++ discord_children() ++ [KingdombotWeb.Endpoint]
+        Kingdombot.Discord.Triggers
+      ] ++
+        database_children() ++
+        [
+          Kingdombot.Discord.RoleKeeper,
+          Kingdombot.Accounts,
+          Kingdombot.Accounts.PlaybackCache,
+          {Finch, name: Kingdombot.Finch},
+          Kingdombot.Status
+        ] ++ discord_children() ++ [KingdombotWeb.Endpoint]
 
     # See https://hexdocs.pm/elixir/Supervisor.html
     # for other strategies and supported options
@@ -77,23 +79,20 @@ defmodule Kingdombot.Application do
     :ok
   end
 
-  defp maybe_start_nostrum do
-    if Application.get_env(:kingdombot, :start_discord_bot, false) do
-      case Application.ensure_all_started(:nostrum) do
-        {:ok, _apps} ->
-          :ok
-
-        {:error, reason} ->
-          raise "Could not start Nostrum: #{inspect(reason)}"
-      end
+  defp database_children do
+    if Kingdombot.DB.configured?() do
+      [{Kingdombot.DB, []}]
+    else
+      []
     end
-
-    :ok
   end
 
   defp discord_children do
     if Application.get_env(:kingdombot, :start_discord_bot, false) do
-      [Kingdombot.Discord.Consumer]
+      [
+        {DynamicSupervisor, name: Kingdombot.Discord.GatewaySupervisor, strategy: :one_for_one},
+        Kingdombot.Discord.GatewayLeader
+      ]
     else
       []
     end

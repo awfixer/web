@@ -53,6 +53,9 @@ status_url = get_env.("STATUS_URL")
 oauth_callback_base_url = get_env.("OAUTH_CALLBACK_BASE_URL")
 sticky_roles_file = get_env.("STICKY_ROLES_FILE")
 accounts_file = get_env.("ACCOUNTS_FILE")
+database_url = get_env.("DATABASE_URL")
+upstash_redis_rest_url = get_env.("UPSTASH_REDIS_REST_URL")
+upstash_redis_rest_token = get_env.("UPSTASH_REDIS_REST_TOKEN")
 dashboard_url = get_env.("DASHBOARD_URL")
 
 spotify_playback_cache_seconds =
@@ -220,6 +223,17 @@ if config_env() != :test do
   if is_integer(spotify_playback_cache_seconds) do
     config :kingdombot, spotify_playback_cache_seconds: spotify_playback_cache_seconds
   end
+
+  if database_url do
+    config :kingdombot,
+      database_url: database_url,
+      accounts_store: :postgres,
+      role_keeper_store: :postgres
+  end
+
+  if upstash_redis_rest_url && upstash_redis_rest_token do
+    config :kingdombot, redis: %{url: upstash_redis_rest_url, token: upstash_redis_rest_token}
+  end
 end
 
 # Nostrum is started explicitly by Kingdombot.Application only when a token is
@@ -261,6 +275,27 @@ if config_env() == :prod do
         "Set it with: fly secrets set DISCORD_GUILD_ID=..."
       )
 
+  database_url =
+    database_url ||
+      require_env.(
+        "DATABASE_URL",
+        "Set the Neon Postgres connection string with: fly secrets set DATABASE_URL=..."
+      )
+
+  upstash_redis_rest_url =
+    upstash_redis_rest_url ||
+      require_env.(
+        "UPSTASH_REDIS_REST_URL",
+        "Set the Upstash Redis REST URL with: fly secrets set UPSTASH_REDIS_REST_URL=..."
+      )
+
+  upstash_redis_rest_token =
+    upstash_redis_rest_token ||
+      require_env.(
+        "UPSTASH_REDIS_REST_TOKEN",
+        "Set the Upstash Redis REST token with: fly secrets set UPSTASH_REDIS_REST_TOKEN=..."
+      )
+
   config :kingdombot, KingdombotWeb.Endpoint,
     url: [host: host, port: 443, scheme: "https"],
     http: [
@@ -274,6 +309,10 @@ if config_env() == :prod do
     start_discord_bot: true,
     discord_public_key: discord_public_key,
     discord_guild_id: discord_guild_id,
+    database_url: database_url,
+    accounts_store: :postgres,
+    role_keeper_store: :postgres,
+    redis: %{url: upstash_redis_rest_url, token: upstash_redis_rest_token},
     dashboard_url: dashboard_url || "https://dash.acw.rest",
     accounts_url: accounts_url || "https://accounts.acw.rest",
     status_url: status_url || "https://#{host}/",

@@ -3,7 +3,7 @@ defmodule Kingdombot.AccountsTest do
 
   import Bitwise
 
-  alias Kingdombot.Accounts
+  alias Kingdombot.{Accounts, FakeDatabase}
 
   defp start_accounts(opts \\ []) do
     name = :"accounts_#{System.unique_integer([:positive])}"
@@ -108,6 +108,42 @@ defmodule Kingdombot.AccountsTest do
       assert Accounts.get_links(42, accounts) == %{}
       assert Accounts.count(accounts) == 0
       assert :ok = Accounts.delete_link(nil, :spotify, accounts)
+    end
+  end
+
+  describe "postgres store" do
+    test "shares links across GenServer instances and encrypts tokens in rows" do
+      table = FakeDatabase.new_table()
+
+      opts = [store: :postgres, db: FakeDatabase, db_server: table]
+      accounts = start_accounts(opts)
+      other_machine = start_accounts(opts)
+
+      assert :ok = Accounts.put_link(42, :spotify, spotify_link(), accounts)
+
+      assert {:ok, link} = Accounts.get_link(42, :spotify, other_machine)
+      assert link.access_token == "access-secret"
+      assert link.refresh_token == "refresh-secret"
+
+      assert Accounts.get_links(42, other_machine)[:spotify][:display_name] == "Listener"
+      assert Accounts.count(other_machine) == 1
+
+      stored = :ets.lookup(table, {:account, "42", "spotify"}) |> hd() |> elem(1)
+      refute inspect(stored) =~ "access-secret"
+      refute inspect(stored) =~ "refresh-secret"
+      assert inspect(stored) =~ "enc:v1:"
+
+      assert :ok = Accounts.update_link(42, :spotify, %{display_name: "Updated"}, other_machine)
+
+      assert {:ok, %{display_name: "Updated", access_token: "access-secret"}} =
+               Accounts.get_link(42, :spotify, accounts)
+
+      assert {:error, :not_found} =
+               Accounts.update_link(42, :github, %{login: "octocat"}, accounts)
+
+      assert :ok = Accounts.delete_link(42, :spotify, accounts)
+      assert Accounts.get_links(42, other_machine) == %{}
+      assert Accounts.count(accounts) == 0
     end
   end
 

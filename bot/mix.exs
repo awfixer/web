@@ -64,6 +64,8 @@ defmodule Kingdombot.MixProject do
       # Discord token is configured, so the Phoenix app and tests can run
       # without Discord credentials.
       {:nostrum, "~> 0.10.4", runtime: false},
+      # Shared state (linked accounts + sticky roles) lives in Neon Postgres.
+      {:postgrex, "~> 0.23"},
       {:bypass, "~> 2.1", only: :test}
     ]
   end

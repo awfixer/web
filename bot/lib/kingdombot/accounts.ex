@@ -2,10 +2,11 @@ defmodule Kingdombot.Accounts do
   @moduledoc """
   Stores linked third-party accounts keyed by Discord user ID.
 
-  Links are kept in memory and, when `:accounts_file` (or the `:accounts_file`
-  application env) is configured, persisted atomically to a JSON file. OAuth
-  access and refresh tokens are encrypted with `Kingdombot.Accounts.TokenVault`
-  before being written to disk.
+  In production (`:accounts_store` = `:postgres`) every read/write goes to the
+  shared Neon Postgres `bot_accounts` table, so any Fly Machine can serve a
+  slash command or OAuth callback. Local dev/tests can still use the
+  in-memory or atomic JSON-file store. OAuth access and refresh tokens are
+  encrypted with `Kingdombot.Accounts.TokenVault` before being persisted.
   """
 
   use GenServer
@@ -37,8 +38,32 @@ defmodule Kingdombot.Accounts do
   @spec start_link(keyword()) :: GenServer.on_start()
   def start_link(opts \\ []) do
     name = Keyword.get(opts, :name, __MODULE__)
+    store = resolve_store(opts)
     file = Keyword.get(opts, :file, Application.get_env(:kingdombot, :accounts_file))
-    GenServer.start_link(__MODULE__, %{file: file}, name: name)
+    db = Keyword.get(opts, :db, Kingdombot.DB)
+    db_server = Keyword.get(opts, :db_server, Kingdombot.DB)
+
+    GenServer.start_link(
+      __MODULE__,
+      %{store: store, file: file, db: db, db_server: db_server},
+      name: name
+    )
+  end
+
+  defp resolve_store(opts) do
+    cond do
+      Keyword.has_key?(opts, :store) ->
+        Keyword.fetch!(opts, :store)
+
+      Keyword.has_key?(opts, :file) ->
+        if Keyword.get(opts, :file), do: :file, else: :memory
+
+      Application.get_env(:kingdombot, :accounts_store) == :postgres ->
+        :postgres
+
+      true ->
+        if Application.get_env(:kingdombot, :accounts_file), do: :file, else: :memory
+    end
   end
 
   @doc """
@@ -109,11 +134,44 @@ defmodule Kingdombot.Accounts do
   defp normalize_user_id(_id), do: nil
 
   @impl true
-  def init(%{file: file}) do
-    {:ok, %{file: file, users: load_users(file)}}
+  def init(%{store: :postgres} = config) do
+    {:ok,
+     %{
+       store: :postgres,
+       db: config.db,
+       db_server: config.db_server
+     }}
+  end
+
+  def init(%{store: store, file: file}) do
+    {:ok, %{store: store, file: file, users: load_users(file)}}
   end
 
   @impl true
+  def handle_call({:get_links, user_id}, _from, %{store: :postgres} = state) do
+    links =
+      case db_query(
+             state,
+             "SELECT provider, link FROM bot_accounts WHERE user_id = $1 ORDER BY provider",
+             [user_id]
+           ) do
+        {:ok, rows} ->
+          Enum.reduce(rows, %{}, fn [provider_name, raw_link], acc ->
+            with {:ok, provider} <- Map.fetch(@providers, provider_name),
+                 {:ok, link} <- decode_stored_link(raw_link) do
+              Map.put(acc, provider, Map.drop(link, @token_keys))
+            else
+              _other -> acc
+            end
+          end)
+
+        {:error, _reason} ->
+          %{}
+      end
+
+    {:reply, links, state}
+  end
+
   def handle_call({:get_links, user_id}, _from, state) do
     links =
       state.users
@@ -121,6 +179,32 @@ defmodule Kingdombot.Accounts do
       |> Map.new(fn {provider, link} -> {provider, Map.drop(link, @token_keys)} end)
 
     {:reply, links, state}
+  end
+
+  def handle_call({:get_link, user_id, provider}, _from, %{store: :postgres} = state) do
+    name = provider_name(provider)
+
+    reply =
+      if is_binary(name) do
+        case db_query(
+               state,
+               "SELECT link FROM bot_accounts WHERE user_id = $1 AND provider = $2",
+               [user_id, name]
+             ) do
+          {:ok, [[raw_link]]} ->
+            case decode_stored_link(raw_link) do
+              {:ok, link} -> {:ok, link}
+              :error -> :error
+            end
+
+          _other ->
+            :error
+        end
+      else
+        :error
+      end
+
+    {:reply, reply, state}
   end
 
   def handle_call({:get_link, user_id, provider}, _from, state) do
@@ -131,6 +215,38 @@ defmodule Kingdombot.Accounts do
       end
 
     {:reply, reply, state}
+  end
+
+  def handle_call({:put_link, user_id, provider, link}, _from, %{store: :postgres} = state) do
+    link =
+      link
+      |> Map.take(Map.values(@link_keys))
+      |> sanitize_link()
+
+    case encode_link(link) do
+      {:ok, encoded_link} ->
+        case db_query(
+               state,
+               """
+               INSERT INTO bot_accounts (user_id, provider, link, updated_at)
+               VALUES ($1, $2, $3::jsonb, now())
+               ON CONFLICT (user_id, provider)
+               DO UPDATE SET link = EXCLUDED.link, updated_at = now()
+               """,
+               [user_id, provider_name(provider), encoded_link]
+             ) do
+          {:ok, _result} ->
+            {:reply, :ok, state}
+
+          {:error, reason} ->
+            Logger.warning("Could not persist linked account to Postgres: #{inspect(reason)}")
+            {:reply, :ok, state}
+        end
+
+      {:error, reason} ->
+        Logger.warning("Could not encode linked account: #{inspect(reason)}")
+        {:reply, :ok, state}
+    end
   end
 
   def handle_call({:put_link, user_id, provider, link}, _from, state) do
@@ -147,6 +263,21 @@ defmodule Kingdombot.Accounts do
     new_state = %{state | users: users}
     persist(new_state)
     {:reply, :ok, new_state}
+  end
+
+  def handle_call({:delete_link, user_id, provider}, _from, %{store: :postgres} = state) do
+    case db_query(
+           state,
+           "DELETE FROM bot_accounts WHERE user_id = $1 AND provider = $2",
+           [user_id, provider_name(provider)]
+         ) do
+      {:ok, _result} ->
+        {:reply, :ok, state}
+
+      {:error, reason} ->
+        Logger.warning("Could not delete linked account from Postgres: #{inspect(reason)}")
+        {:reply, :ok, state}
+    end
   end
 
   def handle_call({:delete_link, user_id, provider}, _from, state) do
@@ -174,6 +305,36 @@ defmodule Kingdombot.Accounts do
     end
   end
 
+  def handle_call({:update_link, user_id, provider, updates}, _from, %{store: :postgres} = state) do
+    sanitized_updates =
+      updates
+      |> Map.take(Map.values(@link_keys))
+      |> sanitize_link()
+
+    with {:ok, encoded_updates} <- encode_link(sanitized_updates),
+         {:ok, rows} <-
+           db_query(
+             state,
+             """
+             UPDATE bot_accounts
+             SET link = link || $3::jsonb, updated_at = now()
+             WHERE user_id = $1 AND provider = $2
+             RETURNING user_id
+             """,
+             [user_id, provider_name(provider), encoded_updates]
+           ) do
+      if rows == [] do
+        {:reply, {:error, :not_found}, state}
+      else
+        {:reply, :ok, state}
+      end
+    else
+      {:error, reason} ->
+        Logger.warning("Could not update linked account in Postgres: #{inspect(reason)}")
+        {:reply, {:error, :not_found}, state}
+    end
+  end
+
   def handle_call({:update_link, user_id, provider, updates}, _from, state) do
     case get_in(state.users, [user_id, provider]) do
       nil ->
@@ -193,6 +354,17 @@ defmodule Kingdombot.Accounts do
     end
   end
 
+  def handle_call(:count, _from, %{store: :postgres} = state) do
+    count =
+      case db_query(state, "SELECT count(*) FROM bot_accounts", []) do
+        {:ok, [[count]]} when is_integer(count) -> count
+        {:ok, [[%Decimal{} = count]]} -> Decimal.to_integer(count)
+        _other -> 0
+      end
+
+    {:reply, count, state}
+  end
+
   def handle_call(:count, _from, state) do
     count =
       state.users
@@ -201,6 +373,32 @@ defmodule Kingdombot.Accounts do
 
     {:reply, count, state}
   end
+
+  defp db_query(state, sql, params) do
+    case state.db.query(sql, params, server: state.db_server) do
+      {:ok, %{rows: rows}} -> {:ok, rows}
+      {:ok, rows} when is_list(rows) -> {:ok, rows}
+      {:error, reason} -> {:error, reason}
+      other -> {:error, other}
+    end
+  end
+
+  defp provider_name(provider) when is_atom(provider) do
+    Enum.find_value(@providers, fn {name, atom} -> if atom == provider, do: name end)
+  end
+
+  defp decode_stored_link(raw_link) when is_map(raw_link) do
+    decode_link(raw_link)
+  end
+
+  defp decode_stored_link(raw_link) when is_binary(raw_link) do
+    case Jason.decode(raw_link) do
+      {:ok, decoded} when is_map(decoded) -> decode_link(decoded)
+      _other -> :error
+    end
+  end
+
+  defp decode_stored_link(_other), do: :error
 
   defp sanitize_link(link) do
     Map.new(link, fn

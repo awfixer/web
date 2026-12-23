@@ -40,8 +40,11 @@ Discord Interactions Endpoint URL / browser
 
 ## Why this split
 
-- **Fly.io** runs one always-on Machine. It owns the single Nostrum gateway
-  connection, the Phoenix web endpoint, the bot API, and all command logic.
+- **Fly.io** runs three always-on small Machines behind Fly Proxy. Any Machine
+  serves the Phoenix web endpoint, bot API, status page, and HTTP interactions;
+  a single Machine is elected by an Upstash Redis lease to own the one Nostrum
+  gateway connection. Linked accounts and sticky roles are shared through Neon
+  Postgres (`bot_accounts` / `bot_sticky_roles`); there are no Fly volumes.
 - **Cloudflare Workers** is the public Discord interactions endpoint. It rejects
   invalid requests at the edge, answers Discord's `PING` validation without
   waking the origin, and forwards verified interactions to Fly with the original
@@ -55,19 +58,22 @@ Discord Interactions Endpoint URL / browser
   accounts and status. The bot exposes only a service-authenticated JSON API to
   that dashboard. The bot no longer has its own login, session cookie, or
   dashboard templates.
-- **Optimized for Fly.io**: multi-stage Docker release image, one
-  `shared-cpu-1x` / 512 MB Machine with swap, always-on (`auto_stop_machines =
-  "off"`), immediate deploys to avoid two concurrent gateway sessions, IPv6 bind,
-  `/health` excluded from forced HTTPS redirects, and no Node/asset build
-  pipeline. Static assets are a single checked-in CSS file.
+- **Optimized for Fly.io**: multi-stage Docker release image, three
+  `shared-cpu-1x` / 512 MB Machines with swap, always-on (`auto_stop_machines =
+  "off"`), rolling deploys (`max_unavailable = 1`) so at least two Machines keep
+  serving HTTP while one is replaced, a Redis lease so only one gateway session
+  runs, IPv6 bind, `/health` excluded from forced HTTPS redirects, and no
+  Node/asset build pipeline. Static assets are a single checked-in CSS file.
 
 ## Project layout
 
 ```
 config/                    runtime + compile-time config (env vars in runtime.exs)
 lib/kingdombot/
-  application.ex           supervision tree; starts OTel tracing and Nostrum when configured
-  status.ex                in-memory runtime status
+  application.ex           supervision tree; starts OTel tracing, optional Postgres pool, and gateway leadership
+  status.ex                local runtime status + cached shared gateway status from Redis
+  db.ex                    Postgrex pool wrapper for Neon Postgres
+  redis.ex                 Upstash Redis REST client + atomic lease helpers
   sentry.ex                error scrubbing/context helpers + OTel span/metric wrappers
   telemetry/
     exporter.ex            OTLP log/metric batching and export to Better Stack
@@ -76,7 +82,7 @@ lib/kingdombot/
   bot_api.ex               HMAC request verification + signed stateless OAuth state
   http.ex                  shared outbound HTTP facade (adapter configured for tests)
   music.ex                 Spotify token refresh + currently-playing orchestration
-  accounts.ex              linked-account store persisted to JSON, tokens encrypted
+  accounts.ex              linked-account store (Neon Postgres in prod, memory/JSON locally), tokens encrypted
   accounts/
     better_auth.ex         validates the shared Better Auth session cookie
     token_vault.ex         AES-256-GCM encryption for OAuth tokens at rest
@@ -87,6 +93,8 @@ lib/kingdombot/
     spotify.ex             Spotify OAuth + currently-playing API
     github.ex              GitHub OAuth + profile API
   discord/
+    gateway.ex             starts/stops Nostrum + consumer on the elected leader
+    gateway_leader.ex      Upstash Redis lease election for the single gateway connection
     consumer.ex            Nostrum gateway consumer; registers commands, sends auto-replies
     commands.ex            slash command definitions + handlers
     track_commands.ex      /track, /album, /artist handlers and embeds
@@ -97,7 +105,7 @@ lib/kingdombot/
     owner.ex               server-owner-only interaction access check
     permissions.ex         all 52 Discord role permissions + common presets
     role_commands.ex       /create-role and /manage-role modals + handlers
-    role_keeper.ex         persistent sticky role assignments
+    role_keeper.ex         sticky role assignments (Neon Postgres in prod, memory/JSON locally)
     role_enforcer.ex       restores sticky roles on member updates/rejoin/READY
     discord_api.ex         Discord REST wrapper for role operations + member/user lookup
     ids.ex                 Discord snowflake parsing helpers
@@ -113,6 +121,7 @@ lib/kingdombot_web/
   controllers/                     page, health, Discord interactions, errors
   controllers/page_html/           acw-styled status page template
 priv/discord/responses.json  phrase → response list JSON file
+priv/sql/001_bot_state.sql Neon Postgres schema for bot_accounts + bot_sticky_roles
 priv/static/assets/        app.css (acw design tokens), spotify-icon.png
 edge/                      Cloudflare Worker (TypeScript, Wrangler, Vitest)
   src/app.ts               interactions verification + GET/HEAD origin proxy
@@ -120,7 +129,7 @@ edge/                      Cloudflare Worker (TypeScript, Wrangler, Vitest)
   src/telemetry.ts         per-request OTLP metrics export to Better Stack
   src/tracing.ts           Cloudflare custom spans + W3C traceparent propagation
 Dockerfile                 multi-stage Fly.io release image
-fly.toml                   single always-on Machine configuration
+fly.toml                   3 always-on Machines, rolling deploy, no volumes
 rel/overlays/bin/server    sets PHX_SERVER=true and starts the release
 ```
 
@@ -160,8 +169,11 @@ status.
   `SPOTIFY_CLIENT_SECRET`, and `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET`.
 - Set `BOT_API_SECRET` (same value as the Worker's `BOT_API_SECRET` in the
   Solid app's `.env`) so the dashboard can call `/api/bot/users/*`.
-- There is still no SQL database; sticky roles and linked accounts are JSON
-  files on the Fly volume (`/data` in production, in-memory when unset).
+- Production state is shared across Machines: sticky roles and linked accounts
+  live in Neon Postgres (`DATABASE_URL`), and the gateway leader lease/status
+  live in Upstash Redis (`UPSTASH_REDIS_REST_URL`/`UPSTASH_REDIS_REST_TOKEN`).
+  Local dev without `DATABASE_URL` falls back to memory or the optional JSON
+  files.
 
 ### Automatic responses (JSON triggers)
 
@@ -349,8 +361,8 @@ client; the owner still sees them.
 Discord command names cannot contain spaces, so the commands appear as
 `/create-role` and `/manage-role`. Slash commands also require Discord's
 **Server Members Intent** (privileged) so the gateway receives member
-update/add events. In production, sticky assignments are stored in
-`/data/sticky_roles.json` on the Fly volume `kingdombot_data`.
+update/add events. In production, sticky assignments are stored in the Neon
+Postgres `bot_sticky_roles` table shared by all Fly Machines.
 
 ### Observability (Better Stack)
 
@@ -408,9 +420,10 @@ mix precommit            # compile --warnings-as-errors, unused deps, format che
 cd edge && bun run check # bun check typecheck + Vitest worker tests
 ```
 
-Tests use process-local fakes for outbound HTTP (`Kingdombot.TestHTTP`) and
-Discord REST (`Kingdombot.TestDiscordApi`), so they never open sockets or hit
-provider APIs. Linked-account tests verify tokens are encrypted on disk.
+Tests use process-local fakes for outbound HTTP (`Kingdombot.TestHTTP`),
+Discord REST (`Kingdombot.TestDiscordApi`), Postgres (`Kingdombot.FakeDatabase`),
+and Redis (`Kingdombot.TestRedis`), so they never open sockets or hit provider
+APIs. Linked-account tests verify tokens are encrypted before storage.
 
 ## Environment variables
 
@@ -422,8 +435,11 @@ provider APIs. Linked-account tests verify tokens are encrypted on disk.
 | `DISCORD_GUILD_ID` | Fly secret / local env | prod | The one server for auto-replies, membership checks, sticky roles, and clearing legacy guild commands |
 | `DISCORD_OWNER_ID` | Fly secret / local env | prod | User ID allowed to run role commands; production fails closed at boot when unset (server owner `940285292944961537`; local dev falls back to it) |
 | `BOT_API_SECRET` | Fly secret + Worker secret | prod | Shared HMAC secret for Worker → `/api/bot/users/*`; missing = 503 |
-| `STICKY_ROLES_FILE` | `fly.toml` env / local env | no | JSON file for sticky role assignments (Fly: `/data/sticky_roles.json`) |
-| `ACCOUNTS_FILE` | `fly.toml` env / local env | no | JSON file for linked accounts with encrypted OAuth tokens (Fly: `/data/accounts.json`) |
+| `DATABASE_URL` | Fly secret / local env | prod | Neon Postgres connection string for the `kingdombot` database (`priv/sql/001_bot_state.sql`) |
+| `UPSTASH_REDIS_REST_URL` | Fly secret / local env | prod | Upstash Redis REST URL for the gateway leader lease and shared gateway status |
+| `UPSTASH_REDIS_REST_TOKEN` | Fly secret / local env | prod | Upstash Redis REST token (write access) |
+| `STICKY_ROLES_FILE` | local env | no | Local-dev fallback JSON file for sticky roles when `DATABASE_URL` is unset |
+| `ACCOUNTS_FILE` | local env | no | Local-dev fallback JSON file for linked accounts when `DATABASE_URL` is unset |
 | `DASHBOARD_URL` | Fly env / local env | no | Dashboard base URL for links and OAuth returns; default `https://dash.acw.rest` in prod, `http://localhost:3000/dash` in dev |
 | `ACCOUNTS_URL` | Fly env / local env | no | Accounts origin used to validate the shared Better Auth session; default `https://accounts.acw.rest` in prod, `http://localhost:3000` in dev |
 | `STATUS_URL` | Fly env / local env | no | Public bot origin for static assets/redirects; default `https://discordbot.acw.rest/` in prod, `http://127.0.0.1:4000/` in dev |
@@ -475,17 +491,23 @@ Local `.env` is gitignored; `edge/.dev.vars` is gitignored.
 
 ### 1. Fly.io
 
-Deploy from `bot/` (or let the root workflow do it). Update `app` and
-`PHX_HOST` in `fly.toml` if you are not using the default names. Then:
+Create a Neon Postgres database (e.g. `kingdombot`) and apply the schema:
+
+```bash
+psql "$DATABASE_URL" -f priv/sql/001_bot_state.sql
+```
+
+Create an Upstash Redis database (same region as the Fly app) and use its REST
+URL/token. Then create the app/secrets if needed:
 
 ```bash
 fly apps create <your-app-name>   # if it does not exist yet
-fly volumes create kingdombot_data --region iad --size 1 --yes
 fly secrets set \
   SECRET_KEY_BASE="$(mix phx.gen.secret)" \
   DISCORD_TOKEN="..." \
   DISCORD_PUBLIC_KEY="..." \
   DISCORD_GUILD_ID="..." \
+  DISCORD_OWNER_ID="..." \
   BOT_API_SECRET="..." \
   DISCORD_CLIENT_ID="..." \
   DISCORD_CLIENT_SECRET="..." \
@@ -493,18 +515,29 @@ fly secrets set \
   SPOTIFY_CLIENT_SECRET="..." \
   GITHUB_CLIENT_ID="..." \
   GITHUB_CLIENT_SECRET="..." \
+  DATABASE_URL="postgresql://..." \
+  UPSTASH_REDIS_REST_URL="https://..." \
+  UPSTASH_REDIS_REST_TOKEN="..." \
   BETTERSTACK_DSN="https://<app-token>@<host>/3015277" \
   BETTERSTACK_OTEL_TOKEN="<source-token>"
-fly deploy --ha=false --remote-only
 ```
 
-`--ha=false` is important: it keeps exactly one Machine and therefore one
-gateway session. `fly.toml` also sets `auto_stop_machines = "off"`,
-`min_machines_running = 1`, and `strategy = "immediate"`, and mounts the
-`kingdombot_data` volume at `/data` so sticky role assignments and linked
-accounts (`/data/accounts.json`) persist across restarts and deploys. Without
-the volume, state is kept in memory for the life of the process and lost on
-restart.
+Scale the app to 3 Machines in the primary region, then deploy from the
+repository root:
+
+```bash
+fly scale count 3 --region iad --yes
+just deploy
+```
+
+`just deploy` runs `fly deploy --remote-only --strategy rolling
+--max-unavailable 1 --yes` with `BETTERSTACK_RELEASE=kingdombot@<git-sha>`.
+`fly.toml` sets `auto_stop_machines = "off"`, `auto_start_machines = false`,
+and `min_machines_running = 3`. A rolling deploy replaces one Machine at a
+time, so the remaining Machines keep serving HTTP interactions; the Upstash
+Redis lease hands the single Discord gateway connection from the old leader to
+a survivor/new leader. Linked accounts and sticky roles persist in Neon
+Postgres; no Fly volume is used.
 
 ### 2. Cloudflare Worker
 
@@ -574,8 +607,7 @@ Worker secrets are set once with `wrangler secret put` (not synced by CI).
   `lib/kingdombot/accounts/`, register it in `Kingdombot.Accounts.Providers`,
   and add its token keys to `Kingdombot.Accounts` (encrypted at rest). The
   dashboard Connections page and the stateless OAuth callback are generic.
-- **Persistence**: there is still no database. Sticky roles and linked accounts
-  are atomic JSON files on the Fly volume (`STICKY_ROLES_FILE`,
-  `ACCOUNTS_FILE`); if relational state or multi-machine deployments are needed
-  later, add SQLite on the volume or Fly Postgres + Ecto with a release
-  migration step.
+- **Persistence**: production stores linked accounts (`bot_accounts`) and
+  sticky roles (`bot_sticky_roles`) in Neon Postgres and coordinates the single
+  Discord gateway connection plus shared status in Upstash Redis. Local dev/tests
+  still support in-memory or JSON-file stores when `DATABASE_URL` is unset.

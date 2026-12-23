@@ -30,6 +30,10 @@ config :kingdombot,
   # covers local dev only, and production must set DISCORD_OWNER_ID
   # explicitly (runtime.exs raises when it is missing).
   discord_api: Kingdombot.Discord.DiscordApi,
+  database_url: nil,
+  accounts_store: :memory,
+  role_keeper_store: :memory,
+  redis: nil,
   sticky_roles_file: nil,
   accounts_file: nil,
   discord_trigger_channel_ids: nil,

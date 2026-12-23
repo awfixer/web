@@ -1,12 +1,19 @@
 # Fly.io configuration for Kingdombot.
 # Docs: https://fly.io/docs/reference/configuration/
 #
-# This bot runs as a single always-on Machine because one Discord gateway
-# connection owns the bot session. Deploy with `fly deploy --ha=false` so Fly
-# does not create a second Machine.
+# Three small always-on Machines serve the HTTP interactions endpoint, bot API,
+# and status page; any Machine can handle any request. Shared state lives in
+# Neon Postgres and Upstash Redis (no Fly volumes). Only the Machine holding the
+# Upstash Redis gateway lease opens the single Discord gateway connection;
+# rolling deploys replace one Machine at a time (max_unavailable = 1) so at
+# least two Machines keep serving HTTP.
+#
+# Deploy from the repository root with `just deploy`.
 #
 # Set secrets before deploying:
-#   fly secrets set SECRET_KEY_BASE=... DISCORD_TOKEN=... DISCORD_PUBLIC_KEY=... DISCORD_GUILD_ID=...
+#   fly secrets set SECRET_KEY_BASE=... DISCORD_TOKEN=... DISCORD_PUBLIC_KEY=... \
+#     DISCORD_GUILD_ID=... DISCORD_OWNER_ID=... DATABASE_URL=... \
+#     UPSTASH_REDIS_REST_URL=... UPSTASH_REDIS_REST_TOKEN=...
 
 app = "kingdombot"
 primary_region = "iad"
@@ -18,23 +25,17 @@ swap_size_mb = 512
 [env]
   PHX_HOST = "discordbot.acw.rest"
   PORT = "8080"
-  STICKY_ROLES_FILE = "/data/sticky_roles.json"
-  ACCOUNTS_FILE = "/data/accounts.json"
   BETTERSTACK_ENVIRONMENT = "production"
   BETTERSTACK_TRACES_SAMPLE_RATE = "0.2"
   BETTERSTACK_OTEL_ENDPOINT = "https://s3015274.us-west-2a.betterstackdata.com"
 
-[mounts]
-  source = "kingdombot_data"
-  destination = "/data"
-
 [http_service]
   internal_port = 8080
   force_https = true
-  # The Discord gateway connection must stay online; never scale to zero.
+  # Keep every Machine online; the Discord gateway and HTTP endpoint must stay up.
   auto_stop_machines = "off"
-  auto_start_machines = true
-  min_machines_running = 1
+  auto_start_machines = false
+  min_machines_running = 3
 
   [http_service.concurrency]
     type = "requests"
@@ -54,6 +55,8 @@ swap_size_mb = 512
   memory = "512mb"
 
 [deploy]
-  # Stop the old Machine before starting the new one so two gateway sessions
-  # never run simultaneously. Deploys have a brief restart window.
-  strategy = "immediate"
+  # Rolling replacement across the 3 Machines, one at a time, while the
+  # remaining Machines keep serving traffic. The Redis leader lease ensures
+  # only one gateway connection exists during the handoff.
+  strategy = "rolling"
+  max_unavailable = 1

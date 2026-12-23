@@ -22,9 +22,10 @@ jobs:
 
       - uses: superfly/flyctl-actions/setup-flyctl@master
 
-      # --ha=false keeps a single Machine; two gateway sessions must never run
-      # with the same Discord bot token.
-      - run: flyctl deploy --remote-only --ha=false --env BETTERSTACK_RELEASE=kingdombot@${{ github.sha }}
+      # Rolling replacement across the 3 Machines (max one unavailable at a
+      # time). The Upstash Redis leader lease keeps the Discord gateway to one
+      # session while the other Machines keep serving HTTP.
+      - run: flyctl deploy --remote-only --strategy rolling --max-unavailable 1 --yes --env BETTERSTACK_RELEASE=kingdombot@${{ github.sha }}
         working-directory: bot
         env:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}

@@ -2,6 +2,7 @@ defmodule Kingdombot.Discord.RoleKeeperTest do
   use ExUnit.Case, async: true
 
   alias Kingdombot.Discord.RoleKeeper
+  alias Kingdombot.FakeDatabase
 
   @guild_id 100
   @other_guild_id 200
@@ -83,6 +84,32 @@ defmodule Kingdombot.Discord.RoleKeeperTest do
 
     :ok = RoleKeeper.unassign(@guild_id, @role_id, @user_id, keeper)
     assert RoleKeeper.assignments(start_keeper(file: file)) == []
+  end
+
+  test "shares assignments through the postgres store across instances" do
+    table = FakeDatabase.new_table()
+
+    opts = [store: :postgres, db: FakeDatabase, db_server: table]
+    keeper = start_keeper(opts)
+    other_machine = start_keeper(opts)
+
+    assert :ok = RoleKeeper.assign(@guild_id, @role_id, @user_id, keeper)
+    assert :ok = RoleKeeper.assign(@guild_id, @role_id, @user_id, keeper)
+    assert :ok = RoleKeeper.assign(@guild_id, @role_id, @other_user_id, other_machine)
+
+    assert RoleKeeper.count(keeper) == 2
+    assert RoleKeeper.missing_roles(@guild_id, @user_id, [], other_machine) == [@role_id]
+    assert RoleKeeper.missing_roles(@guild_id, @user_id, [@role_id], other_machine) == []
+
+    assert RoleKeeper.assignments(keeper) == [
+             %{guild_id: @guild_id, role_id: @role_id, user_id: @user_id},
+             %{guild_id: @guild_id, role_id: @role_id, user_id: @other_user_id}
+           ]
+
+    assert :ok = RoleKeeper.unassign(@guild_id, @role_id, @user_id, other_machine)
+    assert RoleKeeper.count(keeper) == 1
+    assert :ok = RoleKeeper.remove_role(@guild_id, @role_id, keeper)
+    assert RoleKeeper.count(other_machine) == 0
   end
 
   test "accepts string IDs" do

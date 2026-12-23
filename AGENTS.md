@@ -309,12 +309,14 @@ reference).
   only) with `default_member_permissions: "0"`.
   `RoleCommands`/`Permissions` build the modals (52 permissions split across
   three selects; color is a text input). Sticky roles live in
-  `Kingdombot.Discord.RoleKeeper` (`STICKY_ROLES_FILE`, Fly
-  `/data/sticky_roles.json`); `RoleEnforcer` restores them on member updates /
-  joins / READY. Gateway intents include `:guild_members`.
-- Linked accounts: `Kingdombot.Accounts` GenServer persists `ACCOUNTS_FILE`
-  (`/data/accounts.json`) with AES-256-GCM encrypted tokens
-  (`Accounts.TokenVault`, key derived from `SECRET_KEY_BASE`). Providers:
+  `Kingdombot.Discord.RoleKeeper` (Neon Postgres `bot_sticky_roles` table in
+  production; local dev/tests fall back to memory/JSON file); `RoleEnforcer`
+  restores them on member updates / joins / READY. Gateway intents include
+  `:guild_members`.
+- Linked accounts: `Kingdombot.Accounts` GenServer stores each link in the Neon
+  Postgres `bot_accounts` table in production (shared by all Fly Machines;
+  AES-256-GCM encrypted tokens via `Accounts.TokenVault`, key derived from
+  `SECRET_KEY_BASE`; local dev/tests fall back to memory/JSON). Providers:
   Spotify + GitHub (`Accounts.Providers`; add provider token keys to
   `Accounts` and register in `Providers`). Outbound calls use
   `Kingdombot.HTTP` (Finch pool; tests swap `:http_adapter` to
@@ -357,8 +359,13 @@ reference).
   redaction/trace propagation in `bot/edge/src/betterstack.ts` +
   `src/tracing.ts`, Cloudflare Observability log/trace destinations, and
   `src/telemetry.ts` OTLP metrics.
-- No database, no asset build pipeline (`priv/static/assets/app.css` checked
-  in directly).
+- Shared state: Neon Postgres (`bot_accounts`, `bot_sticky_roles`; schema in
+  `bot/priv/sql/001_bot_state.sql`) and Upstash Redis (single gateway leader
+  lease + shared gateway status). One Discord guild is configured
+  (`DISCORD_GUILD_ID`), while user-install commands serve DMs, group chats, and
+  other guilds through HTTP interactions (no gateway sharding needed). No Fly
+  volumes, no asset build pipeline (`priv/static/assets/app.css` checked in
+  directly).
 
 ## Commands
 
@@ -374,7 +381,7 @@ bun run check            # bun check typecheck + vitest run
 bun run dev              # wrangler dev
 bun run deploy           # wrangler deploy
 
-fly deploy --ha=false --remote-only   # from bot/
+just deploy              # from repo root: HA rolling deploy of 3 Fly Machines
 ```
 
 ## Rules of thumb
@@ -383,8 +390,13 @@ fly deploy --ha=false --remote-only   # from bot/
   --warnings-as-errors`, `mix format --check-formatted`, `mix test`) and
   `bun run check` in `bot/edge` before finishing. `config/runtime.exs` keeps
   the test env hermetic (no gateway, no Better Stack network sends).
-- Keep the bot on a single Fly Machine: never add a second gateway connection.
-  `fly.toml` uses `auto_stop_machines = "off"` and `strategy = "immediate"`.
+- Never run two Discord gateway connections with the same token. The bot runs
+  on 3 always-on small Fly Machines for HTTP HA, but `GatewayLeader` elects a
+  single gateway owner through an Upstash Redis lease (`SET NX PX` + atomic
+  Lua renew/release) and stops Nostrum immediately if the lease is lost.
+  `fly.toml` uses `auto_stop_machines = "off"`, `strategy = "rolling"`, and
+  `max_unavailable = 1`; deploy with `just deploy` from the repo root. Keep
+  all state in Neon Postgres / Upstash Redis, never on Fly volumes.
 - Never log or expose secrets (`DISCORD_TOKEN`, `SECRET_KEY_BASE`,
   `BOT_API_SECRET`, OAuth tokens/codes). Runtime config env vars are read in
   `config/runtime.exs`. Linked-account tokens go through `Accounts`/`TokenVault`;
@@ -416,8 +428,13 @@ fly deploy --ha=false --remote-only   # from bot/
   `/interactions`, gated status page `/`, `/health` public); Fly origin
   `https://kingdombot.fly.dev`; dashboard `https://dash.acw.rest` and accounts
   `https://accounts.acw.rest` (served by the acwrest Worker, not this app).
-  `PHX_HOST=discordbot.acw.rest` in `fly.toml`; `ACCOUNTS_FILE` and
-  `STICKY_ROLES_FILE` live on the `kingdombot_data` volume at `/data`.
+  `PHX_HOST=discordbot.acw.rest` in `fly.toml`. The Fly app runs 3
+  `shared-cpu-1x` / 512 MB Machines in `iad`; linked accounts and sticky roles
+  live in the Neon Postgres database `kingdombot` (`DATABASE_URL`), and the
+  gateway leader lease/status live in Upstash Redis
+  (`UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`). There are no Fly
+  volumes. `just deploy` (root `justfile`) does the rolling release; the
+  GitHub workflow uses the same flags.
 - Discord Interactions Endpoint URL is
   `https://discordbot.acw.rest/interactions`; guild `/ping`, `/status`,
   `/track`, `/album`, `/artist`, `/create-role`, `/manage-role` register on
@@ -432,7 +449,9 @@ fly deploy --ha=false --remote-only   # from bot/
   `DISCORD_OWNER_ID` (required in production; boot fails closed without it),
   `BOT_API_SECRET`, `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`,
   `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET`, `GITHUB_CLIENT_ID`,
-  `GITHUB_CLIENT_SECRET`, `BETTERSTACK_DSN`, `BETTERSTACK_OTEL_TOKEN`. Local
+  `GITHUB_CLIENT_SECRET`, `BETTERSTACK_DSN`, `BETTERSTACK_OTEL_TOKEN`,
+  `DATABASE_URL` (Neon Postgres `kingdombot`), `UPSTASH_REDIS_REST_URL`,
+  `UPSTASH_REDIS_REST_TOKEN`. Local
   `bot/.env` holds the same values
   (plus `PUBLIC_KEY`/`CLIENT_ID`/`CLIENT_SECRET` fallbacks) and is preserved
   across repo changes; `bot/edge/.dev.vars` is gitignored.
