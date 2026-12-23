@@ -295,6 +295,26 @@ async function serveLlmsTxt(request: Request): Promise<Response | undefined> {
   });
 }
 
+// Uptime-probe target for the Worker (the bot's /health covers the Fly
+// origin). Public per the hosts allowlist; a plain JSON ok without touching
+// any backing service.
+function serveHealth(request: Request): Response | undefined {
+  if (request.method !== "GET" && request.method !== "HEAD") return undefined;
+  const url = new URL(request.url);
+  if (surfaceForHost(url.hostname) !== "site") return undefined;
+  if (url.pathname !== "/health") return undefined;
+
+  return new Response(
+    request.method === "HEAD" ? null : JSON.stringify({ status: "ok", service: "acwrest" }),
+    {
+      headers: {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+      },
+    },
+  );
+}
+
 // createAPIHandler serves the GET/POST/... exports of the modules under
 // src/api (mounted at /api — see the fileRoutes config in vite.config.ts)
 // and passes everything else down the chain. It takes the request event
@@ -309,5 +329,6 @@ export default [
   },
   async (event, next) => redirectPagesToShop(event.request) ?? next(),
   async (event, next) => (await serveLlmsTxt(event.request)) ?? next(),
+  async (event, next) => serveHealth(event.request) ?? next(),
   createAPIHandler(routes),
 ] satisfies StartMiddleware[];
