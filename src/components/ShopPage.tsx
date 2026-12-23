@@ -28,8 +28,8 @@ function ProductCard(props: { product: ShopProduct; signedIn: boolean }) {
   const [added, setAdded] = createSignal(false);
   // Clear the "Added" timer when the card unmounts so it can't fire on a
   // gone component (list reorders, route changes).
-  let addedTimer: number | undefined;
-  onCleanup(() => window.clearTimeout(addedTimer));
+  let addedTimer: ReturnType<typeof globalThis.setTimeout> | undefined;
+  onCleanup(() => globalThis.clearTimeout(addedTimer));
 
   const selectedVariant = createMemo(
     () =>
@@ -50,8 +50,8 @@ function ProductCard(props: { product: ShopProduct; signedIn: boolean }) {
     onSuccess: (cart) => {
       queryClient.setQueryData(cartQuery().queryKey, cart);
       setAdded(true);
-      window.clearTimeout(addedTimer);
-      addedTimer = window.setTimeout(() => setAdded(false), 1600);
+      globalThis.clearTimeout(addedTimer);
+      addedTimer = globalThis.setTimeout(() => setAdded(false), 1600);
     },
   }));
 
@@ -281,10 +281,10 @@ export default function ShopPage() {
   createEffect(
     () => query(),
     (value) => {
-      const timer = window.setTimeout(() => {
+      const timer = globalThis.setTimeout(() => {
         setDebouncedQuery(value.trim());
       }, 250);
-      return () => window.clearTimeout(timer);
+      return () => globalThis.clearTimeout(timer);
     },
   );
 

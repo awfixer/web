@@ -12,7 +12,7 @@ import type { StartMiddleware } from "@solidjs/vite-plugin";
 import { createAPIHandler } from "filesystem-routing/api";
 import routes from "virtual:file-routes";
 
-import { auth } from "./lib/auth";
+import { readSessionForRequest } from "./server/account";
 import {
   accountsHref,
   acwOrigin,
@@ -58,9 +58,7 @@ interface GateSession {
 /** Better Auth session summary for the host gate; any failure reads as signed out. */
 async function readGateSession(request: Request): Promise<GateSession | null> {
   try {
-    const session = await auth.api.getSession({
-      headers: request.headers,
-    });
+    const session = await readSessionForRequest(request);
     if (!session?.user) return null;
     const raw = session.session as {
       mfaVerified?: boolean;
@@ -315,11 +313,69 @@ function serveHealth(request: Request): Response | undefined {
   );
 }
 
+// Better Auth cookies predate the accounts/dash split: auth used to live on
+// acw.rest, so those sign-ins set HOST-ONLY `better-auth.session_token`
+// cookies on the apex. Browsers send a host-only cookie before a
+// `Domain=.acw.rest` cookie with the same name, and Better Auth reads the
+// first same-name cookie — the dead pre-split token shadows the live
+// domain-wide session on acw.rest (dash/accounts only get the domain
+// cookie, which is why they kept working). Sign-in responses cannot heal
+// the jar (a Domain cookie never replaces a host-only one), so page and
+// /_server responses expire the host-only variants: `Max-Age=0` without a
+// Domain attribute deletes exactly the host-only entry and leaves the
+// domain-wide cookies untouched.
+const STALE_HOST_ONLY_AUTH_COOKIES = [
+  "__Secure-better-auth.session_token",
+  "better-auth.session_token",
+  "__Secure-better-auth.session_data",
+  "better-auth.session_data",
+  "__Secure-better-auth.dont_remember_token",
+  "better-auth.dont_remember_token",
+  "__Secure-better-auth.csrf_token",
+  "better-auth.csrf_token",
+];
+
+const EXPIRY_COOKIE_CACHE = new Map<string, string>(
+  STALE_HOST_ONLY_AUTH_COOKIES.map((name) => [
+    name,
+    `${name}=; Max-Age=0; Path=/; HttpOnly; Secure; SameSite=Lax`,
+  ]),
+);
+
+function expireStaleHostOnlyAuthCookies(
+  request: Request,
+  response: Response,
+): Response {
+  if (request.method !== "GET" && request.method !== "HEAD") return response;
+  const url = new URL(request.url);
+  if (url.pathname.startsWith("/api/")) return response;
+  const contentType = response.headers.get("content-type") ?? "";
+  if (
+    !contentType.startsWith("text/html") &&
+    !contentType.startsWith("application/json")
+  ) {
+    // Static assets and streamed binaries never need the jar heal; skipping
+    // them avoids re-wrapping every image and asset response.
+    return response;
+  }
+  const headers = new Headers(response.headers);
+  for (const name of STALE_HOST_ONLY_AUTH_COOKIES) {
+    headers.append("set-cookie", EXPIRY_COOKIE_CACHE.get(name)!);
+  }
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+}
+
 // createAPIHandler serves the GET/POST/... exports of the modules under
 // src/api (mounted at /api — see the fileRoutes config in vite.config.ts)
 // and passes everything else down the chain. It takes the request event
 // directly and hands that same event to the handler (params written onto it).
 export default [
+  async (event, next) =>
+    expireStaleHostOnlyAuthCookies(event.request, await next()),
   async (event, next) => redirectWww(event.request) ?? next(),
   async (event, next) => {
     const result = await hostGate(event.request);

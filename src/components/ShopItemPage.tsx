@@ -31,8 +31,8 @@ function ShopItemDetail(props: { product: ShopProduct }) {
   const [selectedImage, setSelectedImage] = createSignal<string | null>(null);
   const [added, setAdded] = createSignal(false);
   // Clear the "Added" timer when the page unmounts.
-  let addedTimer: number | undefined;
-  onCleanup(() => window.clearTimeout(addedTimer));
+  let addedTimer: ReturnType<typeof globalThis.setTimeout> | undefined;
+  onCleanup(() => globalThis.clearTimeout(addedTimer));
 
   createEffect(
     () => props.product.id,
@@ -73,8 +73,8 @@ function ShopItemDetail(props: { product: ShopProduct }) {
     onSuccess: (cart) => {
       queryClient.setQueryData(cartQuery().queryKey, cart);
       setAdded(true);
-      window.clearTimeout(addedTimer);
-      addedTimer = window.setTimeout(() => setAdded(false), 1600);
+      globalThis.clearTimeout(addedTimer);
+      addedTimer = globalThis.setTimeout(() => setAdded(false), 1600);
     },
   }));
 
