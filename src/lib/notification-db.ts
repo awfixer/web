@@ -1,10 +1,9 @@
 import "server-only";
 
-import { neon } from "@neondatabase/serverless";
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/neon-http";
-import { env } from "virtual:solid-env/server";
 
+import { createNeonClient } from "../server/neon";
 import { accountNotificationPreferences } from "./notification-schema";
 
 export interface StoredNotificationPreferences {
@@ -13,7 +12,7 @@ export interface StoredNotificationPreferences {
   podUpdates: boolean;
 }
 
-const notificationDb = drizzle(neon(env.DATABASE_URL), {
+const notificationDb = drizzle(createNeonClient(), {
   schema: { accountNotificationPreferences },
 });
 

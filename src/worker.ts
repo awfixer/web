@@ -1,40 +1,104 @@
 /// <reference types="@solidjs/vite-plugin/virtual-modules" />
 import solidHandler from "virtual:solid-ssr-handler";
+import { env } from "virtual:solid-env/server";
+import * as Sentry from "@sentry/solid/solid2";
 
+import { enterWorkerSpan, currentTraceparent } from "./server/cloudflare";
+import { pingHeartbeat } from "./server/heartbeat";
 import { runAuthMaintenance } from "./server/auth-maintenance";
 import { runSupportEmailPoll } from "./server/support-inbound";
+import { flushTelemetry } from "./server/telemetry";
 
 interface ScheduledController {
   readonly scheduledTime: number;
   readonly cron: string;
 }
 
+interface WorkerExecutionContext {
+  waitUntil(promise: Promise<unknown>): void;
+}
+
+function scheduleMetricsFlush(ctx?: WorkerExecutionContext): void {
+  const pending = flushTelemetry();
+  if (pending && ctx) ctx.waitUntil(pending);
+}
+
 export default {
-  fetch(request: Request): Promise<Response> {
-    return solidHandler.fetch(request);
-  },
-  async scheduled(controller: ScheduledController): Promise<void> {
-    // Each scheduled task is isolated so one failing task can never stop the
-    // others (a thrown Resend poll must not disable auth maintenance, and
-    // vice versa). Both are retried by the next cron run.
-    await runSupportEmailPoll(new Date(controller.scheduledTime))
-      .then((result) => {
-        console.log("[support-email]", {
-          cron: controller.cron,
-          fetched: result.fetched,
-          stored: result.stored,
-          skipped: result.skipped,
-        });
-      })
-      .catch((error) => {
-        console.error("[support-email] poll failed", error);
+  async fetch(
+    request: Request,
+    _env: unknown,
+    ctx?: WorkerExecutionContext,
+  ): Promise<Response> {
+    let response: Response;
+    try {
+      response = await solidHandler.fetch(request);
+    } finally {
+      scheduleMetricsFlush(ctx);
+    }
+
+    // Let Better Stack's browser JS tag continue the Worker's trace.
+    const traceparent = currentTraceparent();
+    if (
+      traceparent &&
+      response.headers.get("content-type")?.startsWith("text/html")
+    ) {
+      const headers = new Headers(response.headers);
+      headers.append("server-timing", `traceparent;desc="${traceparent}"`);
+      return new Response(response.body, {
+        status: response.status,
+        statusText: response.statusText,
+        headers,
       });
-    if (controller.cron === "* * * * *") return;
-    const result = await runAuthMaintenance(new Date(controller.scheduledTime));
-    console.log("[auth-maintenance]", {
-      cron: controller.cron,
-      deletedUnverified: result.deletedIds.length,
-      mfaRemindersSent: result.remindersSent,
-    });
+    }
+
+    return response;
+  },
+  async scheduled(
+    controller: ScheduledController,
+    _env: unknown,
+    ctx?: WorkerExecutionContext,
+  ): Promise<void> {
+    try {
+      // Each scheduled task is isolated so one failing task can never stop the
+      // others (a thrown Resend poll must not disable auth maintenance, and
+      // vice versa). Both are retried by the next cron run.
+      await enterWorkerSpan("support-email-poll", async () => {
+        try {
+          const result = await runSupportEmailPoll(
+            new Date(controller.scheduledTime),
+          );
+          console.log("[support-email]", {
+            cron: controller.cron,
+            fetched: result.fetched,
+            stored: result.stored,
+            skipped: result.skipped,
+          });
+          await pingHeartbeat(
+            env.BETTERSTACK_HEARTBEAT_SUPPORT_EMAIL_POLL_URL,
+          );
+        } catch (error) {
+          console.error("[support-email] poll failed", error);
+          Sentry.captureException(error, {
+            tags: { task: "support-email-poll" },
+          });
+        }
+      });
+
+      if (controller.cron === "* * * * *") return;
+
+      await enterWorkerSpan("auth-maintenance", async () => {
+        const result = await runAuthMaintenance(
+          new Date(controller.scheduledTime),
+        );
+        console.log("[auth-maintenance]", {
+          cron: controller.cron,
+          deletedUnverified: result.deletedIds.length,
+          mfaRemindersSent: result.remindersSent,
+        });
+        await pingHeartbeat(env.BETTERSTACK_HEARTBEAT_AUTH_MAINTENANCE_URL);
+      });
+    } finally {
+      scheduleMetricsFlush(ctx);
+    }
   },
 };

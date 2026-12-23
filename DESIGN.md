@@ -173,7 +173,7 @@ Use these native capabilities instead of custom JS:
 
 JavaScript is justified for: the nav wheel rotation/drag math and route sync,
 theme preference persistence, auth and cart mutations, debounced shop search
-requests, Turnstile loading, and Sentry. It is not justified for decorative
+requests, Turnstile loading, and Better Stack telemetry. It is not justified for decorative
 mouse-follow glows, fake window backgrounds, custom scrollbars, or scroll
 observers that CSS can replace.
 

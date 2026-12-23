@@ -55,31 +55,25 @@ defmodule Kingdombot.SentryTest do
       assert hd(scrubbed.breadcrumbs).data["role_id"] == "5"
     end
 
-    test "before_send_log and before_send_metric scrub attributes" do
-      log = %Sentry.LogEvent{
-        level: :info,
-        body: "test",
-        timestamp: 1.0,
-        attributes: %{:request_id => "abc", "discord_token" => "secret"}
+    test "before_send attaches the active OpenTelemetry trace context" do
+      event = %Sentry.Event{
+        event_id: "event-id",
+        timestamp: "2026-01-01T00:00:00Z",
+        contexts: %{}
       }
 
-      metric = %Sentry.Metric{
-        type: :counter,
-        name: "discord.interactions",
-        value: 1,
-        timestamp: 1.0,
-        attributes: %{command: "ping", secret: "do-not-send"}
-      }
+      parent = self()
 
-      assert Kingdombot.Sentry.before_send_log(log).attributes == %{
-               :request_id => "abc",
-               "discord_token" => "[Filtered]"
-             }
+      assert :ok =
+               Kingdombot.Sentry.span("test.trace", %{}, fn ->
+                 span_ctx = OpenTelemetry.Tracer.current_span_ctx()
+                 send(parent, {:online_contexts, Kingdombot.Sentry.before_send(event).contexts})
+                 _ = span_ctx
+                 :ok
+               end)
 
-      assert Kingdombot.Sentry.before_send_metric(metric).attributes == %{
-               command: "ping",
-               secret: "[Filtered]"
-             }
+      assert_received {:online_contexts, contexts}
+      assert contexts.trace.trace_id != "00000000000000000000000000000000"
     end
   end
 
@@ -170,7 +164,7 @@ defmodule Kingdombot.SentryTest do
 
   describe "reporting integration" do
     setup do
-      Sentry.Test.setup_sentry(dedup_events: false, traces_sample_rate: 1.0)
+      Sentry.Test.setup_sentry(dedup_events: false)
     end
 
     test "captures exceptions with interaction user, tags, and extra context" do
@@ -212,6 +206,20 @@ defmodule Kingdombot.SentryTest do
       Logger.configure(level: :info)
       on_exit(fn -> Logger.configure(level: previous_level) end)
 
+      Kingdombot.Telemetry.Exporter.configure(
+        [
+          endpoint: "https://example.invalid",
+          token: "test-token",
+          environment: "test",
+          release: "kingdombot@test",
+          service_name: "kingdombot"
+        ],
+        sender: fn _signal, _payload, _config -> :ok end,
+        flush_interval: 3_600_000
+      )
+
+      on_exit(fn -> Kingdombot.Telemetry.Exporter.configure([]) end)
+
       payload = %{
         "type" => 2,
         "guild_id" => "100",
@@ -220,31 +228,70 @@ defmodule Kingdombot.SentryTest do
         "member" => %{"user" => %{"id" => "42", "username" => "alice"}}
       }
 
-      assert %{type: 4, data: %{content: "`[pong]` online."}} =
-               Interactions.handle(payload, source: :http)
+      log =
+        capture_log(fn ->
+          assert %{type: 4, data: %{content: "`[pong]` online."}} =
+                   Interactions.handle(payload, source: :http)
+        end)
 
-      assert_sentry_log(:info, "Discord interaction handled")
+      assert log =~ "Discord interaction handled"
 
-      counter = assert_sentry_metric(:counter, name: "discord.interactions")
+      snapshot = Kingdombot.Telemetry.Exporter.snapshot()
+
+      counter =
+        Enum.find(snapshot.metrics, fn series ->
+          series.name == "discord.interactions"
+        end)
+
+      assert counter.kind == :count
       assert counter.attributes["outcome"] == "message"
       assert counter.attributes["interaction_type"] == "application_command"
       assert counter.attributes["source"] == "http"
       assert counter.attributes["command"] == "ping"
 
-      assert_sentry_metric(:distribution, name: "discord.interaction.duration")
+      assert Enum.any?(snapshot.metrics, fn series ->
+               series.name == "discord.interaction.duration" and
+                 series.kind == :distribution
+             end)
     end
 
-    test "records an OpenTelemetry span as a Sentry transaction" do
+    test "records an OpenTelemetry span and links captured errors to its trace" do
+      parent = self()
+
       assert :ok =
                Kingdombot.Sentry.span(
                  "test.operation",
                  %{"test.attribute" => "yes"},
-                 fn -> :ok end
+                 fn ->
+                   span_ctx = OpenTelemetry.Tracer.current_span_ctx()
+                   assert OpenTelemetry.Span.is_valid(span_ctx)
+
+                   send(
+                     parent,
+                     {:span_ids, OpenTelemetry.Span.hex_trace_id(span_ctx),
+                      OpenTelemetry.Span.hex_span_id(span_ctx)}
+                   )
+
+                   try do
+                     raise "span failure"
+                   rescue
+                     exception ->
+                       Sentry.capture_exception(exception, stacktrace: __STACKTRACE__)
+                   end
+
+                   :ok
+                 end
                )
 
-      assert [transaction] = Sentry.Test.pop_sentry_transactions()
-      assert transaction.transaction == "test.operation"
-      assert transaction.contexts.trace.data["test.attribute"] == "yes"
+      assert_receive {:span_ids, trace_id, span_id}
+
+      event =
+        assert_sentry_report(:event,
+          original_exception: %RuntimeError{message: "span failure"}
+        )
+
+      assert event.contexts.trace.trace_id == trace_id
+      assert event.contexts.trace.span_id == span_id
     end
 
     test "propagates context into deferred modal tasks and captures failures" do

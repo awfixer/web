@@ -48,11 +48,11 @@ defmodule Kingdombot.MixProject do
       {:phoenix_live_view, "~> 1.2.0"},
       {:jason, "~> 1.2"},
       {:bandit, "~> 1.5"},
-      # Sentry error, log, metric, and OpenTelemetry tracing SDK.
+      # Sentry error-reporting SDK (pointed at Better Stack's Sentry-compatible DSN).
       {:sentry, "~> 14.2"},
       # HTTP client used by Sentry's default transport.
       {:finch, "~> 0.21"},
-      # OpenTelemetry dependencies used by Sentry's tracing integration.
+      # OpenTelemetry tracing dependencies (traces export to Better Stack OTLP).
       {:opentelemetry, "~> 1.7"},
       {:opentelemetry_api, "~> 1.5"},
       {:opentelemetry_exporter, "~> 1.10"},

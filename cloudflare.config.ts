@@ -25,10 +25,21 @@ export default defineConfig({
       triggers.scheduled({ schedule: "* * * * *" }),
     ],
     workersDev: false,
+    // Cloudflare's native Workers observability exports console logs and
+    // request/custom spans as OTLP to the account-level Better Stack
+    // destinations; metrics are exported by src/server/telemetry.ts.
     observability: {
       enabled: true,
-      logs: { enabled: true },
-      traces: { enabled: true },
+      logs: {
+        enabled: true,
+        destinations: ["betterstack-logs"],
+        persist: false,
+      },
+      traces: {
+        enabled: true,
+        destinations: ["betterstack-traces"],
+        persist: false,
+      },
     },
     // Every server variable read by env.ts must be a binding on the Worker.
     // Mark them all as secrets so values are supplied at deploy time (or from
@@ -62,8 +73,12 @@ export default defineConfig({
       DISCORD_CLIENT_SECRET: bindings.secret(),
       BOT_API_URL: bindings.secret(),
       BOT_API_SECRET: bindings.secret(),
-      SENTRY_DSN: bindings.secret(),
-      SENTRY_ENVIRONMENT: bindings.secret(),
+      BETTERSTACK_DSN: bindings.secret(),
+      BETTERSTACK_ENVIRONMENT: bindings.secret(),
+      BETTERSTACK_OTEL_ENDPOINT: bindings.secret(),
+      BETTERSTACK_OTEL_TOKEN: bindings.secret(),
+      BETTERSTACK_HEARTBEAT_AUTH_MAINTENANCE_URL: bindings.secret(),
+      BETTERSTACK_HEARTBEAT_SUPPORT_EMAIL_POLL_URL: bindings.secret(),
       CF_VERSION_METADATA: bindings.versionMetadata(),
     },
   },

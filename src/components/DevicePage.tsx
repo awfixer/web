@@ -6,7 +6,7 @@ import { errorText } from "../lib/errors";
 import { dashRedirectUrl } from "../lib/hosts";
 import { accountQuery } from "../lib/queries";
 import { currentHostname } from "../lib/runtime-url";
-import { captureException } from "../lib/sentry-client";
+import { captureException } from "../lib/betterstack-client";
 import RouteStyles from "../lib/route-styles";
 import authCss from "../styles/auth.css?raw";
 

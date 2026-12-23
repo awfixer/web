@@ -14,7 +14,7 @@ import { defineConfig } from "vitest/config";
 import solid from "@solidjs/vite-plugin";
 
 // Vite invokes the config function separately for the client and SSR builds,
-// so a timestamp would give browser and Worker different Sentry releases.
+// so a timestamp would give browser and Worker different Better Stack releases.
 // Hash the source instead: stable across both builds, changes per deploy.
 function sourceReleaseHash(root: string): string {
   const hash = createHash("sha256");
@@ -27,7 +27,6 @@ function sourceReleaseHash(root: string): string {
     "env.ts",
     "vite.config.ts",
     "cloudflare.config.ts",
-    "instrument.server.ts",
   ];
   const visit = (relative: string) => {
     const full = join(root, relative);
@@ -42,7 +41,7 @@ function sourceReleaseHash(root: string): string {
       const child = `${relative}/${entry.name}`;
       if (entry.isDirectory()) visit(child);
       // Test files don't affect the deployed bundle; hashing them would
-      // churn the Sentry release name for every test edit.
+      // churn the Better Stack release name for every test edit.
       else if (entry.isFile() && !/\.test\.(ts|tsx)$/.test(entry.name)) {
         hash.update(relative);
         hash.update("\0");
@@ -130,11 +129,23 @@ export default defineConfig(({ mode }) => {
   const isTest = mode === "test";
   const buildEnv = isTest ? {} : loadEnv(mode, process.cwd(), "");
   const appRelease =
-    process.env.SENTRY_RELEASE ||
-    buildEnv.SENTRY_RELEASE ||
+    process.env.BETTERSTACK_RELEASE ||
+    buildEnv.BETTERSTACK_RELEASE ||
     `acwrest-${sourceReleaseHash(process.cwd())}`;
-  const sentryAuthToken =
-    process.env.SENTRY_AUTH_TOKEN || buildEnv.SENTRY_AUTH_TOKEN;
+  // Source map upload to Better Stack is opt-in (Sentry-style bundler plugin
+  // pointed at Better Stack's source map endpoint / API token).
+  const betterStackApiToken =
+    process.env.BETTERSTACK_API_TOKEN || buildEnv.BETTERSTACK_API_TOKEN;
+  const betterStackSourceMapsUrl =
+    process.env.BETTERSTACK_SOURCEMAPS_URL ||
+    buildEnv.BETTERSTACK_SOURCEMAPS_URL;
+  const betterStackOrg =
+    process.env.BETTERSTACK_ORG || buildEnv.BETTERSTACK_ORG || "t659609";
+  const betterStackProject =
+    process.env.BETTERSTACK_PROJECT || buildEnv.BETTERSTACK_PROJECT || "3015275";
+  const uploadBetterStackSourceMaps = Boolean(
+    betterStackApiToken && betterStackSourceMapsUrl,
+  );
 
   return {
     define: {
@@ -160,7 +171,7 @@ export default defineConfig(({ mode }) => {
           // router + Query cache and runs the loaders (see src/setup.tsx).
           // Ignored when `ssr` is false.
           serverRenderSetup: "./src/setup.tsx",
-          // Browser Sentry init; runs before Solid hydrates the app.
+          // Browser Better Stack early error buffer; runs before hydration.
           clientSetup: "./src/instrument.client.ts",
           // Typed env is on by convention: ./env.ts is probed automatically.
           // (Set the top-level `env: false` option to opt out.)
@@ -182,9 +193,11 @@ export default defineConfig(({ mode }) => {
             // Worker + static assets into Cloudflare Build Output for
             // `cf build`/`cf deploy`.
             cloudflare({ viteEnvironment: { name: "ssr" } }),
-            // Wraps the Worker entry with Sentry and traces SSR + server
-            // functions; options live in ./instrument.server.ts.
-            sentryCloudflareVitePlugin(),
+            // Wraps the Worker entry with the Sentry-compatible error SDK
+            // pointed at Better Stack; options live in src/instrument.server.ts
+            // (next to the entry). Build-time Neon instrumentation is off:
+            // Cloudflare's native tracing exports DB/trace spans as OTLP.
+            sentryCloudflareVitePlugin({ buildTimeInstrumentation: false }),
           ]),
       // API routes only — TanStack owns src/routes, so the file-system router
       // scans src/api instead and mounts every module under /api.
@@ -193,14 +206,16 @@ export default defineConfig(({ mode }) => {
         httpMethods: true,
         toPath: (file) => "/api" + routePathFromFile(file),
       }),
-      // Source map upload is opt-in: set SENTRY_AUTH_TOKEN (and optionally
-      // SENTRY_RELEASE) at build/deploy time to get readable stack traces.
-      ...(sentryAuthToken
+      // Source map upload is opt-in: set BETTERSTACK_API_TOKEN and
+      // BETTERSTACK_SOURCEMAPS_URL (and optionally BETTERSTACK_RELEASE) at
+      // build/deploy time to get readable stack traces in Better Stack.
+      ...(uploadBetterStackSourceMaps
         ? [
             sentryVitePlugin({
-              org: "iresolvedllc",
-              project: "acwrest",
-              authToken: sentryAuthToken,
+              org: betterStackOrg,
+              project: betterStackProject,
+              url: betterStackSourceMapsUrl,
+              authToken: betterStackApiToken,
               release: { name: appRelease },
               sourcemaps: {
                 assets: "./.cloudflare/output/v1/**",
@@ -241,6 +256,14 @@ export default defineConfig(({ mode }) => {
             name: "client",
             environment: "jsdom",
             include: ["src/**/*.test.tsx", "src/lib/**/*.test.ts"],
+            alias: [
+              {
+                find: /^cloudflare:workers$/,
+                replacement: fileURLToPath(
+                  new URL("./vitest-cloudflare-workers-stub.ts", import.meta.url),
+                ),
+              },
+            ],
             // Note: pool "vmThreads" was tried to reuse one jsdom per worker,
             // but it leaks globals between files (hibp's fetch stubs get
             // clobbered) — keep the default isolated pool.
@@ -287,6 +310,12 @@ export default defineConfig(({ mode }) => {
                   new URL("./vitest-env-server-stub.ts", import.meta.url),
                 ),
               },
+              {
+                find: /^cloudflare:workers$/,
+                replacement: fileURLToPath(
+                  new URL("./vitest-cloudflare-workers-stub.ts", import.meta.url),
+                ),
+              },
             ],
           },
         },
@@ -295,7 +324,7 @@ export default defineConfig(({ mode }) => {
     build: {
       target: "esnext",
       assetsInlineLimit: 0,
-      ...(sentryAuthToken ? { sourcemap: "hidden" as const } : {}),
+      ...(uploadBetterStackSourceMaps ? { sourcemap: "hidden" as const } : {}),
     },
   };
 });

@@ -3,8 +3,19 @@
   "name": "kingdombot-edge",
   "main": "src/index.ts",
   "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
   "observability": {
-    "enabled": true
+    "logs": {
+      "enabled": true,
+      "destinations": ["betterstack-logs"],
+      "persist": false
+    },
+    "traces": {
+      "enabled": true,
+      "destinations": ["betterstack-traces"],
+      "head_sampling_rate": 0.2,
+      "persist": false
+    }
   },
   "version_metadata": {
     "binding": "CF_VERSION_METADATA"
@@ -19,12 +30,13 @@
     // Fly.io origin that receives verified Discord interactions and serves
     // the gated status page and OAuth callbacks. Override locally in .dev.vars.
     "ORIGIN_URL": "https://kingdombot.fly.dev",
-    // Sentry environment/release settings. Release comes from the Cloudflare
-    // version metadata binding above; SENTRY_DSN is a Worker secret.
-    "SENTRY_ENVIRONMENT": "production",
-    "SENTRY_TRACES_SAMPLE_RATE": "0.2"
+    // Better Stack OpenTelemetry source for custom metrics (logs/traces use
+    // the Cloudflare Workers observability destinations above); the source
+    // token and error DSN are Worker secrets.
+    "BETTERSTACK_ENVIRONMENT": "production",
+    "BETTERSTACK_OTEL_ENDPOINT": "https://s3015274.us-west-2a.betterstackdata.com"
   },
   "secrets": {
-    "required": ["DISCORD_PUBLIC_KEY", "SENTRY_DSN"]
+    "required": ["DISCORD_PUBLIC_KEY", "BETTERSTACK_DSN", "BETTERSTACK_OTEL_TOKEN"]
   }
 }

@@ -2,7 +2,7 @@ import { Show, createSignal, onSettled } from "solid-js";
 import { env } from "virtual:solid-env/client";
 
 import { createPaymentMethodSetup } from "../../lib/account-actions";
-import { captureException } from "../../lib/sentry-client";
+import { captureException } from "../../lib/betterstack-client";
 import {
   loadStripe,
   type StripeCardElement,

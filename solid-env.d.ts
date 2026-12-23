@@ -11,7 +11,7 @@ declare module 'virtual:solid-env/client' {
     readonly "VITE_APP_NAME": __Out<__Schema["client"]["VITE_APP_NAME"]>;
     readonly "VITE_TURNSTILE_SITE_KEY": __Out<__Schema["client"]["VITE_TURNSTILE_SITE_KEY"]>;
     readonly "VITE_STRIPE_PUBLISHABLE_KEY": __Out<__Schema["client"]["VITE_STRIPE_PUBLISHABLE_KEY"]>;
-    readonly "VITE_SENTRY_DSN": __Out<__Schema["client"]["VITE_SENTRY_DSN"]>;
+    readonly "VITE_BETTERSTACK_JS_TAG_TOKEN": __Out<__Schema["client"]["VITE_BETTERSTACK_JS_TAG_TOKEN"]>;
   };
   export { env };
   export default env;
@@ -48,11 +48,16 @@ declare module 'virtual:solid-env/server' {
     readonly "DISCORD_CLIENT_SECRET": __Out<__Schema["server"]["DISCORD_CLIENT_SECRET"]>;
     readonly "BOT_API_URL": __Out<__Schema["server"]["BOT_API_URL"]>;
     readonly "BOT_API_SECRET": __Out<__Schema["server"]["BOT_API_SECRET"]>;
-    readonly "SENTRY_DSN": __Out<__Schema["server"]["SENTRY_DSN"]>;
+    readonly "BETTERSTACK_DSN": __Out<__Schema["server"]["BETTERSTACK_DSN"]>;
+    readonly "BETTERSTACK_ENVIRONMENT": __Out<__Schema["server"]["BETTERSTACK_ENVIRONMENT"]>;
+    readonly "BETTERSTACK_OTEL_ENDPOINT": __Out<__Schema["server"]["BETTERSTACK_OTEL_ENDPOINT"]>;
+    readonly "BETTERSTACK_OTEL_TOKEN": __Out<__Schema["server"]["BETTERSTACK_OTEL_TOKEN"]>;
+    readonly "BETTERSTACK_HEARTBEAT_AUTH_MAINTENANCE_URL": __Out<__Schema["server"]["BETTERSTACK_HEARTBEAT_AUTH_MAINTENANCE_URL"]>;
+    readonly "BETTERSTACK_HEARTBEAT_SUPPORT_EMAIL_POLL_URL": __Out<__Schema["server"]["BETTERSTACK_HEARTBEAT_SUPPORT_EMAIL_POLL_URL"]>;
     readonly "VITE_APP_NAME": __Out<__Schema["client"]["VITE_APP_NAME"]>;
     readonly "VITE_TURNSTILE_SITE_KEY": __Out<__Schema["client"]["VITE_TURNSTILE_SITE_KEY"]>;
     readonly "VITE_STRIPE_PUBLISHABLE_KEY": __Out<__Schema["client"]["VITE_STRIPE_PUBLISHABLE_KEY"]>;
-    readonly "VITE_SENTRY_DSN": __Out<__Schema["client"]["VITE_SENTRY_DSN"]>;
+    readonly "VITE_BETTERSTACK_JS_TAG_TOKEN": __Out<__Schema["client"]["VITE_BETTERSTACK_JS_TAG_TOKEN"]>;
   };
   export { env };
   export default env;

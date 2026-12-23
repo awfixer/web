@@ -68,7 +68,11 @@ config/                    runtime + compile-time config (env vars in runtime.ex
 lib/kingdombot/
   application.ex           supervision tree; starts OTel tracing and Nostrum when configured
   status.ex                in-memory runtime status
-  sentry.ex                Sentry scrubbing callbacks, interaction context, spans, metrics
+  sentry.ex                error scrubbing/context helpers + OTel span/metric wrappers
+  telemetry/
+    exporter.ex            OTLP log/metric batching and export to Better Stack
+    payload.ex             OTLP/protobuf builders + scrubbing
+    logger_handler.ex      Erlang :logger handler forwarding to the exporter
   bot_api.ex               HMAC request verification + signed stateless OAuth state
   http.ex                  shared outbound HTTP facade (adapter configured for tests)
   music.ex                 Spotify token refresh + currently-playing orchestration
@@ -103,7 +107,7 @@ lib/kingdombot_web/
   router.ex                status, health, bot API, OAuth callback, interactions routes
   plugs/bot_service_auth.ex        HMAC service auth for /api/bot/users/*
   plugs/require_better_auth.ex     gates the status page behind Better Auth
-  plugs/sentry_cleanup.ex          clears per-request Sentry scope before responses leave
+  plugs/sentry_cleanup.ex          clears per-request error/logger context before responses leave
   controllers/api/bot_controller.ex        bot API
   controllers/oauth_callback_controller.ex stateless provider callbacks
   controllers/                     page, health, Discord interactions, errors
@@ -112,7 +116,9 @@ priv/discord/responses.json  phrase → response list JSON file
 priv/static/assets/        app.css (acw design tokens), spotify-icon.png
 edge/                      Cloudflare Worker (TypeScript, Wrangler, Vitest)
   src/app.ts               interactions verification + GET/HEAD origin proxy
-  src/sentry.ts            Sentry Worker options, interaction metadata, redaction
+  src/betterstack.ts       Better Stack error options, interaction metadata, redaction
+  src/telemetry.ts         per-request OTLP metrics export to Better Stack
+  src/tracing.ts           Cloudflare custom spans + W3C traceparent propagation
 Dockerfile                 multi-stage Fly.io release image
 fly.toml                   single always-on Machine configuration
 rel/overlays/bin/server    sets PHX_SERVER=true and starts the release
@@ -145,8 +151,9 @@ status.
 - Without `DISCORD_TOKEN`, the Phoenix app runs normally and Nostrum stays off
   (the status page shows "Gateway disabled").
 - With `DISCORD_TOKEN` set, Nostrum starts, connects to the gateway, registers
-  guild slash commands when `DISCORD_GUILD_ID` is set, and listens for messages
-  to run automatic responses.
+  global slash commands on READY (and clears legacy guild-scoped commands when
+  `DISCORD_GUILD_ID` is set), and listens for messages to run automatic
+  responses.
 - Without OAuth credentials, the bot API still runs; provider starts report
   "not configured". Set `DISCORD_CLIENT_ID` / `DISCORD_CLIENT_SECRET` (or local
   `.env` `CLIENT_ID` / `CLIENT_SECRET`), `SPOTIFY_CLIENT_ID` /
@@ -197,6 +204,30 @@ the activity **Watching You** (`Kingdombot.Discord.Presence`). The status and
 activity are hard-coded in that module (no database); Discord only keeps the
 presence while a gateway session sets it, so the bot re-applies it on every
 READY/RESUMED and only casts to sessions in Nostrum's `:connected` state.
+
+### Global, user-installable app commands
+
+The app supports both **Guild Install** and **User Install** installation
+contexts (`integration_types_config` keys `"0"` and `"1"` on
+`PATCH /applications/@me`). Commands are registered globally on gateway READY
+(`PUT /applications/{id}/commands`) because user-installable commands must be
+global; READY also clears legacy guild-scoped copies in `DISCORD_GUILD_ID`.
+Global command changes can take Discord up to an hour to propagate.
+
+User app commands (`/ping`, `/status`, `/track`, `/album`, `/artist`) have
+`integration_types: [0, 1]` and `contexts: [0, 1, 2]`, so they work in servers,
+DMs with the bot user, and other DMs/group DMs when the app is installed to a
+user's account. Role management commands (`/create-role`, `/manage-role`) are
+guild-install and guild-context only (`integration_types: [0]`,
+`contexts: [0]`).
+
+To use the user app commands, install the app to your Discord account from the
+app's Discord Provided Link (`https://discord.com/oauth2/authorize?client_id=<application-id>`)
+by choosing **Add to my apps**, or use a direct user-install link:
+
+```
+https://discord.com/oauth2/authorize?client_id=<application-id>&scope=applications.commands&integration_type=1
+```
 
 ### Music commands (`/track`, `/album`, `/artist`)
 
@@ -289,7 +320,7 @@ shared Better Auth session cookie (`Domain=.acw.rest`):
 
 ### Role management (owner only)
 
-Two guild slash commands are registered for the server owner
+Two guild-only global slash commands are registered for the server owner
 (`DISCORD_OWNER_ID` — required in production, local dev defaults to `940285292944961537`):
 
 - `/create-role` opens a modal with:
@@ -318,31 +349,38 @@ Discord command names cannot contain spaces, so the commands appear as
 update/add events. In production, sticky assignments are stored in
 `/data/sticky_roles.json` on the Fly volume `kingdombot_data`.
 
-### Observability (Sentry)
+### Observability (Better Stack)
 
-Sentry is wired through both halves of the app:
+Both halves export to the ACW REST Better Stack project (team `t659609`, OTLP
+source `3015274`, apps `3015277`/`3015278`):
 
-- **Fly/Phoenix (`kingdombot` project)** — `sentry` 14 + OpenTelemetry. Captures
-  errors and crashes (including Bandit request exceptions), structured logs at
-  `info`+, runtime metrics, and traces for Phoenix/Bandit requests plus custom
-  spans around interaction handling, deferred modal submissions, Discord REST
-  calls, sticky-role enforcement/reconciliation, and presence updates.
-  `Kingdombot.Sentry` adds Discord user/tags/breadcrumbs (never message content
-  or tokens), scrubs credentials in `before_send*` callbacks, and emits custom
-  counters/gauges (`discord.interactions`, `discord.api.calls`,
-  `kingdombot.*`).
-- **Cloudflare Worker (`kingdombot-edge` project)** — `@sentry/cloudflare`
-  `withSentry` wrapper with structured logs, metrics, request/outbound `fetch`
-  tracing, explicit signature/payload spans, and error capture for origin
-  timeouts/failures. Trace context (`sentry-trace`/`baggage`) is propagated to
-  the Fly origin so one trace spans Worker → Phoenix. Request bodies, headers,
-  cookies, query params, and inferred IP/user data are disabled in
-  `dataCollection`; `beforeSend*` redacts credential-like fields.
+- **Fly/Phoenix (`kingdombot`)** — the Sentry Elixir SDK is kept only as Better
+  Stack's Sentry-compatible error reporter (`BETTERSTACK_DSN`); its logger
+  handler captures crashes and `Logger.error` events but structured Sentry logs
+  are disabled. `Kingdombot.Telemetry.LoggerHandler` + `Exporter` send
+  `info`+ logs and counters/histograms/gauges as OTLP/protobuf to the Better
+  Stack `/v1/logs` and `/v1/metrics` endpoints. OpenTelemetry traces (Phoenix/Bandit
+  requests plus custom spans around interactions, deferred modal submissions,
+  Discord REST calls, sticky-role enforcement, and presence updates) export
+  through `opentelemetry_exporter` to `/v1/traces`. `Kingdombot.Sentry` adds
+  Discord user/tags/breadcrumbs (never message content or tokens), scrubs
+  credentials in `before_send`, and links errors to the active OTel trace.
+- **Cloudflare Worker (`kingdombot-edge`)** — `@sentry/cloudflare` `withSentry`
+  is used only for error capture to Better Stack (`BETTERSTACK_DSN`) with
+  redaction in `beforeSend`; Cloudflare Workers Observability destinations
+  `betterstack-logs` / `betterstack-traces` export console logs and traces
+  (including explicit signature/payload/forward spans) as OTLP. Custom counters
+  and duration histograms go to the Better Stack OTLP source via
+  `src/telemetry.ts`. W3C `traceparent` is propagated to the Fly origin's W3C
+  trace context so one trace spans Worker → Phoenix → Better Stack.
+  `dataCollection` disables request bodies, headers, cookies, query params, and
+  inferred IP/user data.
 
 The Worker release comes from the `CF_VERSION_METADATA` binding. CI passes
-`SENTRY_RELEASE=kingdombot@<git-sha>` to Fly deployments. Locally, leave
-`SENTRY_DSN` blank to disable sending; set it in `.env`/`edge/.dev.vars` to
-exercise Sentry (for example `MIX_ENV=dev mix sentry.send_test_event`).
+`BETTERSTACK_RELEASE=kingdombot@<git-sha>` to Fly deployments. Locally, leave
+`BETTERSTACK_DSN` / `BETTERSTACK_OTEL_TOKEN` blank to disable sending; set them
+(and `BETTERSTACK_OTEL_ENDPOINT`) in `.env`/`edge/.dev.vars` to exercise
+Better Stack.
 
 ### Cloudflare Worker
 
@@ -350,7 +388,8 @@ exercise Sentry (for example `MIX_ENV=dev mix sentry.send_test_event`).
 cd edge
 bun install
 cp .dev.vars.example .dev.vars
-# Fill in DISCORD_PUBLIC_KEY, ORIGIN_URL=http://localhost:4000, and SENTRY_DSN
+# Fill in DISCORD_PUBLIC_KEY, ORIGIN_URL=http://localhost:4000,
+# BETTERSTACK_DSN, BETTERSTACK_OTEL_ENDPOINT, and BETTERSTACK_OTEL_TOKEN
 bun run dev
 ```
 
@@ -377,7 +416,7 @@ provider APIs. Linked-account tests verify tokens are encrypted on disk.
 | `SECRET_KEY_BASE` | Fly secret | prod | `mix phx.gen.secret` |
 | `DISCORD_TOKEN` | Fly secret / local env | prod | Bot token from Developer Portal → Bot |
 | `DISCORD_PUBLIC_KEY` | Fly secret + Worker secret / local env | prod | General Information → Public Key |
-| `DISCORD_GUILD_ID` | Fly secret / local env | prod | The one server where commands register and auto-replies work |
+| `DISCORD_GUILD_ID` | Fly secret / local env | prod | The one server for auto-replies, membership checks, sticky roles, and clearing legacy guild commands |
 | `DISCORD_OWNER_ID` | Fly secret / local env | prod | User ID allowed to run role commands; production fails closed at boot when unset (server owner `940285292944961537`; local dev falls back to it) |
 | `BOT_API_SECRET` | Fly secret + Worker secret | prod | Shared HMAC secret for Worker → `/api/bot/users/*`; missing = 503 |
 | `STICKY_ROLES_FILE` | `fly.toml` env / local env | no | JSON file for sticky role assignments (Fly: `/data/sticky_roles.json`) |
@@ -395,10 +434,12 @@ provider APIs. Linked-account tests verify tokens are encrypted on disk.
 | `PHX_HOST` | `fly.toml` env | yes | Public bot hostname, `discordbot.acw.rest` |
 | `PORT` | `fly.toml` env | yes | Internal port (`8080` on Fly) |
 | `ORIGIN_URL` | `edge/wrangler.jsonc` var / `.dev.vars` | yes | Fly app origin URL (no trailing slash) |
-| `SENTRY_DSN` | Fly secret + Worker secret / local env | prod | Sentry project DSN (`kingdombot` for Fly, `kingdombot-edge` for Worker); blank disables sending |
-| `SENTRY_ENVIRONMENT` | `fly.toml` env / `edge/wrangler.jsonc` var / local env | no | Defaults to `production` in prod, `development`/`test` elsewhere |
-| `SENTRY_RELEASE` | deploy workflow / optional local env | no | Fly: CI sets `kingdombot@<git-sha>`; Worker release uses `CF_VERSION_METADATA` |
-| `SENTRY_TRACES_SAMPLE_RATE` | `fly.toml` env / `edge/wrangler.jsonc` var / local env | no | Float `0.0`–`1.0`; defaults to `0.2` in production, `1.0` in other environments |
+| `BETTERSTACK_DSN` | Fly secret + Worker secret / local env | prod | Better Stack Error tracking DSN (`3015277` for Fly, `3015278` for Worker); blank disables error reporting |
+| `BETTERSTACK_ENVIRONMENT` | `fly.toml` env / `edge/wrangler.jsonc` var / local env | no | Defaults to `production` in prod, `development`/`test` elsewhere |
+| `BETTERSTACK_RELEASE` | deploy workflow / optional local env | no | Fly: CI sets `kingdombot@<git-sha>`; Worker release uses `CF_VERSION_METADATA` |
+| `BETTERSTACK_TRACES_SAMPLE_RATE` | `fly.toml` env / local env | no | Float `0.0`–`1.0`; defaults to `0.2` in production, `1.0` in other environments (Fly OTel traces) |
+| `BETTERSTACK_OTEL_ENDPOINT` | Fly env / `edge/wrangler.jsonc` var / local env | prod | Better Stack OTLP source endpoint (no `/v1` suffix); logs/metrics/traces skipped when blank |
+| `BETTERSTACK_OTEL_TOKEN` | Fly secret + Worker secret / local env | prod | Better Stack OTLP source token for `/v1/traces`, `/v1/logs`, `/v1/metrics` |
 
 Local `.env` is gitignored; `edge/.dev.vars` is gitignored.
 
@@ -419,7 +460,11 @@ Local `.env` is gitignored; `edge/.dev.vars` is gitignored.
    - `https://discordbot.acw.rest/auth/spotify/callback` (Spotify app)
    - `https://discordbot.acw.rest/auth/github/callback` (GitHub OAuth App)
 4. Copy the server (guild) ID with Developer Mode enabled.
-5. After deploying the Worker, set **Interactions Endpoint URL** to
+5. Under **Installation**, enable both **User Install** and **Guild Install**
+   and keep the **Install Link** as **Discord Provided Link**. Set default
+   scopes to `applications.commands` for User Install and
+   `applications.commands` + `bot` for Guild Install.
+6. After deploying the Worker, set **Interactions Endpoint URL** to
    `https://discordbot.acw.rest/interactions`. Discord will send a `PING`; the
    Worker answers it directly.
 
@@ -445,7 +490,8 @@ fly secrets set \
   SPOTIFY_CLIENT_SECRET="..." \
   GITHUB_CLIENT_ID="..." \
   GITHUB_CLIENT_SECRET="..." \
-  SENTRY_DSN="https://<kingdombot-project-key>@<host>/<project-id>"
+  BETTERSTACK_DSN="https://<app-token>@<host>/3015277" \
+  BETTERSTACK_OTEL_TOKEN="<source-token>"
 fly deploy --ha=false --remote-only
 ```
 
@@ -464,7 +510,8 @@ cd edge
 bun install --frozen-lockfile
 bunx wrangler login
 bunx wrangler secret put DISCORD_PUBLIC_KEY
-bunx wrangler secret put SENTRY_DSN
+bunx wrangler secret put BETTERSTACK_DSN
+bunx wrangler secret put BETTERSTACK_OTEL_TOKEN
 bun run deploy
 ```
 

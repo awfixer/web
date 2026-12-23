@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  betterStackOptions,
   describeInteraction,
   interactionLogAttributes,
   redactSensitive,
-  sentryOptions,
-} from "../src/sentry";
+} from "../src/betterstack";
 
 describe("describeInteraction", () => {
   it("extracts non-content identifiers from a command interaction", () => {
@@ -53,12 +53,11 @@ describe("describeInteraction", () => {
   });
 });
 
-describe("sentryOptions", () => {
-  it("configures production defaults, trace propagation, and privacy", () => {
-    const options = sentryOptions({
-      SENTRY_DSN: " https://public@example.invalid/1 ",
-      SENTRY_ENVIRONMENT: "production",
-      ORIGIN_URL: "https://kingdombot.fly.dev/",
+describe("betterStackOptions", () => {
+  it("configures Better Stack errors with privacy defaults", () => {
+    const options = betterStackOptions({
+      BETTERSTACK_DSN: " https://public@example.invalid/1 ",
+      BETTERSTACK_ENVIRONMENT: "production",
       CF_VERSION_METADATA: { id: "version-123" },
     });
 
@@ -66,10 +65,6 @@ describe("sentryOptions", () => {
     expect(options.enabled).toBe(true);
     expect(options.environment).toBe("production");
     expect(options.release).toBe("version-123");
-    expect(options.tracesSampleRate).toBe(0.2);
-    expect(options.tracePropagationTargets).toEqual([
-      "https://kingdombot.fly.dev",
-    ]);
     expect(options.dataCollection).toMatchObject({
       userInfo: false,
       cookies: false,
@@ -80,24 +75,17 @@ describe("sentryOptions", () => {
     });
   });
 
-  it("honors sample-rate overrides and disables when no DSN is configured", () => {
-    const configured = sentryOptions({
-      SENTRY_DSN: "https://public@example.invalid/1",
-      SENTRY_ENVIRONMENT: "staging",
-      SENTRY_TRACES_SAMPLE_RATE: "0.75",
-    });
-    expect(configured.enabled).toBe(true);
-    expect(configured.tracesSampleRate).toBe(0.75);
-
-    const disabled = sentryOptions({});
+  it("disables when no DSN is configured", () => {
+    const disabled = betterStackOptions({});
     expect(disabled.enabled).toBe(false);
     expect(disabled.dsn).toBeUndefined();
-    expect(disabled.tracePropagationTargets).toEqual([]);
-    expect(disabled.tracesSampleRate).toBe(0.2);
+    expect(disabled.environment).toBe("production");
   });
 
-  it("redacts sensitive keys in events, logs, and metrics", () => {
-    const options = sentryOptions({ SENTRY_DSN: "https://public@example.invalid/1" });
+  it("redacts sensitive keys in events and injects trace context when present", () => {
+    const options = betterStackOptions({
+      BETTERSTACK_DSN: "https://public@example.invalid/1",
+    });
     const event = {
       message: "failed",
       extra: {
@@ -105,6 +93,7 @@ describe("sentryOptions", () => {
         nested: { cookie: "session", safe: "kept" },
         list: [{ password: "hunter2", role: "Knight" }],
       },
+      contexts: {},
     };
 
     expect(redactSensitive(event)).toEqual({
@@ -114,18 +103,10 @@ describe("sentryOptions", () => {
         nested: { cookie: "[Filtered]", safe: "kept" },
         list: [{ password: "[Filtered]", role: "Knight" }],
       },
+      contexts: {},
     });
-
-    const log = { body: "test", attributes: { authorization: "Bearer x", ok: true } };
-    expect(options.beforeSendLog?.(log as never)).toEqual({
-      body: "test",
-      attributes: { authorization: "[Filtered]", ok: true },
-    });
-
-    const metric = { name: "discord.interactions", attributes: { secret: "x", ok: 1 } };
-    expect(options.beforeSendMetric?.(metric as never)).toEqual({
-      name: "discord.interactions",
-      attributes: { secret: "[Filtered]", ok: 1 },
-    });
+    const filtered = options.beforeSend?.(event as never, {});
+    expect(JSON.stringify(filtered)).not.toContain("hunter2");
+    expect(JSON.stringify(filtered)).toContain("Knight");
   });
 });

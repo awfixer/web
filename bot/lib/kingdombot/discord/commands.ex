@@ -1,9 +1,10 @@
 defmodule Kingdombot.Discord.Commands do
   @moduledoc """
-  Guild slash command definitions and handlers.
+  Slash command definitions and handlers.
 
-  Commands are registered as guild commands so updates are available
-  immediately in the single server this bot serves.
+  Commands are registered globally so they are available as user-installable
+  app commands across Discord servers, bot DMs, and private channels. Role
+  management is guild-install and guild-context only.
   """
 
   alias Kingdombot.Discord.{Owner, TrackCommands}
@@ -12,44 +13,84 @@ defmodule Kingdombot.Discord.Commands do
 
   @owner_only_message "Only the server owner can use role management commands."
 
+  # Discord Application Integration Types: GUILD_INSTALL (0), USER_INSTALL (1).
+  @guild_install 0
+  @user_install 1
+
+  # Discord Interaction Context Types: GUILD (0), BOT_DM (1), PRIVATE_CHANNEL (2).
+  @guild_context 0
+  @bot_dm_context 1
+  @private_channel_context 2
+
+  @user_app_context %{
+    integration_types: [@guild_install, @user_install],
+    contexts: [@guild_context, @bot_dm_context, @private_channel_context]
+  }
+
+  @guild_only_context %{
+    integration_types: [@guild_install],
+    contexts: [@guild_context]
+  }
+
   @definitions [
-    %{
-      name: "ping",
-      description: "Check whether Kingdombot is online.",
-      type: 1
-    },
-    %{
-      name: "status",
-      description: "Show Kingdombot runtime status.",
-      type: 1
-    },
-    %{
-      name: "create-role",
-      description: "Owner only: create a role with a name, color, and permissions.",
-      type: 1,
-      default_member_permissions: "0"
-    },
-    %{
-      name: "manage-role",
-      description: "Owner only: assign a sticky role to a member.",
-      type: 1,
-      default_member_permissions: "0"
-    },
-    %{
-      name: "track",
-      description: "Share the track you're currently playing on Spotify.",
-      type: 1
-    },
-    %{
-      name: "album",
-      description: "Share the album of the track you're playing on Spotify.",
-      type: 1
-    },
-    %{
-      name: "artist",
-      description: "Share the artist of the track you're playing on Spotify.",
-      type: 1
-    }
+    Map.merge(
+      %{
+        name: "ping",
+        description: "Check whether Kingdombot is online.",
+        type: 1
+      },
+      @user_app_context
+    ),
+    Map.merge(
+      %{
+        name: "status",
+        description: "Show Kingdombot runtime status.",
+        type: 1
+      },
+      @user_app_context
+    ),
+    Map.merge(
+      %{
+        name: "create-role",
+        description: "Owner only: create a role with a name, color, and permissions.",
+        type: 1,
+        default_member_permissions: "0"
+      },
+      @guild_only_context
+    ),
+    Map.merge(
+      %{
+        name: "manage-role",
+        description: "Owner only: assign a sticky role to a member.",
+        type: 1,
+        default_member_permissions: "0"
+      },
+      @guild_only_context
+    ),
+    Map.merge(
+      %{
+        name: "track",
+        description: "Share the track you're currently playing on Spotify.",
+        type: 1
+      },
+      @user_app_context
+    ),
+    Map.merge(
+      %{
+        name: "album",
+        description: "Share the album of the track you're playing on Spotify.",
+        type: 1
+      },
+      @user_app_context
+    ),
+    Map.merge(
+      %{
+        name: "artist",
+        description: "Share the artist of the track you're playing on Spotify.",
+        type: 1
+      },
+      @user_app_context
+    )
   ]
 
   @doc """

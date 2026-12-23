@@ -20,8 +20,9 @@ swap_size_mb = 512
   PORT = "8080"
   STICKY_ROLES_FILE = "/data/sticky_roles.json"
   ACCOUNTS_FILE = "/data/accounts.json"
-  SENTRY_ENVIRONMENT = "production"
-  SENTRY_TRACES_SAMPLE_RATE = "0.2"
+  BETTERSTACK_ENVIRONMENT = "production"
+  BETTERSTACK_TRACES_SAMPLE_RATE = "0.2"
+  BETTERSTACK_OTEL_ENDPOINT = "https://s3015274.us-west-2a.betterstackdata.com"
 
 [mounts]
   source = "kingdombot_data"

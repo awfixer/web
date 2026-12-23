@@ -4,7 +4,7 @@ import { env } from "virtual:solid-env/client";
 import { createPaymentMethodSetup } from "../../lib/account-actions";
 import { dashRedirectUrl } from "../../lib/hosts";
 import { currentHostname } from "../../lib/runtime-url";
-import { captureException } from "../../lib/sentry-client";
+import { captureException } from "../../lib/betterstack-client";
 import {
   loadStripe,
   type StripeCashAppNextAction,

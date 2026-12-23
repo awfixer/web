@@ -24,7 +24,7 @@ jobs:
 
       # --ha=false keeps a single Machine; two gateway sessions must never run
       # with the same Discord bot token.
-      - run: flyctl deploy --remote-only --ha=false --env SENTRY_RELEASE=kingdombot@${{ github.sha }}
+      - run: flyctl deploy --remote-only --ha=false --env BETTERSTACK_RELEASE=kingdombot@${{ github.sha }}
         working-directory: bot
         env:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}

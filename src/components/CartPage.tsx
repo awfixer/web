@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/solid-query";
 
 
 import { accountQuery, cartQuery } from "../lib/queries";
-import { syncSentryUser } from "../lib/sentry";
+import { syncBetterStackUser } from "../lib/betterstack";
 import { removeCartItem, updateCartItem } from "../lib/shop";
 import { formatMoney } from "../lib/money";
 import AppLink from "./AppLink";
@@ -14,7 +14,7 @@ function CartContent() {
   const cart = useQuery(cartQuery);
   const account = useQuery(accountQuery);
   const queryClient = useQueryClient();
-  syncSentryUser(() => account.data);
+  syncBetterStackUser(() => account.data);
 
   const update = useMutation(() => ({
     mutationFn: (input: { itemId: string; quantity: number }) =>

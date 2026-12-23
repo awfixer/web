@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/solid-query";
 import { siteHref } from "../lib/hosts";
 import { accountQuery, botDashboardQuery } from "../lib/queries";
 import { currentHostname } from "../lib/runtime-url";
-import { syncSentryUser } from "../lib/sentry";
+import { syncBetterStackUser } from "../lib/betterstack";
 import AppLink from "./AppLink";
 import RouteStyles from "../lib/route-styles";
 import accountCss from "../styles/account.css?raw";
@@ -50,7 +50,7 @@ const SECTIONS = [
 export default function DashOverviewPage() {
   const account = useQuery(accountQuery);
   const dashboard = useQuery(botDashboardQuery);
-  syncSentryUser(() => account.data);
+  syncBetterStackUser(() => account.data);
   const host = () => currentHostname();
   const bot = createMemo(() => dashboard.data);
 

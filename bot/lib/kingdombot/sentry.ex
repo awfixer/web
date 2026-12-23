@@ -1,18 +1,15 @@
 defmodule Kingdombot.Sentry do
   @moduledoc """
-  Observability helpers built on the Sentry SDK.
+  Observability helpers for the bot's Better Stack integration.
 
-  This module owns:
+  The Sentry Elixir SDK is kept only as Better Stack's Sentry-compatible error
+  reporter (with `before_send` scrubbing and Discord context/breadcrumbs).
+  OpenTelemetry spans export to the Better Stack OTLP traces endpoint;
+  `count/distribution/gauge` feed the OTLP metrics exporter in
+  `Kingdombot.Telemetry.Exporter`. Structured logs go through
+  `Kingdombot.Telemetry.LoggerHandler` to Better Stack's OTLP logs endpoint.
 
-    * `before_send`/`before_send_log`/`before_send_metric` callbacks that redact
-      credentials before telemetry leaves the application
-    * Sentry context, tags, and breadcrumbs for Discord interactions (HTTP and
-      gateway paths)
-    * OpenTelemetry spans for Discord operations
-    * periodic custom runtime metrics for the status page data
-
-  Sentry SDK configuration lives in `config/config.exs` and
-  `config/runtime.exs`.
+  Configuration lives in `config/config.exs` and `config/runtime.exs`.
   """
 
   require OpenTelemetry.Tracer, as: Tracer
@@ -37,14 +34,14 @@ defmodule Kingdombot.Sentry do
   ]
 
   @doc """
-  Scrub credentials from Sentry error events.
+  Scrubs credential-like fields from Sentry error events and attaches the
+  active OpenTelemetry trace context for Better Stack correlation.
 
   `Sentry.PlugContext` already scrubs HTTP request data; this adds a final
   guard for extra context, breadcrumbs, tags, user data, and arbitrary maps
   attached by integrations.
   """
-  @spec before_send(Sentry.Event.t() | Sentry.Transaction.t()) ::
-          Sentry.Event.t() | Sentry.Transaction.t()
+  @spec before_send(Sentry.Event.t()) :: Sentry.Event.t()
   def before_send(%Sentry.Event{} = event) do
     event
     |> Map.update!(:extra, &scrub_value/1)
@@ -53,28 +50,31 @@ defmodule Kingdombot.Sentry do
     |> Map.update!(:user, &scrub_value/1)
     |> Map.update!(:request, &scrub_value/1)
     |> Map.update!(:breadcrumbs, &scrub_value/1)
+    |> put_trace_context()
   end
 
-  def before_send(%Sentry.Transaction{} = transaction) do
-    %{
-      transaction
-      | contexts: scrub_value(transaction.contexts),
-        tags: scrub_value(transaction.tags),
-        data: scrub_value(transaction.data),
-        spans: scrub_value(transaction.spans)
-    }
-  end
+  defp put_trace_context(event) do
+    case OpenTelemetry.Tracer.current_span_ctx() do
+      :undefined ->
+        event
 
-  @doc "Scrub credentials from structured log attributes before sending."
-  @spec before_send_log(Sentry.LogEvent.t()) :: Sentry.LogEvent.t()
-  def before_send_log(%Sentry.LogEvent{} = log) do
-    %{log | attributes: scrub_value(log.attributes)}
-  end
+      span_ctx ->
+        trace_id = OpenTelemetry.Span.hex_trace_id(span_ctx)
+        span_id = OpenTelemetry.Span.hex_span_id(span_ctx)
 
-  @doc "Scrub credentials from metric attributes before sending."
-  @spec before_send_metric(Sentry.Metric.t()) :: Sentry.Metric.t()
-  def before_send_metric(%Sentry.Metric{} = metric) do
-    %{metric | attributes: scrub_value(metric.attributes)}
+        if trace_id != "00000000000000000000000000000000" and
+             span_id != "0000000000000000" do
+          contexts =
+            Map.put(event.contexts || %{}, :trace, %{
+              trace_id: trace_id,
+              span_id: span_id
+            })
+
+          %{event | contexts: contexts}
+        else
+          event
+        end
+    end
   end
 
   @doc """
@@ -280,33 +280,26 @@ defmodule Kingdombot.Sentry do
   end
 
   @doc """
-  Records an API call outcome as a metric with low-cardinality attributes.
+  Records a counter with low-cardinality attributes in the Better Stack OTLP
+  metrics exporter.
   """
   @spec count(String.t(), map(), number()) :: :ok
   def count(name, attributes \\ %{}, value \\ 1) when is_binary(name) and is_map(attributes) do
-    attributes =
-      attributes
-      |> Enum.reject(fn {_key, value} -> is_nil(value) end)
-      |> Map.new(fn {key, value} -> {to_string(key), metric_attribute(value)} end)
-
-    Sentry.Metrics.count(name, value, attributes: attributes)
-    :ok
+    Kingdombot.Telemetry.Exporter.count(name, value, attributes)
   end
 
-  @doc "Records a distribution metric value."
+  @doc "Records a distribution value as an OTLP histogram."
   @spec distribution(String.t(), number(), map(), String.t() | nil) :: :ok
   def distribution(name, value, attributes \\ %{}, unit \\ nil)
       when is_binary(name) and is_number(value) and is_map(attributes) do
-    attributes =
-      attributes
-      |> Enum.reject(fn {_key, value} -> is_nil(value) end)
-      |> Map.new(fn {key, value} -> {to_string(key), metric_attribute(value)} end)
+    Kingdombot.Telemetry.Exporter.distribution(name, value, attributes, unit || "1")
+  end
 
-    opts = [attributes: attributes]
-    opts = if unit, do: Keyword.put(opts, :unit, unit), else: opts
-
-    Sentry.Metrics.distribution(name, value, opts)
-    :ok
+  @doc "Records a gauge value."
+  @spec gauge(String.t(), number(), map()) :: :ok
+  def gauge(name, value, attributes \\ %{})
+      when is_binary(name) and is_number(value) and is_map(attributes) do
+    Kingdombot.Telemetry.Exporter.gauge(name, value, attributes)
   end
 
   @doc false
@@ -315,13 +308,9 @@ defmodule Kingdombot.Sentry do
     summary = Status.summary()
     connected? = summary.discord.state == :connected
 
-    Sentry.Metrics.gauge(
-      "kingdombot.discord.gateway.connected",
-      if(connected?, do: 1, else: 0)
-    )
-
-    Sentry.Metrics.gauge("kingdombot.sticky_roles.count", summary.sticky_roles_count)
-    Sentry.Metrics.gauge("kingdombot.triggers.count", summary.triggers_count)
+    gauge("kingdombot.discord.gateway.connected", if(connected?, do: 1, else: 0))
+    gauge("kingdombot.sticky_roles.count", summary.sticky_roles_count)
+    gauge("kingdombot.triggers.count", summary.triggers_count)
 
     :ok
   rescue
@@ -434,12 +423,6 @@ defmodule Kingdombot.Sentry do
 
   defp span_attribute(value) when is_atom(value), do: Atom.to_string(value)
   defp span_attribute(value), do: inspect(value)
-
-  defp metric_attribute(value) when is_binary(value) or is_number(value) or is_boolean(value),
-    do: value
-
-  defp metric_attribute(value) when is_atom(value), do: Atom.to_string(value)
-  defp metric_attribute(value), do: inspect(value)
 
   defp scrub_value(struct) when is_struct(struct) do
     scrubbed = struct |> Map.from_struct() |> scrub_value()

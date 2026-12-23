@@ -1,13 +1,8 @@
-// Browser-side Sentry setup (wired through `start.clientSetup` in
-// vite.config.ts). The SDK itself is lazy-loaded by src/lib/sentry-client.ts
-// so telemetry never competes with hydration; this module only installs the
-// early error buffer and the load triggers.
-import { env } from "virtual:solid-env/client";
+// Browser-side telemetry setup (wired through `start.clientSetup` in
+// vite.config.ts). The Better Stack JavaScript tag itself is inlined in
+// src/Document.tsx; this installs the early error buffer before hydration so
+// caught/Solid-boundary errors during startup are not lost before the tag's
+// SDK is ready.
+import { initBetterStackClient } from "./lib/betterstack-client";
 
-import { initSentryClient } from "./lib/sentry-client";
-
-initSentryClient({
-  dsn: env.VITE_SENTRY_DSN,
-  environment: import.meta.env.MODE,
-  release: __APP_RELEASE__,
-});
+initBetterStackClient();

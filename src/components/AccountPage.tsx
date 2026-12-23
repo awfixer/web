@@ -14,8 +14,8 @@ import {
   notificationPreferencesQuery,
 } from "../lib/queries";
 import { currentHostname, currentPublicUrl } from "../lib/runtime-url";
-import { captureException } from "../lib/sentry-client";
-import { syncSentryUser } from "../lib/sentry";
+import { captureException } from "../lib/betterstack-client";
+import { syncBetterStackUser } from "../lib/betterstack";
 import RouteStyles from "../lib/route-styles";
 import AdminPanel from "./account/AdminPanel";
 import AddressesPanel from "./account/AddressesPanel";
@@ -217,7 +217,7 @@ function AccountContent(props: {
   const queryClient = useQueryClient();
   const account = useQuery(accountQuery);
   const preferences = useQuery(notificationPreferencesQuery);
-  syncSentryUser(() => account.data);
+  syncBetterStackUser(() => account.data);
   const section = () => props.section;
   const show = (target: AccountSection) =>
     !section() || section() === target;

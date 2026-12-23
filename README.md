@@ -10,7 +10,7 @@ account + bot dashboard); the bot's public surface is `discordbot.acw.rest`
 (Discord interactions, public `/health`, and a Better Auth-gated status page).
 
 This is the real production site, not a starter template. A few defaults
-(domains, Sanity project, payment configuration, Sentry org) are intentionally
+(domains, Sanity project, payment configuration, Better Stack org) are intentionally
 tied to the live deployment; see [Self-hosting notes](#self-hosting-notes) if
 you want to adapt it. Licensed under [MIT](./LICENSE).
 
@@ -52,8 +52,9 @@ you want to adapt it. Licensed under [MIT](./LICENSE).
 - **Site index** — `/index` and `/llms.txt` are rendered from the same catalog
   (`src/lib/site-index.ts`) combining static pages, places, and live shop
   products.
-- **Observability** — Sentry for the browser, Worker, and Medusa backend (DSNs
-  optional), with optional source-map upload at build time.
+- **Observability** — Better Stack for errors, logs, metrics, traces, uptime
+  monitors, heartbeats, and the public status page at `status.acw.rest` (all
+  optional; telemetry is skipped when credentials are absent).
 - **Quality gates** — Vitest suites, `bun check` typecheck, oxlint, and an accessibility
   + Lighthouse audit over every route.
 
@@ -153,7 +154,7 @@ you want to adapt it. Licensed under [MIT](./LICENSE).
 The root app needs values for the required server/client env vars listed in
 `.env.example` and validated by `env.ts`. The Medusa and Sanity integrations are
 optional for basic frontend work: the shop shows a setup notice when Medusa is
-not configured, and Sentry is skipped when its DSN is absent.
+not configured, and Better Stack telemetry is skipped when its credentials are absent.
 
 ## Getting started
 
@@ -204,8 +205,11 @@ in `env.ts`):
 - **Stripe saved methods** (public, baked at build): `VITE_STRIPE_PUBLISHABLE_KEY`
   (`pk_live_...`) enables the account dashboard card and Cash App Pay forms; the
   server-side Stripe key stays in Medusa (`STRIPE_API_KEY`)
-- **Sentry** (optional): `SENTRY_DSN`, `VITE_SENTRY_DSN`, and build-time
-  `SENTRY_AUTH_TOKEN` / `SENTRY_RELEASE`
+- **Better Stack** (optional): `BETTERSTACK_DSN`, `BETTERSTACK_ENVIRONMENT`,
+  `VITE_BETTERSTACK_JS_TAG_TOKEN`, `BETTERSTACK_OTEL_ENDPOINT`,
+  `BETTERSTACK_OTEL_TOKEN`, `BETTERSTACK_HEARTBEAT_AUTH_MAINTENANCE_URL`,
+  `BETTERSTACK_HEARTBEAT_SUPPORT_EMAIL_POLL_URL`, and build-time
+  `BETTERSTACK_API_TOKEN` / `BETTERSTACK_SOURCEMAPS_URL` / `BETTERSTACK_RELEASE`
 
 Server variables are read from `process.env` at boot and validated then, so
 secrets rotate without rebuilding. `VITE_` client variables are validated and
@@ -555,10 +559,14 @@ bun run audit           # build + axe-core a11y + Lighthouse (needs Chromium)
   See `medusa/README.md` for Fly secrets and deploy steps.
 - **Studio**: assets-only Worker `acw-studio` at `https://s.acw.rest`, behind
   the same Cloudflare Access application as `a.acw.rest`.
-- **Observability**: Sentry browser + Worker + Medusa instrumentation, with
-  optional source maps via `SENTRY_AUTH_TOKEN`. The production Sentry org and
-  project for source-map uploads are set in `vite.config.ts`; the Medusa
-  service derives its project from `SENTRY_DSN`.
+- **Observability**: Better Stack Error tracking for the browser, Worker,
+  Medusa, and Discord bot (Sentry-compatible SDK DSNs), Better Stack
+  OpenTelemetry for logs, metrics, and traces, Cloudflare Workers Observability
+  destinations `betterstack-logs` / `betterstack-traces`, uptime monitors,
+  scheduled-job heartbeats, and the public status page at `status.acw.rest`.
+  Optional source maps upload via `BETTERSTACK_API_TOKEN` and
+  `BETTERSTACK_SOURCEMAPS_URL` (org/project default to team `t659609` and app
+  `3015275` in `vite.config.ts`).
 - **Rate limiting**: the `acw.rest` zone ruleset allows 200 non-static
   requests per 10s per IP+colo and excludes static asset bursts
   (`/assets/`, `/static/`, `/app/assets/`, `/images/`, `/favicon.ico`) so page
@@ -578,13 +586,15 @@ site-specific values and use your own credentials:
 - **Sanity project**: `dsjkd3nk` / `production` in `src/server/sanity.ts`,
   `studio/sanity.config.ts`, `studio/sanity.cli.ts`, and the defaults in
   `medusa/src/lib/sanity-sync.ts` / `medusa/.env.template`.
-- **Sentry**: `org`/`project` in the source-map plugin config in `vite.config.ts`
-  (Medusa gets its project from `SENTRY_DSN`).
+- **Better Stack**: the organization/team, telemetry source, error-tracking
+  applications, status page, monitors, heartbeats, and Cloudflare destinations
+  are documented in `AGENTS.md`; override the source-map org/project in
+  `vite.config.ts` or with `BETTERSTACK_ORG` / `BETTERSTACK_PROJECT`.
 - **Stripe**: default Payment Method Configuration id in
   `medusa/medusa-config.ts` / `medusa/.env.template`.
 - **Secrets and accounts**: create your own Cloudflare Worker and Access app,
   Neon databases, Better Auth Infrastructure app, Turnstile widget, Resend
-  domain, Upstash Redis, Sentry projects, Sanity dataset, and Stripe account.
+  domain, Upstash Redis, Better Stack projects, Sanity dataset, and Stripe account.
   Never reuse the production credentials or `.env.production.json`.
 
 ## Contributing, security, and license

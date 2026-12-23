@@ -5,7 +5,7 @@ import { authClient } from "../../lib/auth-client";
 import { errorText } from "../../lib/errors";
 import type { AccountPasskey } from "../../lib/account-types";
 import { accountQuery } from "../../lib/queries";
-import { captureException } from "../../lib/sentry-client";
+import { captureException } from "../../lib/betterstack-client";
 import AccountPanel from "./AccountPanel";
 import AccountTime from "./AccountTime";
 function passkeyLabel(passkey: AccountPasskey): string {

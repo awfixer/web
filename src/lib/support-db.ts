@@ -1,9 +1,9 @@
 import "server-only";
 
-import { neon } from "@neondatabase/serverless";
 import { and, asc, count, desc, eq, gt, inArray } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/neon-http";
-import { env } from "virtual:solid-env/server";
+
+import { createNeonClient } from "../server/neon";
 
 import { supportMessage, supportTicket } from "./support-schema";
 import type {
@@ -13,7 +13,7 @@ import type {
   SupportTicketView,
 } from "./support-types";
 
-const supportDb = drizzle(neon(env.DATABASE_URL), {
+const supportDb = drizzle(createNeonClient(), {
   schema: { supportTicket, supportMessage },
 });
 

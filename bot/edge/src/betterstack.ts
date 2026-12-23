@@ -1,12 +1,11 @@
 import * as Sentry from "@sentry/cloudflare";
-import type { CloudflareOptions, Log, Metric } from "@sentry/cloudflare";
+import type { CloudflareOptions } from "@sentry/cloudflare";
 
-export interface SentryEnv {
-  ORIGIN_URL?: string;
-  SENTRY_DSN?: string;
-  SENTRY_ENVIRONMENT?: string;
-  SENTRY_RELEASE?: string;
-  SENTRY_TRACES_SAMPLE_RATE?: string;
+import { currentTraceContext } from "./tracing";
+
+export interface BetterStackEnv {
+  BETTERSTACK_DSN?: string;
+  BETTERSTACK_ENVIRONMENT?: string;
   CF_VERSION_METADATA?: {
     id?: string;
     tag?: string;
@@ -27,32 +26,9 @@ export interface DiscordInteractionContext {
 const SENSITIVE_KEY_PATTERN =
   /(token|secret|password|passwd|pwd|auth|signature|cookie|credential|api[_-]?key|private[_-]?key)/i;
 
-const PRODUCTION_TRACE_SAMPLE_RATE = 0.2;
-const NON_PRODUCTION_TRACE_SAMPLE_RATE = 1.0;
-
 function trimmed(value: string | undefined): string | undefined {
   const result = value?.trim();
   return result ? result : undefined;
-}
-
-function normalizedOrigin(value: string | undefined): string | undefined {
-  const origin = trimmed(value);
-  return origin?.replace(/\/+$/, "");
-}
-
-function parseTraceSampleRate(
-  value: string | undefined,
-  fallback: number,
-): number {
-  const raw = trimmed(value);
-  if (!raw) return fallback;
-
-  const parsed = Number(raw);
-  if (Number.isFinite(parsed) && parsed >= 0 && parsed <= 1) {
-    return parsed;
-  }
-
-  return fallback;
 }
 
 function idString(value: unknown): string | undefined {
@@ -83,7 +59,7 @@ function interactionTypeName(type: unknown): string {
 }
 
 /**
- * Extracts only small, non-content Discord identifiers for Sentry scope and
+ * Extracts only small, non-content Discord identifiers for error scope and
  * structured logs. Never copies message content or interaction tokens.
  */
 export function describeInteraction(payload: unknown): DiscordInteractionContext {
@@ -157,8 +133,8 @@ export function interactionMetricAttributes(
 }
 
 /**
- * Enriches the current request's Sentry scope with Discord user, tags, and
- * identifiers for errors, traces, and logs.
+ * Enriches the current request's Sentry-compatible error scope with Discord
+ * user, tags, and identifiers.
  */
 export function setInteractionScope(context: DiscordInteractionContext): void {
   const tags: Record<string, string> = {
@@ -198,8 +174,8 @@ export function setInteractionScope(context: DiscordInteractionContext): void {
 }
 
 /**
- * Recursively replaces values under credential-like keys before an event or
- * log leaves the Worker.
+ * Recursively replaces values under credential-like keys before an error event
+ * leaves the Worker.
  */
 export function redactSensitive<T>(value: T, seen = new WeakSet<object>()): T {
   if (Array.isArray(value)) {
@@ -224,27 +200,20 @@ export function redactSensitive<T>(value: T, seen = new WeakSet<object>()): T {
   return value;
 }
 
-export function sentryOptions(env: SentryEnv): CloudflareOptions {
-  const dsn = trimmed(env.SENTRY_DSN);
-  const environment = trimmed(env.SENTRY_ENVIRONMENT) ?? "production";
-  const defaultTraceSampleRate =
-    environment === "production"
-      ? PRODUCTION_TRACE_SAMPLE_RATE
-      : NON_PRODUCTION_TRACE_SAMPLE_RATE;
-  const traceSampleRate = parseTraceSampleRate(
-    env.SENTRY_TRACES_SAMPLE_RATE,
-    defaultTraceSampleRate,
-  );
-  const originUrl = normalizedOrigin(env.ORIGIN_URL);
+/**
+ * Sentry-compatible error reporting pointed at Better Stack. Logs, traces,
+ * and custom metrics go to the Better Stack OpenTelemetry source through
+ * Cloudflare Workers Observability and src/telemetry.ts.
+ */
+export function betterStackOptions(env: BetterStackEnv): CloudflareOptions {
+  const dsn = trimmed(env.BETTERSTACK_DSN);
+  const environment = trimmed(env.BETTERSTACK_ENVIRONMENT) ?? "production";
 
   return {
     dsn,
     enabled: Boolean(dsn),
     environment,
     release: trimmed(env.CF_VERSION_METADATA?.id),
-    tracesSampleRate: traceSampleRate,
-    // Continue the trace from the Worker into the Fly.io Phoenix app.
-    tracePropagationTargets: originUrl ? [originUrl] : [],
     dataCollection: {
       // Discord interaction payloads contain user content; only send explicit
       // identifiers and metadata we set ourselves.
@@ -261,13 +230,18 @@ export function sentryOptions(env: SentryEnv): CloudflareOptions {
       mcp: { inputs: false, outputs: false },
     },
     beforeSend(event) {
-      return redactSensitive(event);
-    },
-    beforeSendLog(log: Log) {
-      return redactSensitive(log);
-    },
-    beforeSendMetric(metric: Metric) {
-      return redactSensitive(metric);
+      const scrubbed = redactSensitive(event);
+      const trace = currentTraceContext();
+      if (trace) {
+        scrubbed.contexts = {
+          ...scrubbed.contexts,
+          trace: {
+            trace_id: trace.traceId,
+            span_id: trace.spanId,
+          },
+        };
+      }
+      return scrubbed;
     },
   };
 }

@@ -93,12 +93,14 @@ Redis-backed event bus, workflow engine, locking, and caching modules are
 configured in `medusa/medusa-config.ts` when `REDIS_URL` is set.
 
 Fly secrets: `DATABASE_URL`, `REDIS_URL` (`rediss://...`), `JWT_SECRET`,
-`COOKIE_SECRET`, `AUTH_MFA_ENCRYPTION_KEY`, `SENTRY_DSN`, `RESEND_API_KEY`,
-`EMAIL_FROM`, `SANITY_API_WRITE_TOKEN`, `ACCOUNT_API_SECRET` (same value as the
-Worker's `.env.production.json`), and (when Stripe is enabled) `STRIPE_API_KEY`
-and `STRIPE_WEBHOOK_SECRET`. `SANITY_PROJECT_ID` and `SANITY_DATASET` default to
+`COOKIE_SECRET`, `AUTH_MFA_ENCRYPTION_KEY`, `BETTERSTACK_DSN`,
+`BETTERSTACK_OTEL_TOKEN`, `RESEND_API_KEY`, `EMAIL_FROM`,
+`SANITY_API_WRITE_TOKEN`, `ACCOUNT_API_SECRET` (same value as the Worker's
+`.env.production.json`), and (when Stripe is enabled) `STRIPE_API_KEY` and
+`STRIPE_WEBHOOK_SECRET`. `SANITY_PROJECT_ID` and `SANITY_DATASET` default to
 `dsjkd3nk` / `production` in `src/lib/sanity-sync.ts`. Non-secret settings
-(including `STORE_CORS`, `ADMIN_CORS`, `AUTH_CORS`, `STOREFRONT_URL`, and
+(including `STORE_CORS`, `ADMIN_CORS`, `AUTH_CORS`, `STOREFRONT_URL`,
+`BETTERSTACK_ENVIRONMENT`, `BETTERSTACK_OTEL_ENDPOINT`, and
 `MEDUSA_FF_CACHING`) live in `fly.toml`. The release command runs
 `./node_modules/.bin/medusa db:migrate`; the initial seed is idempotent and
 skips once a store exists. Deploy from `medusa/` with:
@@ -120,17 +122,26 @@ selector for the acwrest Cloudflare account and the Cloudflare identity provider
 allows the Worker's service token. The Worker sends
 `CF-Access-Client-Id` and `CF-Access-Client-Secret` with every Medusa request
 via SDK `globalHeaders`; set those plus `MEDUSA_BACKEND_URL`,
-`MEDUSA_PUBLISHABLE_KEY`, `MEDUSA_CUSTOMER_SECRET`, and `SENTRY_DSN` in the root
-`.env.production.json` and run `bun run deploy`. The Medusa admin is at
+`MEDUSA_PUBLISHABLE_KEY`, `MEDUSA_CUSTOMER_SECRET`, and the Better Stack
+settings in the root `.env.production.json` and run `bun run deploy`. The Medusa admin is at
 `https://a.acw.rest/app` (Access login first). Seeded products have
 `metadata.test_item = true`, which the storefront renders as a "Test item"
 badge.
 
-## Sentry
+## Observability (Better Stack)
 
 `medusa/instrumentation.ts` is loaded automatically by Medusa at startup. When
-`SENTRY_DSN` is set it registers OpenTelemetry tracing (HTTP, workflows, query,
-db, cache) exported to Sentry's OTLP endpoint and initializes `@sentry/node`
-with the OpenTelemetry integration. `src/api/middlewares.ts` captures every
-error reaching Medusa's HTTP error handler in Sentry, then delegates to the
-default handler. Reports land in the `acwrest-medusa` Sentry project.
+`BETTERSTACK_OTEL_ENDPOINT` and `BETTERSTACK_OTEL_TOKEN` are set it registers
+OpenTelemetry tracing (HTTP, workflows, query, db, cache) exported to the
+Better Stack OTLP source at `/v1/traces`. With `BETTERSTACK_DSN` set it
+initializes `@sentry/node` (Sentry-compatible SDK) to report server faults to
+Better Stack Error tracking; `beforeSend` redacts credentials and links errors
+to the active OpenTelemetry trace.
+
+`src/lib/betterstack.ts` buffers OTLP/JSON logs and OTLP/protobuf metrics (HTTP
+request count/duration and server-error logs) and posts them to the same
+Better Stack source at `/v1/logs` and `/v1/metrics`. `src/api/middlewares.ts` records the
+HTTP middleware telemetry and captures non-client HTTP errors in Better Stack,
+then delegates to Medusa's default error handler. Local secrets live in
+`medusa/.env`; production secrets are Fly secrets (`BETTERSTACK_DSN`,
+`BETTERSTACK_OTEL_TOKEN`), while non-secret values live in `fly.toml`.

@@ -48,16 +48,15 @@ config :kingdombot,
   http_adapter: Kingdombot.HTTP.Finch,
   spotify_playback_cache_seconds: 5
 
-# Sentry error/log/metric reporting and OpenTelemetry tracing.
-# DSN, environment, release, and trace sampling are resolved at runtime in
-# runtime.exs. Callbacks scrub credentials and other sensitive values before
-# telemetry leaves the app.
+# Better Stack Error tracking (Sentry-compatible DSN) + OpenTelemetry traces.
+# The Sentry SDK is used only for error reporting: logs and metrics are
+# exported as OTLP by Kingdombot.Telemetry.Exporter. DSN, environment, release,
+# trace sampling, and OTLP endpoint/token are resolved at runtime in
+# runtime.exs.
 config :sentry,
   release: "kingdombot@#{Mix.Project.config()[:version]}",
   environment_name: "production",
   before_send: {Kingdombot.Sentry, :before_send},
-  before_send_log: {Kingdombot.Sentry, :before_send_log},
-  before_send_metric: {Kingdombot.Sentry, :before_send_metric},
   scrubber: [
     param_keys: [
       "signature",
@@ -71,23 +70,9 @@ config :sentry,
     telemetry: [report_handler_failures: true]
   ],
   logs: [
-    level: :info,
-    # Phoenix/Bandit/Plug request logs are noisy; errors from Bandit still
-    # flow through capture_excluded_domains so unhandled HTTP exceptions are
-    # reported as Sentry error events.
-    excluded_domains: [:sentry, :bandit, :cowboy, :phoenix, :plug],
-    metadata: [
-      :request_id,
-      :discord_source,
-      :discord_interaction_type,
-      :discord_command,
-      :discord_guild_id,
-      :discord_channel_id,
-      :discord_user_id,
-      :discord_role_id,
-      :discord_operation,
-      :discord_response_type
-    ],
+    # Error/crash capture only: keeping `logs` attaches the Sentry logger
+    # handler (crashes and Logger.error events), while omitting `level`
+    # disables Sentry structured logs (logs go to Better Stack via OTLP).
     capture_log_messages: true,
     capture_level: :error,
     capture_metadata: [
@@ -99,16 +84,13 @@ config :sentry,
       :discord_operation
     ],
     capture_excluded_domains: [:cowboy, :sentry]
-  ],
-  traces_ignore_http_status_codes: [404]
+  ]
 
-# OpenTelemetry tracing is exported to Sentry by the Elixir SDK's span
-# processor and sampler. The Sentry propagator continues traces across the
-# Cloudflare Worker -> Fly.io boundary.
+# W3C trace context propagation continues traces across the Cloudflare Worker
+# -> Fly.io boundary into Better Stack. The exporter/processor/sampler are
+# configured in runtime.exs when BETTERSTACK_OTEL_ENDPOINT/TOKEN are set.
 config :opentelemetry,
-  span_processor: {Sentry.OpenTelemetry.SpanProcessor, []},
-  sampler: {Sentry.OpenTelemetry.Sampler, []},
-  text_map_propagators: [:trace_context, :baggage, Sentry.OpenTelemetry.Propagator]
+  text_map_propagators: [:trace_context, :baggage]
 
 # Configure Elixir's Logger
 config :logger, :default_formatter,

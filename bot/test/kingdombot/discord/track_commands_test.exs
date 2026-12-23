@@ -176,6 +176,27 @@ defmodule Kingdombot.Discord.TrackCommandsTest do
              Interactions.handle(interaction, accounts: accounts)
   end
 
+  test "works as a user app command in a DM (no guild, top-level user)", %{
+    accounts: accounts
+  } do
+    link_spotify!(accounts)
+    TestHTTP.stub(:get, @playing_url, %{status: 200, body: track_payload()})
+
+    payload = %{
+      "type" => 2,
+      "data" => %{"name" => "track"},
+      "context" => 1,
+      "channel_id" => "200",
+      "user" => %{"id" => to_string(@user_id), "username" => "alice"},
+      "authorizing_integration_owners" => %{"1" => to_string(@user_id)}
+    }
+
+    assert %{type: 4, data: %{embeds: [embed]}} =
+             Interactions.handle(payload, accounts: accounts)
+
+    assert embed.title == "Song Title"
+  end
+
   test "asks the user to link Spotify when no account is linked", %{accounts: accounts} do
     response = Interactions.handle(payload("track"), accounts: accounts)
     content = ephemeral_content(response)

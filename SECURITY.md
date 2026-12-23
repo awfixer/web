@@ -37,7 +37,7 @@ and `studio/` Sanity Studio configuration) and the configuration committed
 here.
 
 Out of scope: vulnerabilities in third-party services (Cloudflare, Neon,
-Better Auth, Resend, Stripe, Sanity, Medusa, Sentry, etc.) — report those to
+Better Auth, Resend, Stripe, Sanity, Medusa, Better Stack, etc.) — report those to
 the respective vendor. Also out of scope: reports requiring access to a
 production account, leaked secrets that were never committed (rotate them with
 the provider and tell us privately if they affect this site), and automated

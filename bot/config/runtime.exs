@@ -76,8 +76,10 @@ spotify_client_id = get_env.("SPOTIFY_CLIENT_ID")
 spotify_client_secret = get_env.("SPOTIFY_CLIENT_SECRET")
 github_client_id = get_env.("GITHUB_CLIENT_ID")
 github_client_secret = get_env.("GITHUB_CLIENT_SECRET")
-sentry_dsn = get_env.("SENTRY_DSN")
-sentry_release = get_env.("SENTRY_RELEASE")
+betterstack_dsn = get_env.("BETTERSTACK_DSN")
+betterstack_release = get_env.("BETTERSTACK_RELEASE")
+betterstack_otel_endpoint = get_env.("BETTERSTACK_OTEL_ENDPOINT")
+betterstack_otel_token = get_env.("BETTERSTACK_OTEL_TOKEN")
 
 default_environment =
   case config_env() do
@@ -86,9 +88,9 @@ default_environment =
     :test -> "test"
   end
 
-sentry_environment = get_env.("SENTRY_ENVIRONMENT") || default_environment
+betterstack_environment = get_env.("BETTERSTACK_ENVIRONMENT") || default_environment
 
-parse_sentry_sample_rate = fn raw, default ->
+parse_trace_sample_rate = fn raw, default ->
   case raw do
     nil ->
       default
@@ -99,7 +101,7 @@ parse_sentry_sample_rate = fn raw, default ->
           rate
 
         _ ->
-          raise "SENTRY_TRACES_SAMPLE_RATE must be a number between 0.0 and 1.0, got: #{inspect(value)}"
+          raise "BETTERSTACK_TRACES_SAMPLE_RATE must be a number between 0.0 and 1.0, got: #{inspect(value)}"
       end
   end
 end
@@ -114,27 +116,66 @@ config :kingdombot,
   accounts_file: accounts_file
 
 unless config_env() == :test do
-  default_traces_sample_rate = if config_env() == :prod, do: 0.2, else: 1.0
-
   sentry_config = [
-    dsn: sentry_dsn,
-    environment_name: sentry_environment,
-    traces_sample_rate:
-      parse_sentry_sample_rate.(
-        get_env.("SENTRY_TRACES_SAMPLE_RATE"),
-        default_traces_sample_rate
-      ),
-    metrics: [runtime: [enabled: true, version_attributes: true]]
+    dsn: betterstack_dsn,
+    environment_name: betterstack_environment
   ]
 
   sentry_config =
-    if sentry_release do
-      Keyword.put(sentry_config, :release, sentry_release)
+    if betterstack_release do
+      Keyword.put(sentry_config, :release, betterstack_release)
     else
       sentry_config
     end
 
   config :sentry, sentry_config
+
+  config :kingdombot, :betterstack_telemetry,
+    endpoint: betterstack_otel_endpoint,
+    token: betterstack_otel_token,
+    environment: betterstack_environment,
+    release: betterstack_release,
+    service_name: "kingdombot"
+
+  if betterstack_otel_endpoint && betterstack_otel_token do
+    default_traces_sample_rate = if config_env() == :prod, do: 0.2, else: 1.0
+
+    resource =
+      %{
+        "service.name" => "kingdombot",
+        "service.namespace" => "acw-rest",
+        "deployment.environment.name" => betterstack_environment
+      }
+      |> then(fn resource ->
+        if betterstack_release do
+          Map.put(resource, "service.version", betterstack_release)
+        else
+          resource
+        end
+      end)
+
+    config :opentelemetry,
+      span_processor: :batch,
+      traces_exporter: :otlp,
+      sampler:
+        {:parent_based,
+         %{
+           root:
+             {:trace_id_ratio_based,
+              parse_trace_sample_rate.(
+                get_env.("BETTERSTACK_TRACES_SAMPLE_RATE"),
+                default_traces_sample_rate
+              )}
+         }},
+      resource: resource
+
+    config :opentelemetry_exporter,
+      otlp_protocol: :http_protobuf,
+      otlp_traces_endpoint: String.trim_trailing(betterstack_otel_endpoint, "/") <> "/v1/traces",
+      otlp_traces_headers: [{"authorization", "Bearer #{betterstack_otel_token}"}]
+  else
+    config :opentelemetry, traces_exporter: :none
+  end
 end
 
 # Allow environment variables to override config/{dev,test}.exs values locally.

@@ -18,6 +18,8 @@ kill_timeout = "30s"
   ADMIN_CORS = "https://a.acw.rest"
   AUTH_CORS = "https://a.acw.rest,https://acw.rest,https://www.acw.rest"
   STOREFRONT_URL = "https://acw.rest"
+  BETTERSTACK_ENVIRONMENT = "production"
+  BETTERSTACK_OTEL_ENDPOINT = "https://s3015274.us-west-2a.betterstackdata.com"
 
 [http_service]
   internal_port = 9000

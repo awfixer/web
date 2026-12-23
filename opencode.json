@@ -25,10 +25,6 @@
         "type": "remote",
         "url": "https://mcp.upstash.com/mcp"
       },
-      "sentry": {
-        "type": "remote",
-        "url": "https://mcp.sentry.dev/mcp"
-      },
       "stripe": {
         "type": "remote",
         "url": "https://mcp.stripe.com"
@@ -43,7 +39,11 @@
       },
       "medusa": {
         "type": "local",
-        "command": ["bun", "run", "src/index.ts"],
+        "command": [
+          "bun",
+          "run",
+          "src/index.ts"
+        ],
         "cwd": "medusa-mcp"
       },
       "discord": {
@@ -58,6 +58,10 @@
       "bun-docs": {
         "type": "remote",
         "url": "https://bun.com/docs/mcp"
+      },
+      "betterstack": {
+        "type": "remote",
+        "url": "https://mcp.betterstack.com"
       }
     }
   },

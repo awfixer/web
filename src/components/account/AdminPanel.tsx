@@ -2,7 +2,7 @@ import { For, Show, createSignal, onSettled } from "solid-js";
 
 import { authClient } from "../../lib/auth-client";
 import { errorText } from "../../lib/errors";
-import { captureException } from "../../lib/sentry-client";
+import { captureException } from "../../lib/betterstack-client";
 import AccountPanel from "./AccountPanel";
 import AccountTime from "./AccountTime";
 

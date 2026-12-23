@@ -26,7 +26,7 @@ import {
   signupHref,
 } from "../lib/hosts";
 import { currentHostname, currentPublicUrl } from "../lib/runtime-url";
-import { captureException } from "../lib/sentry-client";
+import { captureException } from "../lib/betterstack-client";
 import { toggleTheme } from "../lib/theme";
 import { accountQuery } from "../lib/queries";
 import AppLink from "./AppLink";

@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/solid-query";
 
 import { errorText } from "../lib/errors";
 import { supportTicketsQuery } from "../lib/queries";
-import { captureException } from "../lib/sentry-client";
+import { captureException } from "../lib/betterstack-client";
 import {
   createSupportTicket,
   replyToSupportTicket,

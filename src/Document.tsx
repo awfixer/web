@@ -3,7 +3,9 @@ import { NoHydration } from "solid-js";
 import { HydrationScript, getRequestEvent } from "@solidjs/web";
 
 import { appCss, routeCss, themeScript } from "virtual:document-assets";
+import { env } from "virtual:solid-env/client";
 
+import { betterStackTagSnippet } from "./lib/betterstack-tag";
 import { dashPublicToInternal, surfaceForHost } from "./lib/hosts";
 import { routeCssKey } from "./lib/route-css";
 
@@ -19,6 +21,11 @@ import { routeCssKey } from "./lib/route-css";
 // source enters the browser bundle.
 
 export default function Document(props: ParentProps) {
+  const betterStackScript = betterStackTagSnippet({
+    token: env.VITE_BETTERSTACK_JS_TAG_TOKEN,
+    environment: import.meta.env.MODE,
+    release: __APP_RELEASE__,
+  });
   let routeKey: string | undefined;
   let routeStyle = "";
   if (import.meta.env.SSR) {
@@ -77,6 +84,7 @@ export default function Document(props: ParentProps) {
             <style data-route-css={routeKey} innerHTML={routeStyle} />
           ) : null}
           <script innerHTML={themeScript} />
+          {betterStackScript ? <script innerHTML={betterStackScript} /> : null}
           <HydrationScript />
         </NoHydration>
       </head>

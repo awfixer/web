@@ -11,7 +11,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/solid-query";
 
 
 import { accountQuery, cartQuery, shopCatalogQuery } from "../lib/queries";
-import { syncSentryUser } from "../lib/sentry";
+import { syncBetterStackUser } from "../lib/betterstack";
 import { addToCart } from "../lib/shop";
 import { formatMoney } from "../lib/money";
 import type { ShopProduct } from "../lib/shop-types";
@@ -200,7 +200,7 @@ function ShopContent(props: { searchQuery: string }) {
   const catalog = useQuery(shopCatalogQuery);
   const account = useQuery(accountQuery);
   const signedIn = createMemo(() => Boolean(account.data));
-  syncSentryUser(() => account.data);
+  syncBetterStackUser(() => account.data);
 
   return (
     <Show

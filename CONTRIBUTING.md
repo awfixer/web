@@ -64,7 +64,7 @@ or lint in `medusa/`). CI runs the root tests, typecheck, lint, and build.
   `RouteStyles` so the SSR and client cascade stay in sync.
 - Keep server-only code behind `server-only` / server functions. Never put
   secrets in `VITE_`-prefixed variables — they are baked into the client
-  bundle. Client Sentry calls go through `src/lib/sentry-client.ts`.
+  bundle. Client telemetry calls go through `src/lib/betterstack-client.ts`.
 - Add or update tests when behavior changes. Never weaken a test, audit, or
   budget to make a change pass; fix the code (or prove the test was wrong and
   update both). If you change documented behavior or setup steps, update

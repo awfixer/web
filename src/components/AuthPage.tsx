@@ -4,7 +4,7 @@ import { useQueryClient } from "@tanstack/solid-query";
 import { authClient } from "../lib/auth-client";
 import { authRedirectTarget, dashHref, siteHref } from "../lib/hosts";
 import { checkPasswordBreached } from "../lib/hibp";
-import { captureException, setSentryUser } from "../lib/sentry-client";
+import { captureException, setBetterStackUser } from "../lib/betterstack-client";
 import { navItems } from "../lib/nav";
 import { currentHostname } from "../lib/runtime-url";
 import { StarIcon } from "./Arrow";
@@ -303,7 +303,7 @@ export default function AuthPage(props: { mode: AuthMode; redirect?: string }) {
       }
 
       setCaptchaToken(null);
-      setSentryUser({
+      setBetterStackUser({
         email,
         ...(name ? { username: name } : {}),
       });
@@ -350,7 +350,7 @@ export default function AuthPage(props: { mode: AuthMode; redirect?: string }) {
         return;
       }
       if (result.data?.user) {
-        setSentryUser({
+        setBetterStackUser({
           email: result.data.user.email,
           ...(result.data.user.name
             ? { username: result.data.user.name }

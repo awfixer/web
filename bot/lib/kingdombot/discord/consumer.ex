@@ -2,10 +2,11 @@ defmodule Kingdombot.Discord.Consumer do
   @moduledoc """
   Nostrum gateway event consumer.
 
-  Registers guild slash commands on READY, handles gateway interactions as a
-  fallback when Discord is not yet configured to deliver interactions to the
-  HTTP endpoint, sends automatic message replies, and enforces sticky roles on
-  member updates and joins.
+  Registers global slash commands on READY (clearing legacy guild-scoped copies
+  so user-installable commands work across servers and DMs), handles gateway
+  interactions as a fallback when Discord is not yet configured to deliver
+  interactions to the HTTP endpoint, sends automatic message replies, and
+  enforces sticky roles on member updates and joins.
   """
 
   use Nostrum.Consumer
@@ -223,12 +224,8 @@ defmodule Kingdombot.Discord.Consumer do
   end
 
   defp register_commands do
-    case configured_guild_id() do
-      {:ok, guild_id} ->
-        register_guild_commands(guild_id)
-
-      :error ->
-        Logger.warning("DISCORD_GUILD_ID is not set; skipping guild slash command registration")
+    if register_global_commands() do
+      clear_guild_commands()
     end
   end
 
@@ -252,25 +249,54 @@ defmodule Kingdombot.Discord.Consumer do
     end
   end
 
-  defp register_guild_commands(guild_id) do
+  defp register_global_commands do
     result =
       observed_gateway_call(
-        "application_command_bulk_overwrite",
-        %{"discord.guild_id" => guild_id},
+        "application_command_bulk_overwrite_global",
+        %{},
         fn ->
-          Nostrum.Api.ApplicationCommand.bulk_overwrite_guild_commands(
-            guild_id,
-            Commands.definitions()
-          )
+          Nostrum.Api.ApplicationCommand.bulk_overwrite_global_commands(Commands.definitions())
         end
       )
 
     case result do
       {:ok, commands} ->
-        Logger.info("Registered #{length(commands)} guild slash command(s) in guild #{guild_id}")
+        Logger.info("Registered #{length(commands)} global slash command(s)")
+        true
 
       error ->
-        Logger.error("Failed to register guild slash commands: #{inspect(error)}")
+        Logger.error("Failed to register global slash commands: #{inspect(error)}")
+        false
+    end
+  end
+
+  # User-installable commands must be global, so legacy guild-scoped copies are
+  # removed once global registration succeeds (they would shadow/duplicate the
+  # global commands in the configured guild).
+  defp clear_guild_commands do
+    case configured_guild_id() do
+      {:ok, guild_id} ->
+        result =
+          observed_gateway_call(
+            "application_command_bulk_overwrite",
+            %{"discord.guild_id" => guild_id},
+            fn ->
+              Nostrum.Api.ApplicationCommand.bulk_overwrite_guild_commands(guild_id, [])
+            end
+          )
+
+        case result do
+          {:ok, commands} ->
+            Logger.info(
+              "Cleared #{length(commands)} legacy guild slash command(s) in guild #{guild_id}"
+            )
+
+          error ->
+            Logger.error("Failed to clear legacy guild slash commands: #{inspect(error)}")
+        end
+
+      :error ->
+        :ok
     end
   end
 end

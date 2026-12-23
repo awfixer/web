@@ -18,7 +18,7 @@ const supportMocks = vi.hoisted(() => ({
 }));
 
 vi.mock("../lib/support", () => supportMocks);
-vi.mock("../lib/sentry-client", () => ({ captureException: vi.fn() }));
+vi.mock("../lib/betterstack-client", () => ({ captureException: vi.fn() }));
 
 const baseTicket: SupportTicketView = {
   id: "ticket_1",

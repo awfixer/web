@@ -11,7 +11,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/solid-query";
 
 
 import { accountQuery, cartQuery, shopProductQuery } from "../lib/queries";
-import { syncSentryUser } from "../lib/sentry";
+import { syncBetterStackUser } from "../lib/betterstack";
 import { addToCart } from "../lib/shop";
 import { formatMoney } from "../lib/money";
 import type { ShopProduct } from "../lib/shop-types";
@@ -24,7 +24,7 @@ function ShopItemDetail(props: { product: ShopProduct }) {
   const queryClient = useQueryClient();
   const account = useQuery(accountQuery);
   const signedIn = createMemo(() => Boolean(account.data));
-  syncSentryUser(() => account.data);
+  syncBetterStackUser(() => account.data);
   const [selectedVariantId, setSelectedVariantId] = createSignal<string | null>(
     null,
   );

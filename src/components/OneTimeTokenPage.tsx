@@ -3,7 +3,7 @@ import { Show, createSignal, onSettled } from "solid-js";
 import { authClient } from "../lib/auth-client";
 import { errorText } from "../lib/errors";
 import { authRedirectTarget, dashRedirectUrl } from "../lib/hosts";
-import { captureException } from "../lib/sentry-client";
+import { captureException } from "../lib/betterstack-client";
 import { currentHostname } from "../lib/runtime-url";
 import AppLink from "./AppLink";
 import RouteStyles from "../lib/route-styles";

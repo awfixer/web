@@ -2,7 +2,8 @@
 DISCORD_PUBLIC_KEY=replace_with_your_discord_application_public_key_hex
 ORIGIN_URL=http://localhost:4000
 
-# Sentry for the Cloudflare Worker (kingdombot-edge project).
-SENTRY_DSN=
-SENTRY_ENVIRONMENT=development
-SENTRY_TRACES_SAMPLE_RATE=1.0
+# Better Stack Error tracking DSN + OTLP metrics source for the edge Worker.
+BETTERSTACK_DSN=
+BETTERSTACK_ENVIRONMENT=development
+BETTERSTACK_OTEL_ENDPOINT=https://s3015274.us-west-2a.betterstackdata.com
+BETTERSTACK_OTEL_TOKEN=

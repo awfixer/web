@@ -1,5 +1,5 @@
 defmodule Kingdombot.Application do
-  # See https://elixir.hexdocs.pm/Application.html
+  # See https://hexdocs.pm/elixir/Application.html
   # for more information on OTP Applications
   @moduledoc false
 
@@ -13,6 +13,7 @@ defmodule Kingdombot.Application do
     children =
       [
         {Phoenix.PubSub, name: Kingdombot.PubSub},
+        Kingdombot.Telemetry.Exporter,
         Kingdombot.Discord.Triggers,
         Kingdombot.Discord.RoleKeeper,
         Kingdombot.Accounts,
@@ -21,10 +22,12 @@ defmodule Kingdombot.Application do
         Kingdombot.Status
       ] ++ discord_children() ++ [KingdombotWeb.Endpoint]
 
-    # See https://elixir.hexdocs.pm/Supervisor.html
+    # See https://hexdocs.pm/elixir/Supervisor.html
     # for other strategies and supported options
     opts = [strategy: :one_for_one, name: Kingdombot.Supervisor]
-    Supervisor.start_link(children, opts)
+    result = Supervisor.start_link(children, opts)
+    maybe_add_telemetry_logger()
+    result
   end
 
   # Tell Phoenix to update the endpoint configuration
@@ -39,6 +42,28 @@ defmodule Kingdombot.Application do
     OpentelemetryLoggerMetadata.setup()
     OpentelemetryBandit.setup()
     OpentelemetryPhoenix.setup(adapter: :bandit)
+  end
+
+  defp maybe_add_telemetry_logger do
+    if Kingdombot.Telemetry.Exporter.configured?() do
+      case :logger.add_handler(:kingdombot_betterstack, Kingdombot.Telemetry.LoggerHandler, %{
+             level: :info,
+             config: %{}
+           }) do
+        :ok ->
+          :ok
+
+        {:error, {:already_exist, _handler}} ->
+          :ok
+
+        {:error, reason} ->
+          require Logger
+          Logger.warning("Could not attach Better Stack logger handler: #{inspect(reason)}")
+          :ok
+      end
+    end
+
+    :ok
   end
 
   defp maybe_start_nostrum do

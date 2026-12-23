@@ -1,7 +1,7 @@
 import { Show, createEffect, createSignal, onSettled } from "solid-js";
 import { env } from "virtual:solid-env/client";
 
-import { captureException } from "../lib/sentry-client";
+import { captureException } from "../lib/betterstack-client";
 
 interface TurnstileRenderOptions {
   sitekey: string;

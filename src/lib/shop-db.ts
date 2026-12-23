@@ -1,13 +1,12 @@
 import "server-only";
 
-import { neon } from "@neondatabase/serverless";
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/neon-http";
 
-import { env } from "virtual:solid-env/server";
+import { createNeonClient } from "../server/neon";
 import { accountCart } from "./shop-schema";
 
-const shopDb = drizzle(neon(env.DATABASE_URL), {
+const shopDb = drizzle(createNeonClient(), {
   schema: { accountCart },
 });
 

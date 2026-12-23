@@ -1,12 +1,13 @@
 import * as Sentry from "@sentry/cloudflare";
 import { handleRequest, type Env } from "./app";
-import { sentryOptions } from "./sentry";
+import { betterStackOptions } from "./betterstack";
+import { withTelemetry } from "./telemetry";
 
 export default Sentry.withSentry(
-  (env: Env) => sentryOptions(env),
+  (env: Env) => betterStackOptions(env),
   {
-    async fetch(request, env, _ctx) {
-      return handleRequest(request, env);
+    async fetch(request, env, ctx) {
+      return withTelemetry(env, ctx, () => handleRequest(request, env));
     },
   },
 ) satisfies ExportedHandler<Env>;

@@ -88,8 +88,22 @@ export default {
     // start/unlink). Optional so the site builds without the bot API.
     BOT_API_URL: v.optional(v.pipe(v.string(), v.minLength(1))),
     BOT_API_SECRET: v.optional(v.pipe(v.string(), v.minLength(32))),
-    // Sentry DSN for the Cloudflare Worker (server-side errors + traces).
-    SENTRY_DSN: v.optional(v.pipe(v.string(), v.minLength(1))),
+    // Better Stack Error tracking application DSN (Sentry-compatible SDK) for
+    // the Cloudflare Worker. Traces/logs use Cloudflare Workers OTLP export and
+    // metrics use the Better Stack OTLP source endpoint/token below.
+    BETTERSTACK_DSN: v.optional(v.pipe(v.string(), v.minLength(1))),
+    BETTERSTACK_ENVIRONMENT: v.optional(v.pipe(v.string(), v.minLength(1))),
+    // Better Stack OpenTelemetry source endpoint (no /v1 suffix) and token for
+    // Worker metric export.
+    BETTERSTACK_OTEL_ENDPOINT: v.optional(v.pipe(v.string(), v.minLength(1))),
+    BETTERSTACK_OTEL_TOKEN: v.optional(v.pipe(v.string(), v.minLength(1))),
+    // Better Stack heartbeat URLs pinged after each successful scheduled job.
+    BETTERSTACK_HEARTBEAT_AUTH_MAINTENANCE_URL: v.optional(
+      v.pipe(v.string(), v.minLength(1)),
+    ),
+    BETTERSTACK_HEARTBEAT_SUPPORT_EMAIL_POLL_URL: v.optional(
+      v.pipe(v.string(), v.minLength(1)),
+    ),
   },
   client: {
     VITE_APP_NAME: v.optional(v.pipe(v.string(), v.minLength(1)), "acw"),
@@ -98,7 +112,9 @@ export default {
     // Optional so builds work without Stripe; the payment panel shows a setup
     // notice until it is present.
     VITE_STRIPE_PUBLISHABLE_KEY: v.optional(v.pipe(v.string(), v.minLength(1))),
-    // Sentry DSN for the browser SDK (public; baked at build time).
-    VITE_SENTRY_DSN: v.optional(v.pipe(v.string(), v.minLength(1))),
+    // Better Stack browser JavaScript tag token (public; baked at build time).
+    VITE_BETTERSTACK_JS_TAG_TOKEN: v.optional(
+      v.pipe(v.string(), v.minLength(1)),
+    ),
   },
 };

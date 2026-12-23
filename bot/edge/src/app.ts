@@ -5,11 +5,13 @@ import {
   interactionLogAttributes,
   interactionMetricAttributes,
   setInteractionScope,
+  type BetterStackEnv,
   type DiscordInteractionContext,
-  type SentryEnv,
-} from "./sentry";
+} from "./betterstack";
+import { recordCount, recordDistribution } from "./telemetry";
+import { currentTraceparent, withSpan } from "./tracing";
 
-export interface Env extends SentryEnv {
+export interface Env extends BetterStackEnv {
   DISCORD_PUBLIC_KEY?: string;
   ORIGIN_URL?: string;
 }
@@ -48,9 +50,7 @@ function isTimeoutError(error: unknown): boolean {
 }
 
 function recordRejection(reason: string): void {
-  Sentry.metrics.count("discord.interactions.rejected", 1, {
-    attributes: { reason },
-  });
+  recordCount("discord.interactions.rejected", 1, { reason });
 }
 
 function interactionTags(
@@ -118,6 +118,7 @@ async function proxyToOrigin(
   url: URL,
 ): Promise<Response> {
   const startedAt = Date.now();
+  const traceparent = currentTraceparent();
 
   try {
     const upstream = await fetch(`${originUrl}${url.pathname}${url.search}`, {
@@ -126,6 +127,7 @@ async function proxyToOrigin(
         accept: request.headers.get("accept") ?? "*/*",
         cookie: request.headers.get("cookie") ?? "",
         "x-kingdombot-edge": "1",
+        ...(traceparent ? { traceparent } : {}),
       },
       redirect: "manual",
       signal: AbortSignal.timeout(PROXY_TIMEOUT_MS),
@@ -135,14 +137,17 @@ async function proxyToOrigin(
     headers.set("cache-control", "no-store");
     const durationMs = Date.now() - startedAt;
 
-    Sentry.metrics.count("edge.origin_requests", 1, {
-      attributes: { outcome: "success", status: upstream.status },
+    recordCount("edge.origin_requests", 1, {
+      outcome: "success",
+      status: upstream.status,
     });
-    Sentry.metrics.distribution("edge.origin_request.duration", durationMs, {
-      unit: "millisecond",
-      attributes: { outcome: "success", status: upstream.status },
-    });
-    Sentry.logger.info("Proxied request to Fly origin", {
+    recordDistribution(
+      "edge.origin_request.duration",
+      durationMs,
+      { outcome: "success", status: upstream.status },
+      "millisecond",
+    );
+    console.info("Proxied request to Fly origin", {
       method: request.method,
       path: url.pathname,
       status: upstream.status,
@@ -164,14 +169,14 @@ async function proxyToOrigin(
         "http.outcome": outcome,
       },
     });
-    Sentry.metrics.count("edge.origin_requests", 1, {
-      attributes: { outcome },
-    });
-    Sentry.metrics.distribution("edge.origin_request.duration", durationMs, {
-      unit: "millisecond",
-      attributes: { outcome },
-    });
-    Sentry.logger.error("Fly origin request failed", {
+    recordCount("edge.origin_requests", 1, { outcome });
+    recordDistribution(
+      "edge.origin_request.duration",
+      durationMs,
+      { outcome },
+      "millisecond",
+    );
+    console.error("Fly origin request failed", {
       method: request.method,
       path: url.pathname,
       outcome,
@@ -205,8 +210,9 @@ async function handleInteraction(
   const rawBody = await request.arrayBuffer();
   const body = new Uint8Array(rawBody);
 
-  const verified = await Sentry.startSpan(
-    { name: "discord.verify_signature", op: "discord.verify" },
+  const verified = await withSpan(
+    "discord.verify_signature",
+    {},
     async (span) => {
       if (!signature || !timestamp) {
         span.setAttribute("discord.signature_present", false);
@@ -227,7 +233,7 @@ async function handleInteraction(
 
   if (!verified || !signature || !timestamp) {
     recordRejection("invalid_signature");
-    Sentry.logger.warn("Rejected Discord interaction", {
+    console.warn("Rejected Discord interaction", {
       reason: "invalid_signature",
       source: "edge",
     });
@@ -236,13 +242,12 @@ async function handleInteraction(
 
   let payload: unknown;
   try {
-    payload = Sentry.startSpan(
-      { name: "discord.parse_payload", op: "discord.parse" },
-      () => JSON.parse(new TextDecoder().decode(body)) as unknown,
+    payload = withSpan("discord.parse_payload", {}, () =>
+      JSON.parse(new TextDecoder().decode(body)),
     );
   } catch (error) {
     recordRejection("invalid_json");
-    Sentry.logger.warn("Rejected Discord interaction", {
+    console.warn("Rejected Discord interaction", {
       reason: "invalid_json",
       source: "edge",
       error: error instanceof Error ? error.name : "unknown",
@@ -261,22 +266,21 @@ async function handleInteraction(
       outcome: "pong",
     };
 
-    Sentry.metrics.count("discord.interactions", 1, {
-      attributes: metricAttributes,
-    });
-    Sentry.metrics.distribution(
+    recordCount("discord.interactions", 1, metricAttributes);
+    recordDistribution(
       "discord.interaction.duration",
       Date.now() - startedAt,
-      { unit: "millisecond", attributes: metricAttributes },
+      metricAttributes,
+      "millisecond",
     );
-    Sentry.logger.debug("Answered Discord PING at the edge", logAttributes);
+    console.debug("Answered Discord PING at the edge", logAttributes);
 
     return json({ type: 1 });
   }
 
   if (!originUrl) {
     recordRejection("origin_not_configured");
-    Sentry.logger.warn("Discord interaction origin is not configured", logAttributes);
+    console.warn("Discord interaction origin is not configured", logAttributes);
     return json({ error: "Fly origin is not configured." }, { status: 503 });
   }
 
@@ -288,24 +292,27 @@ async function handleInteraction(
   if (context.guildId) forwardAttributes["discord.guild_id"] = context.guildId;
 
   try {
-    const upstream = await Sentry.startSpan(
-      {
-        name: "discord.forward_interaction",
-        op: "discord.forward",
-        attributes: forwardAttributes,
-      },
-      () =>
-        fetch(`${originUrl}/api/discord/interactions`, {
+    const upstream = await withSpan(
+      "discord.forward_interaction",
+      forwardAttributes,
+      async (span) => {
+        const traceparent = currentTraceparent();
+        const response = await fetch(`${originUrl}/api/discord/interactions`, {
           method: "POST",
           headers: {
-            "content-type": request.headers.get("content-type") ?? "application/json",
+            "content-type":
+              request.headers.get("content-type") ?? "application/json",
             "x-signature-ed25519": signature,
             "x-signature-timestamp": timestamp,
             "x-kingdombot-edge": "1",
+            ...(traceparent ? { traceparent } : {}),
           },
           body: rawBody,
           signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
-        }),
+        });
+        span.setAttribute("discord.origin_status", response.status);
+        return response;
+      },
     );
 
     // Buffer interaction responses so the body is fully decoded and flushed
@@ -323,19 +330,18 @@ async function handleInteraction(
       outcome,
     };
 
-    Sentry.metrics.count("discord.interactions", 1, {
-      attributes: metricAttributes,
-    });
-    Sentry.metrics.distribution("discord.interaction.duration", durationMs, {
-      unit: "millisecond",
-      attributes: metricAttributes,
-    });
-    Sentry.logger.info("Forwarded Discord interaction to origin", {
+    recordCount("discord.interactions", 1, metricAttributes);
+    recordDistribution(
+      "discord.interaction.duration",
+      durationMs,
+      metricAttributes,
+      "millisecond",
+    );
+    console.info("Forwarded Discord interaction to origin", {
       ...logAttributes,
       status: upstream.status,
       duration_ms: durationMs,
     });
-    Sentry.getActiveSpan()?.setAttribute("discord.origin_status", upstream.status);
 
     return new Response(upstreamBody, {
       status: upstream.status,
@@ -353,14 +359,14 @@ async function handleInteraction(
     Sentry.captureException(error, {
       tags: interactionTags(context, { "discord.outcome": outcome }),
     });
-    Sentry.metrics.count("discord.interactions", 1, {
-      attributes: metricAttributes,
-    });
-    Sentry.metrics.distribution("discord.interaction.duration", durationMs, {
-      unit: "millisecond",
-      attributes: metricAttributes,
-    });
-    Sentry.logger.error(
+    recordCount("discord.interactions", 1, metricAttributes);
+    recordDistribution(
+      "discord.interaction.duration",
+      durationMs,
+      metricAttributes,
+      "millisecond",
+    );
+    console.error(
       timedOut
         ? "Origin timed out for Discord interaction"
         : "Origin request failed for Discord interaction",

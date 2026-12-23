@@ -36,9 +36,22 @@ config :sentry,
   test_mode: true,
   dsn: nil,
   environment_name: "test",
+  release: "kingdombot@test"
+
+# Better Stack OTLP endpoints are disabled in tests unless a test explicitly
+# configures the exporter; traces never leave the VM.
+config :kingdombot, :betterstack_telemetry,
+  endpoint: nil,
+  token: nil,
+  environment: "test",
   release: "kingdombot@test",
-  traces_sample_rate: 1.0,
-  metrics: []
+  service_name: "kingdombot"
+
+config :opentelemetry,
+  span_processor: :simple,
+  traces_exporter: :none,
+  sampler: :always_on,
+  text_map_propagators: [:trace_context, :baggage]
 
 # Initialize plugs at runtime for faster test compilation
 config :phoenix, :plug_init_mode, :runtime
