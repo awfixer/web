@@ -89,6 +89,16 @@ function inlineDocumentAssets(): Plugin {
       if (this.environment?.name !== "ssr") {
         return 'export const appCss = ""; export const themeScript = ""; export const routeCss = {};';
       }
+      // Nothing else imports these files, so without watch registration a
+      // dev-time edit to the global stylesheet, the theme script, or any
+      // route CSS would keep the stale inlined copy until a full restart.
+      this.addWatchFile(join(process.cwd(), "src/App.css"));
+      this.addWatchFile(join(process.cwd(), "src/theme.js"));
+      for (const file of readdirSync(join(process.cwd(), "src/styles"))) {
+        if (file.endsWith(".css")) {
+          this.addWatchFile(join(process.cwd(), "src/styles", file));
+        }
+      }
       const source = readFileSync(join(process.cwd(), "src/App.css"));
       const { code } = transformCss({
         filename: "App.css",
