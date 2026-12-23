@@ -3,14 +3,10 @@ import { betterAuth } from "better-auth";
 import { memoryAdapter } from "better-auth/adapters/memory";
 import { testUtils } from "better-auth/plugins";
 
-// account.ts's import graph builds a (lazy) Neon client, so it is imported
-// dynamically after a syntactically valid DATABASE_URL exists — CI has no
-// real one, and no query runs.
-process.env.DATABASE_URL ??= "postgres://test:test@localhost:5432/test";
-
-const { readSessionForRequest, sessionCookieCandidates } = await import(
-  "./account"
-);
+import {
+  readSessionForRequest,
+  sessionCookieCandidates,
+} from "../lib/session-retry";
 
 // Test-only auth instance: testUtils exposes privileged helpers on ctx.test,
 // so it must never be part of the production auth config.
@@ -92,15 +88,17 @@ describe("Better Auth test utils (test-only instance)", () => {
     const request = new Request("https://acw.rest/", {
       headers: { cookie: both },
     });
-    const recovered = await readSessionForRequest(request, auth);
-    expect(recovered?.user.id).toBe(saved.id);
+    const recovered = (await readSessionForRequest(request, auth)) as {
+      user?: { id?: string };
+    } | null;
+    expect(recovered?.user?.id).toBe(saved.id);
 
     // A request whose only session cookie is the live one still works.
-    const clean = await readSessionForRequest(
+    const clean = (await readSessionForRequest(
       new Request("https://acw.rest/", { headers: { cookie: liveCookie } }),
       auth,
-    );
-    expect(clean?.user.id).toBe(saved.id);
+    )) as { user?: { id?: string } } | null;
+    expect(clean?.user?.id).toBe(saved.id);
 
     // And the pure extraction collects same-name cookies in jar order.
     expect(sessionCookieCandidates(request)).toEqual([stale, liveCookie]);

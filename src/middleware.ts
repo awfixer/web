@@ -12,7 +12,8 @@ import type { StartMiddleware } from "@solidjs/vite-plugin";
 import { createAPIHandler } from "filesystem-routing/api";
 import routes from "virtual:file-routes";
 
-import { readSessionForRequest } from "./server/account";
+import { auth } from "./lib/auth";
+import { readSessionForRequest } from "./lib/session-retry";
 import {
   accountsHref,
   acwOrigin,
@@ -58,15 +59,14 @@ interface GateSession {
 /** Better Auth session summary for the host gate; any failure reads as signed out. */
 async function readGateSession(request: Request): Promise<GateSession | null> {
   try {
-    const session = await readSessionForRequest(request);
+    const session = (await readSessionForRequest(request, auth)) as {
+      session?: { mfaVerified?: unknown; stepUpAt?: unknown };
+      user?: unknown;
+    } | null;
     if (!session?.user) return null;
-    const raw = session.session as {
-      mfaVerified?: boolean;
-      stepUpAt?: unknown;
-    };
     return {
-      mfaVerified: Boolean(raw.mfaVerified),
-      stepUpAt: raw.stepUpAt,
+      mfaVerified: Boolean(session.session?.mfaVerified),
+      stepUpAt: session.session?.stepUpAt,
     };
   } catch (error) {
     console.error("[gate] session lookup failed", error);

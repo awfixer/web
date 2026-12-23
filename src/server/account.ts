@@ -12,6 +12,7 @@ import { authDb } from "../lib/auth-db";
 import { passkey } from "../lib/auth-schema";
 import type { AccountPasskey } from "../lib/account-types";
 import { accountIsMfaVerified, hasFreshStepUp } from "../lib/mfa";
+import { readSessionForRequest } from "../lib/session-retry";
 
 export interface Account {
   id: string;
@@ -42,70 +43,15 @@ function passkeyProvider(
   );
 }
 
-/**
- * Every Better Auth session cookie value carried by the request, in jar
- * order. Browsers send a host-only cookie and a `Domain=.acw.rest` cookie
- * with the same name as two separate jar entries, and Better Auth reads the
- * first one — so a stale pre-split host-only token (auth used to live on
- * acw.rest) masks the live domain-wide session. Callers that get `null`
- * from the plain read retry per cookie with this list.
- */
-export function sessionCookieCandidates(request: Request): string[] {
-  const header = request.headers.get("cookie");
-  if (!header) return [];
-  const names = new Set([
-    "__Secure-better-auth.session_token",
-    "better-auth.session_token",
-  ]);
-  const pairs: string[] = [];
-  for (const pair of header.split(";")) {
-    const eq = pair.indexOf("=");
-    if (eq === -1) continue;
-    if (names.has(pair.slice(0, eq).trim())) pairs.push(pair.trim());
-  }
-  return pairs;
-}
-
-/**
- * Minimal Better Auth client surface the retry needs; the test suite passes
- * a differently-typed (memory-adapter) instance, so this is structural
- * rather than `typeof auth`.
- */
-interface AuthSessionReader {
-  api: {
-    getSession(context: { headers: Headers }): Promise<unknown>;
-  };
-}
-
-/** Reads the Better Auth session, retrying each session cookie in turn. */
-export async function readSessionForRequest(
-  request: Request,
-  authInstance: AuthSessionReader = auth,
-): Promise<Awaited<ReturnType<typeof auth.api.getSession>>> {
-  const read = (headers: Headers) =>
-    authInstance.api.getSession({ headers }) as Promise<
-      Awaited<ReturnType<typeof auth.api.getSession>> | null
-    >;
-
-  const full = await read(request.headers);
-  if (full?.user) return full;
-
-  const candidates = sessionCookieCandidates(request);
-  if (candidates.length <= 1) return full;
-  for (const cookiePair of candidates) {
-    const session = await read(new Headers({ cookie: cookiePair }));
-    if (session?.user) return session;
-  }
-  return full;
-}
-
 /** The signed-in Better Auth account for this request, or null. */
 export async function readAccount(): Promise<Account | null> {
   const event = getRequestEvent();
   if (!event) return null;
 
   try {
-    const session = await readSessionForRequest(event.request);
+    const session = (await readSessionForRequest(event.request, auth)) as
+      | Awaited<ReturnType<typeof auth.api.getSession>>
+      | null;
     const user = session?.user;
     if (!user) return null;
 
