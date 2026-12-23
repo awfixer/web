@@ -45,7 +45,7 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "@medusajs/admin-sdk": "2.25.0",
+    "@medusajs/admin-sdk": "2.25.3",
     "@medusajs/cli": "2.25.0",
     "@medusajs/framework": "2.25.0",
     "@medusajs/icons": "2.25.0",
@@ -69,7 +69,7 @@
     "yalc": "^1.0.0-pre.53"
   },
   "peerDependencies": {
-    "@medusajs/admin-sdk": "2.25.0",
+    "@medusajs/admin-sdk": "2.25.3",
     "@medusajs/cli": "2.25.0",
     "@medusajs/framework": "2.25.0",
     "@medusajs/icons": "2.25.0",

@@ -31,7 +31,7 @@
   "dependencies": {
     "@codee-sh/medusa-plugin-automations": "file:./plugins/medusa-plugin-automations",
     "@codee-sh/medusa-plugin-notification-emails": "file:./plugins/medusa-plugin-notification-emails",
-    "@medusajs/admin-sdk": "2.25.0",
+    "@medusajs/admin-sdk": "2.25.3",
     "@medusajs/admin-shared": "2.25.0",
     "@medusajs/caching": "2.25.0",
     "@medusajs/cli": "2.25.0",
