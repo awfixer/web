@@ -13,8 +13,10 @@ defmodule Kingdombot.Discord.Consumer do
   # `handle_event(_) -> :noop` fallback whose catch-all Elixir 1.20 flags as
   # redundant next to every override (fixed on nostrum master, unreleased at
   # 0.10.4). Defining the callbacks directly keeps the same lifecycle without
-  # the dead clause.
-  use GenServer, restart: :permanent, max_restarts: 0, shutdown: 500
+  # the dead clause. (Nostrum's injected spec also carried `max_restarts: 0`,
+  # but that is a supervisor-level option — inert in a child spec and rejected
+  # by `Supervisor.child_spec/2` when passed through `use` — so it is dropped.)
+  use GenServer, restart: :permanent, shutdown: 500
 
   @behaviour Nostrum.Consumer
 
