@@ -13,6 +13,7 @@
 import { createHmac, randomBytes } from "node:crypto";
 
 import {
+  afterAll,
   afterEach,
   beforeAll,
   beforeEach,
@@ -70,6 +71,10 @@ function signedRequest(
 // heavy and re-importing it per test times out under parallel workers); the
 // two fail-closed cases import inside the test after deleting the env var,
 // with an explicit generous timeout for the same reason.
+//
+// beforeAll must set the env BEFORE the import: CI has no .env file and no
+// exported secrets, so a module imported ahead of the env would capture
+// receivingResend === null and answer 503 to every configured-path test.
 let handler: typeof import("./support-inbound")["handleResendWebhook"];
 
 async function importFresh(): Promise<
@@ -79,23 +84,37 @@ async function importFresh(): Promise<
   return await import("./support-inbound");
 }
 
-beforeAll(async () => {
-  ({ handleResendWebhook: handler } = await importFresh());
-}, 30_000);
+const ENV_KEYS = [
+  "RESEND_WEBHOOK_SECRET",
+  "RESEND_RECEIVING_API_KEY",
+  "DATABASE_URL",
+] as const;
 
 let savedEnv: Record<string, string | undefined>;
 
-beforeEach(() => {
-  savedEnv = {
-    RESEND_WEBHOOK_SECRET: process.env.RESEND_WEBHOOK_SECRET,
-    RESEND_RECEIVING_API_KEY: process.env.RESEND_RECEIVING_API_KEY,
-    DATABASE_URL: process.env.DATABASE_URL,
-  };
+beforeAll(async () => {
+  savedEnv = Object.fromEntries(
+    ENV_KEYS.map((key) => [key, process.env[key]]),
+  );
   process.env.RESEND_WEBHOOK_SECRET = SECRET;
   process.env.RESEND_RECEIVING_API_KEY = "re_test_key";
   // support-inbound's import graph builds a (lazy) Neon client; give it a
   // syntactically valid URL. No query runs — these cases stop at the
   // signature boundary.
+  process.env.DATABASE_URL ??= "postgres://test:test@localhost:5432/test";
+  ({ handleResendWebhook: handler } = await importFresh());
+}, 30_000);
+
+afterAll(() => {
+  for (const [key, value] of Object.entries(savedEnv)) {
+    if (value === undefined) delete process.env[key];
+    else process.env[key] = value;
+  }
+});
+
+beforeEach(() => {
+  process.env.RESEND_WEBHOOK_SECRET = SECRET;
+  process.env.RESEND_RECEIVING_API_KEY = "re_test_key";
   process.env.DATABASE_URL ??= "postgres://test:test@localhost:5432/test";
   vi.stubGlobal(
     "fetch",
@@ -106,6 +125,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  // Restores the pre-suite env (unset in CI), so the next beforeEach starts
+  // clean even after a test deleted a key.
   for (const [key, value] of Object.entries(savedEnv)) {
     if (value === undefined) delete process.env[key];
     else process.env[key] = value;

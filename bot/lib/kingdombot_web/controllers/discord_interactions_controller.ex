@@ -98,5 +98,8 @@ defmodule KingdombotWeb.DiscordInteractionsController do
     end
   end
 
-  defp stale_signature?(_other), do: false
+  # No `stale_signature?(_other)` catch-all: by the time the cond reaches
+  # this check, Signature.valid? has already established that the timestamp
+  # header is a binary (a missing one never verifies), so the clause was
+  # provably dead and Elixir 1.20 flags it as never-used.
 end

@@ -9,7 +9,14 @@ defmodule Kingdombot.Discord.Consumer do
   enforces sticky roles on member updates and joins.
   """
 
-  use Nostrum.Consumer
+  # Nostrum's `use Nostrum.Consumer` injects these GenServer callbacks plus a
+  # `handle_event(_) -> :noop` fallback whose catch-all Elixir 1.20 flags as
+  # redundant next to every override (fixed on nostrum master, unreleased at
+  # 0.10.4). Defining the callbacks directly keeps the same lifecycle without
+  # the dead clause.
+  use GenServer, restart: :permanent, max_restarts: 0, shutdown: 500
+
+  @behaviour Nostrum.Consumer
 
   require Logger
 
@@ -20,6 +27,10 @@ defmodule Kingdombot.Discord.Consumer do
   alias Kingdombot.Discord.RoleEnforcer
   alias Kingdombot.Discord.RoleKeeper
   alias Kingdombot.Status
+
+  def start_link(opts) do
+    GenServer.start_link(__MODULE__, [], opts)
+  end
 
   @impl GenServer
   def init([]) do
@@ -46,6 +57,24 @@ defmodule Kingdombot.Discord.Consumer do
     end
 
     {:ok, nil}
+  end
+
+  # Nostrum's gateway dispatcher (injected by the old `use` macro): each
+  # event runs in its own task so one failing handler cannot crash the
+  # consumer or block the shard session.
+  @impl GenServer
+  def handle_info({:event, event}, state) do
+    {:ok, _pid} =
+      Task.start(fn ->
+        try do
+          handle_event(event)
+        rescue
+          e ->
+            Logger.error("Error in event handler: #{Exception.format(:error, e, __STACKTRACE__)}")
+        end
+      end)
+
+    {:noreply, state}
   end
 
   @impl Nostrum.Consumer
@@ -209,15 +238,13 @@ defmodule Kingdombot.Discord.Consumer do
 
   defp reconcile_sticky_roles do
     with {:ok, guild_id} <- configured_guild_id() do
-      case Kingdombot.Sentry.start_task(fn ->
-             RoleEnforcer.reconcile(guild_id)
-           end) do
-        {:ok, _pid} ->
-          :ok
-
-        {:error, reason} ->
-          Logger.warning("Could not start sticky role reconciliation: #{inspect(reason)}")
-      end
+      # Sentry.start_task/1 returns {:ok, pid()} (Task.start's result); the
+      # fire-and-forget result is discarded on purpose — a failed
+      # reconciliation is retried by the next gateway READY or member event.
+      _ =
+        Kingdombot.Sentry.start_task(fn ->
+          RoleEnforcer.reconcile(guild_id)
+        end)
     end
 
     :ok
