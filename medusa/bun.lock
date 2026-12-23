@@ -8,7 +8,7 @@
         "@codee-sh/medusa-plugin-automations": "file:./plugins/medusa-plugin-automations",
         "@codee-sh/medusa-plugin-notification-emails": "file:./plugins/medusa-plugin-notification-emails",
         "@medusajs/admin-sdk": "2.25.0",
-        "@medusajs/admin-shared": "2.25.0",
+        "@medusajs/admin-shared": "2.25.3",
         "@medusajs/caching": "2.25.0",
         "@medusajs/cli": "2.25.0",
         "@medusajs/dashboard": "2.25.0",
@@ -498,7 +498,7 @@
 
     "@medusajs/admin-sdk": ["@medusajs/admin-sdk@2.25.0", "", { "dependencies": { "@medusajs/admin-shared": "2.25.0", "zod": "4.6.7" } }, "sha512-K4MopQFlf9WBEvoqhmye97Kr/w2jI5EuTFib9NpI42CoV2I+uAKynHVRafMncsmdhL/adTeFACqLbhYvLGoanQ=="],
 
-    "@medusajs/admin-shared": ["@medusajs/admin-shared@2.25.0", "", {}, "sha512-eIbWsQOf3WxfFAcv9DVAnWXUZ2RVjc/yLInLS4SLARIk6/oJ3Y8g2JFKY5Xhe/H7qn4tU95y41ZS2TP1uopIdg=="],
+    "@medusajs/admin-shared": ["@medusajs/admin-shared@2.25.3", "", {}, "sha512-hAxM/K0VosX230pLWVcPAvr6M/tc0ALdokGEAjlc2PPYPmpbuLKhfsD6/JU9CcuaOPKwlCIsnBBWxZNKfd2msw=="],
 
     "@medusajs/admin-vite-plugin": ["@medusajs/admin-vite-plugin@2.25.0", "", { "dependencies": { "@babel/parser": "8.0.10", "@babel/traverse": "8.0.10", "@babel/types": "8.0.10", "@medusajs/admin-shared": "2.25.0", "fdir": "6.5.0", "magic-string": "1.4.3", "outdent": "^0.8.0", "picocolors": "^1.1.0" }, "peerDependencies": { "vite": "^5.4.21 || ^6.0.0 || ^7.0.0 || ^8.0.0" } }, "sha512-N7rnv9TEswNMx8ELPtojvWufFYbrnU8LI+hoUmwF0Wol/xwWkKCrZ6JYsnl8S/NyV/d3BLDMBFZpcrd1eLkRbg=="],
 
@@ -2884,17 +2884,23 @@
 
     "@mapbox/node-pre-gyp/https-proxy-agent": ["https-proxy-agent@7.0.6", "", { "dependencies": { "agent-base": "^7.1.2", "debug": "4" } }, "sha512-vK9P5/iUfdl95AI+JVyUuIcVtd4ofvtrOr3HNtM2yxC9bnMbEdp3x01OhQNnjb8IJYi38VlTE3mBXwcfvywuSw=="],
 
+    "@medusajs/admin-bundler/@medusajs/admin-shared": ["@medusajs/admin-shared@2.25.0", "", {}, "sha512-eIbWsQOf3WxfFAcv9DVAnWXUZ2RVjc/yLInLS4SLARIk6/oJ3Y8g2JFKY5Xhe/H7qn4tU95y41ZS2TP1uopIdg=="],
+
     "@medusajs/admin-bundler/@medusajs/ui-preset": ["@medusajs/ui-preset@2.25.0", "", { "dependencies": { "tailwindcss-animate": "^1.0.6", "tw-animate-css": "^1.4.0" }, "peerDependencies": { "tailwindcss": "^3.4.3 || ^4.0.0" } }, "sha512-UoawK+Zmm5CTdzJoCJkMRyccldjIA4q8r7+bzyivRBNN82LidsoiAmJo3V4D4N15zDgW5tTFV0hKkolJjSb5Ug=="],
 
     "@medusajs/admin-bundler/glob": ["glob@14.0.6", "", { "dependencies": { "minimatch": "^11.0.5", "minipass": "^7.1.3", "path-scurry": "^3.0.0" } }, "sha512-OwXjVP2svY5EyLY75Vek96C8qK43gqrt4xsZ+qSILdnaEiJPXkd62mcfUSNx/TQErQRdu5uM5kF67sfONragKw=="],
 
     "@medusajs/admin-bundler/tailwindcss": ["tailwindcss@4.3.5", "", {}, "sha512-FcQk9BuffmEHJP2G0XmB2SplU1aLTI7j07Kunk+U74Ny+XiWOtzXz9aujFZ/avntw1e2cOv/3PkgzflQ7gX2vQ=="],
 
+    "@medusajs/admin-sdk/@medusajs/admin-shared": ["@medusajs/admin-shared@2.25.0", "", {}, "sha512-eIbWsQOf3WxfFAcv9DVAnWXUZ2RVjc/yLInLS4SLARIk6/oJ3Y8g2JFKY5Xhe/H7qn4tU95y41ZS2TP1uopIdg=="],
+
     "@medusajs/admin-vite-plugin/@babel/parser": ["@babel/parser@8.0.10", "", { "dependencies": { "@babel/types": "^8.0.10" }, "bin": "./bin/babel-parser.js" }, "sha512-h+ah2Kg0ne1Vii892dShj9gky9I5jPzkd8x4s/3xgN/P2bMWmHS3qq59tum3mCVjCBXI8uqfYyYtrfp1Mz6+1w=="],
 
     "@medusajs/admin-vite-plugin/@babel/traverse": ["@babel/traverse@8.0.10", "", { "dependencies": { "@babel/code-frame": "^8.0.6", "@babel/generator": "^8.0.10", "@babel/helper-globals": "^8.0.6", "@babel/parser": "^8.0.10", "@babel/template": "^8.0.0", "@babel/types": "^8.0.10", "obug": "^3.0.0" } }, "sha512-t5DaGzMi9WlhMSFT2YavI8gl8yGihoQymSQUkIq9+MUh5tO3Vx9KHwr5gMCzeBdYkvs00xNvr18PxtQTRayucA=="],
 
     "@medusajs/admin-vite-plugin/@babel/types": ["@babel/types@8.0.10", "", { "dependencies": { "@babel/helper-string-parser": "^8.0.8", "@babel/helper-validator-identifier": "^8.0.6" } }, "sha512-KV8Y+teoRsmXeEPS4sCJY1kwV+hcPzHP1qQqgCxrjKOehLdBaxpsFBfoJ8MXWFV80y6Jw56+TM95wR0Per8dYw=="],
+
+    "@medusajs/admin-vite-plugin/@medusajs/admin-shared": ["@medusajs/admin-shared@2.25.0", "", {}, "sha512-eIbWsQOf3WxfFAcv9DVAnWXUZ2RVjc/yLInLS4SLARIk6/oJ3Y8g2JFKY5Xhe/H7qn4tU95y41ZS2TP1uopIdg=="],
 
     "@medusajs/cli/dotenv": ["dotenv@18.0.10", "", { "bin": { "dotenv": "dist/cli.cjs" } }, "sha512-89FAA1xchzK2mxVWdr5F/0rldwiueXs6zJM86rO66EzekR1iBdiXRthyG+m5GvkJaFH3C2LESzamTkgndmLT2A=="],
 
@@ -2903,6 +2909,8 @@
     "@medusajs/cli/glob": ["glob@14.0.6", "", { "dependencies": { "minimatch": "^11.0.5", "minipass": "^7.1.3", "path-scurry": "^3.0.0" } }, "sha512-OwXjVP2svY5EyLY75Vek96C8qK43gqrt4xsZ+qSILdnaEiJPXkd62mcfUSNx/TQErQRdu5uM5kF67sfONragKw=="],
 
     "@medusajs/cli/yargs": ["yargs@18.2.1", "", { "dependencies": { "cliui": "^9.0.1", "escalade": "^3.1.1", "get-caller-file": "^2.0.5", "string-width": "^8.2.1", "y18n": "^5.0.5", "yargs-parser": "^22.0.0" } }, "sha512-0jkW1G4tKoGBS83KX29iv8yjnnfWi2mpl/llURSvX+ldzzowcb7yfhGNWtoInymcYjRSqh1n/ZfcuJZoc/fZfQ=="],
+
+    "@medusajs/dashboard/@medusajs/admin-shared": ["@medusajs/admin-shared@2.25.0", "", {}, "sha512-eIbWsQOf3WxfFAcv9DVAnWXUZ2RVjc/yLInLS4SLARIk6/oJ3Y8g2JFKY5Xhe/H7qn4tU95y41ZS2TP1uopIdg=="],
 
     "@medusajs/deps/@opentelemetry/sdk-trace": ["@opentelemetry/sdk-trace@3.1.1", "", { "dependencies": { "@opentelemetry/core": "3.1.1", "@opentelemetry/resources": "3.1.1", "@opentelemetry/semantic-conventions": "^1.29.0" }, "peerDependencies": { "@opentelemetry/api": ">=1.10.0 <1.11.0" } }, "sha512-DJZXZJu1H3kek9Kh9SqJ46yN3faiNiabnqkEtl9eVnBvs4KuK+ynmk9jOyB0NfWAXWGZlTivCf46uwiXyr2PGA=="],
 
