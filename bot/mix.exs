@@ -53,7 +53,7 @@ defmodule Kingdombot.MixProject do
       # HTTP client used by Sentry's default transport.
       {:finch, "~> 0.21"},
       # OpenTelemetry tracing dependencies (traces export to Better Stack OTLP).
-      {:opentelemetry, "~> 1.7"},
+      {:opentelemetry, "~> 1.7", runtime: false},
       {:opentelemetry_api, "~> 1.5"},
       {:opentelemetry_exporter, "~> 1.10"},
       {:opentelemetry_semantic_conventions, "~> 1.27"},

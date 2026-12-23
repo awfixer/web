@@ -7,6 +7,17 @@ defmodule Kingdombot.Application do
 
   @impl true
   def start(_type, _args) do
+    # Boot-order contract for OpenTelemetry: `:opentelemetry` and
+    # `:opentelemetry_exporter` are independent deps, so their relative start
+    # order is unspecified. When `:opentelemetry` starts first, its batch
+    # processor's one-time exporter init races `:inets` (the httpc transport)
+    # — on Elixir 1.20 the exporter loses, logs `:inets_not_started`, and the
+    # processor is left `undefined` with NO retry, dead for the process.
+    # `:opentelemetry` is therefore `runtime: false` in mix.exs and started
+    # here, after `:inets` is guaranteed.
+    {:ok, _} = Application.ensure_all_started(:inets)
+    {:ok, _} = Application.ensure_all_started(:opentelemetry)
+
     setup_opentelemetry()
     maybe_start_nostrum()
 
