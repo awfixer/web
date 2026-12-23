@@ -43,10 +43,6 @@ export const sendOrderConfirmationWorkflow = createWorkflow(
           to: orders[0]!.email!,
           channel: "email",
           template: "order-placed",
-          // One notification row per order: the module skips rows that
-          // already succeeded under this key and reprocesses failed ones,
-          // which is what the retry job relies on.
-          idempotency_key: `order-placed/${id}`,
           resource_id: id,
           resource_type: "order",
           data: {
