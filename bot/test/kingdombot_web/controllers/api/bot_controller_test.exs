@@ -19,9 +19,21 @@ defmodule KingdombotWeb.Api.BotControllerTest do
     :ok
   end
 
+  # Signs the same envelope the Worker sends (src/server/bot.ts): the
+  # four-part message `timestamp\nmethod\npath\ndiscord_id`, plus
+  # `\n<sha256(body)>` when a raw JSON body string is given — the POST-with-body
+  # contract. `body` must be the exact bytes that will hit the wire.
   defp signed_conn(conn, method, path, discord_id, body \\ nil) do
     timestamp = System.system_time(:second)
-    message = "#{timestamp}\n#{method}\n#{path}\n#{discord_id}"
+
+    message =
+      if body do
+        body_hash = :crypto.hash(:sha256, body) |> Base.encode16(case: :lower)
+        "#{timestamp}\n#{method}\n#{path}\n#{discord_id}\n#{body_hash}"
+      else
+        "#{timestamp}\n#{method}\n#{path}\n#{discord_id}"
+      end
+
     signature = :crypto.mac(:hmac, :sha256, @secret, message) |> Base.encode16(case: :lower)
 
     conn =
@@ -31,7 +43,7 @@ defmodule KingdombotWeb.Api.BotControllerTest do
       |> put_req_header("x-acw-bot-signature", signature)
 
     if body do
-      conn |> put_req_header("content-type", "application/json") |> Map.put(:body_params, body)
+      conn |> put_req_header("content-type", "application/json")
     else
       conn
     end
@@ -157,5 +169,35 @@ defmodule KingdombotWeb.Api.BotControllerTest do
     path = "/api/bot/users/#{@discord_id}/links/twitter/start"
     conn = conn |> signed_conn("POST", path, @discord_id) |> post(path)
     assert json_response(conn, 400)["error"] =~ "Invalid"
+  end
+
+  test "POST with a JSON body verifies the body-hash envelope", %{conn: conn} do
+    path = "/api/bot/users/#{@discord_id}/links/spotify/start"
+    body = Jason.encode!(%{"deviceId" => "abc"})
+
+    conn = conn |> signed_conn("POST", path, @discord_id, body) |> post(path, body)
+
+    assert json_response(conn, 200)["provider"] == "spotify"
+  end
+
+  test "a body the signature does not cover is rejected", %{conn: conn} do
+    path = "/api/bot/users/#{@discord_id}/links/spotify/start"
+    body = Jason.encode!(%{"deviceId" => "abc"})
+
+    # Sign the four-part message as if the request had no body, then send
+    # bytes: the plug must verify over `...\n<sha256(body)>` and fail closed.
+    timestamp = System.system_time(:second)
+    message = "#{timestamp}\nPOST\n#{path}\n#{@discord_id}"
+    signature = :crypto.mac(:hmac, :sha256, @secret, message) |> Base.encode16(case: :lower)
+
+    conn =
+      conn
+      |> put_req_header("accept", "application/json")
+      |> put_req_header("content-type", "application/json")
+      |> put_req_header("x-acw-bot-timestamp", to_string(timestamp))
+      |> put_req_header("x-acw-bot-signature", signature)
+      |> post(path, body)
+
+    assert json_response(conn, 401) == %{"error" => "Invalid request signature."}
   end
 end
