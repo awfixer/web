@@ -115,6 +115,9 @@ export const storeAccountMiddlewares = [
   {
     method: "POST" as const,
     matcher: "/store/account*",
+    // preserveRawBody gives the middleware the exact bytes (req.rawBody) that
+    // the Worker signed — without it every request fails closed.
+    bodyParser: { preserveRawBody: true },
     middlewares: [verifyAccountSignature],
   },
 ];

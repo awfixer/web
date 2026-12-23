@@ -193,7 +193,10 @@ Content Intent** must stay enabled in the Discord Developer Portal.
 ### Bot presence
 
 On gateway READY/RESUMED the bot sets its presence to **Do Not Disturb** with
-the activity **Watching You** (`Kingdombot.Discord.Presence`).
+the activity **Watching You** (`Kingdombot.Discord.Presence`). The status and
+activity are hard-coded in that module (no database); Discord only keeps the
+presence while a gateway session sets it, so the bot re-applies it on every
+READY/RESUMED and only casts to sessions in Nostrum's `:connected` state.
 
 ### Music commands (`/track`, `/album`, `/artist`)
 
@@ -287,7 +290,7 @@ shared Better Auth session cookie (`Domain=.acw.rest`):
 ### Role management (owner only)
 
 Two guild slash commands are registered for the server owner
-(`DISCORD_OWNER_ID`, defaulting to `940285292944961537`):
+(`DISCORD_OWNER_ID` — required in production, local dev defaults to `940285292944961537`):
 
 - `/create-role` opens a modal with:
   - **Role name** (1-100 characters)
@@ -375,7 +378,7 @@ provider APIs. Linked-account tests verify tokens are encrypted on disk.
 | `DISCORD_TOKEN` | Fly secret / local env | prod | Bot token from Developer Portal → Bot |
 | `DISCORD_PUBLIC_KEY` | Fly secret + Worker secret / local env | prod | General Information → Public Key |
 | `DISCORD_GUILD_ID` | Fly secret / local env | prod | The one server where commands register and auto-replies work |
-| `DISCORD_OWNER_ID` | local env / optional override | no | User ID allowed to run role commands (defaults to the server owner `940285292944961537`) |
+| `DISCORD_OWNER_ID` | Fly secret / local env | prod | User ID allowed to run role commands; production fails closed at boot when unset (server owner `940285292944961537`; local dev falls back to it) |
 | `BOT_API_SECRET` | Fly secret + Worker secret | prod | Shared HMAC secret for Worker → `/api/bot/users/*`; missing = 503 |
 | `STICKY_ROLES_FILE` | `fly.toml` env / local env | no | JSON file for sticky role assignments (Fly: `/data/sticky_roles.json`) |
 | `ACCOUNTS_FILE` | `fly.toml` env / local env | no | JSON file for linked accounts with encrypted OAuth tokens (Fly: `/data/accounts.json`) |

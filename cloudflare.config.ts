@@ -48,9 +48,10 @@ export default defineConfig({
       EMAIL_FROM: bindings.secret(),
       SUPPORT_INBOX_EMAIL: bindings.secret(),
       SUPPORT_REPLY_DOMAIN: bindings.secret(),
-      // Optional today: webhook delivery is polled, but binding the secret
-      // now means enabling Resend webhooks later needs no deploy migration.
-      RESEND_WEBHOOK_SECRET: bindings.secret(),
+      // RESEND_WEBHOOK_SECRET is deliberately not bound yet: the Resend
+      // plan's webhook limit is full, so support replies are polled. Add
+      // this binding when the webhook is enabled — env.ts already accepts
+      // the variable.
       MEDUSA_BACKEND_URL: bindings.secret(),
       MEDUSA_PUBLISHABLE_KEY: bindings.secret(),
       MEDUSA_CUSTOMER_SECRET: bindings.secret(),

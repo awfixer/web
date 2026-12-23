@@ -48,8 +48,12 @@ defmodule Kingdombot.Discord.Presence do
   end
 
   defp connected_session?(pid) do
-    state = :sys.get_state(pid)
-    state.state == :connected
+    # Nostrum's session is a :gen_statem in :state_functions callback mode, so
+    # :sys.get_state/1 returns {state_name, %Nostrum.Struct.WSState{}}.
+    case :sys.get_state(pid) do
+      {:connected, _state} -> true
+      _other -> false
+    end
   rescue
     _ -> false
   catch

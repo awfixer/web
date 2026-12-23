@@ -17,13 +17,6 @@ const originalErrorHandler = errorHandler();
 export default defineMiddlewares({
   routes: [
     ...storeAccountMiddlewares,
-    // The account middleware signs over the exact request bytes, so keep the
-    // raw body (req.rawBody) for /store/account/* POSTs.
-    {
-      matcher: "/store/account*",
-      methods: ["POST"],
-      config: { preserveRawBody: true },
-    },
     {
       method: ["POST"],
       matcher: "/store/search",

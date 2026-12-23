@@ -407,6 +407,7 @@ fly deploy --ha=false --remote-only   # from bot/
   validate sessions; Discord/uptime/cloud users must reach the others).
 - Worker secrets: `DISCORD_PUBLIC_KEY`, `SENTRY_DSN`. Fly secrets:
   `SECRET_KEY_BASE`, `DISCORD_TOKEN`, `DISCORD_PUBLIC_KEY`, `DISCORD_GUILD_ID`,
+  `DISCORD_OWNER_ID` (required in production; boot fails closed without it),
   `BOT_API_SECRET`, `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`,
   `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET`, `GITHUB_CLIENT_ID`,
   `GITHUB_CLIENT_SECRET`, `SENTRY_DSN`. Local `bot/.env` holds the same values
