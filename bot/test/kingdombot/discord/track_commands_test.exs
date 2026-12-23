@@ -100,17 +100,86 @@ defmodule Kingdombot.Discord.TrackCommandsTest do
     content
   end
 
-  test "registers /track, /album, and /artist definitions" do
+  test "registers /link, /track, /album, and /artist definitions" do
     definitions = Commands.definitions()
     names = Enum.map(definitions, & &1.name)
 
-    for name <- ["track", "album", "artist"] do
+    for name <- ["link", "track", "album", "artist"] do
       assert name in names
       definition = Enum.find(definitions, &(&1.name == name))
       assert definition.type == 1
       assert String.length(definition.description) <= 100
       assert String.length(definition.description) > 0
     end
+  end
+
+  test "/link returns the connections URL without touching Spotify or the database" do
+    response = Interactions.handle(payload("link"))
+    content = ephemeral_content(response)
+    assert content =~ "https://dash.acw.rest/connections"
+    assert TestHTTP.calls() == []
+  end
+
+  test "defers music commands and edits the original response with the embed", %{
+    accounts: accounts
+  } do
+    link_spotify!(accounts)
+    TestHTTP.stub(:get, @playing_url, %{status: 200, body: track_payload()})
+    parent = self()
+
+    interaction =
+      payload("track")
+      |> Map.merge(%{"application_id" => "app-1", "token" => "tok-1"})
+
+    response =
+      Interactions.handle(interaction,
+        accounts: accounts,
+        defer_music_commands: true,
+        start_task: fn fun -> fun.() end,
+        edit_response: fn application_id, token, edit_payload ->
+          send(parent, {:edited, application_id, token, edit_payload})
+          :ok
+        end
+      )
+
+    assert response == %{type: 5}
+    assert_receive {:edited, "app-1", "tok-1", %{embeds: [embed]}}
+    assert embed.title == "Song Title"
+  end
+
+  test "deferred music errors delete the public deferral and send an ephemeral follow-up", %{
+    accounts: accounts
+  } do
+    parent = self()
+
+    interaction =
+      payload("track")
+      |> Map.merge(%{"application_id" => "app-1", "token" => "tok-1"})
+
+    response =
+      Interactions.handle(interaction,
+        accounts: accounts,
+        defer_music_commands: true,
+        start_task: fn fun -> fun.() end,
+        edit_response: fn _app, _token, _payload ->
+          send(parent, :edited)
+          :ok
+        end,
+        delete_response: fn application_id, token ->
+          send(parent, {:deleted, application_id, token})
+          :ok
+        end,
+        create_followup: fn application_id, token, followup_payload ->
+          send(parent, {:followup, application_id, token, followup_payload})
+          :ok
+        end
+      )
+
+    assert response == %{type: 5}
+    assert_receive {:deleted, "app-1", "tok-1"}
+    assert_receive {:followup, "app-1", "tok-1", %{content: content, flags: 64}}
+    assert content =~ "[not linked]"
+    refute_received :edited
   end
 
   test "/track shares a public embed with track, artists, album, and art", %{accounts: accounts} do

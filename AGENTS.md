@@ -297,19 +297,28 @@ reference).
   its Components V2 warning notice is posted there (checked against recent
   channel history so restarts/failover do not duplicate it). Any non-bot,
   non-webhook `MESSAGE_CREATE` in that channel bans the author (no appeal), and
-  the channel is excluded from auto-replies. Banning requires the bot's
-  `BAN_MEMBERS` permission.
+  the channel is excluded from auto-replies. Each successful ban is logged as a
+  Components V2 message in the moderator-only channel `1536934922831401125`.
+  Banning and logging require the bot's `BAN_MEMBERS` and message-send
+  permissions.
 - Presence: `Kingdombot.Discord.Presence` sends a modern gateway presence update
   (opcode 3, `activities` array) on READY/RESUMED for DND "Watching You".
-- Music commands: `/track`, `/album`, `/artist` (`TrackCommands`) call
-  `Kingdombot.Music` to resolve the invoker's linked Spotify account. Embeds
-  follow the acw voice: no embed color, bracketed mono labels (`[track]`,
-  `[album]`, `[artist]`, `[episode]`), Spotify attribution icon from
-  `STATUS_URL` + `/assets/spotify-icon.png`. Ephemeral errors are bracketed
-  (`[not linked]`, `[expired]`, `[nothing playing]`, `[not shareable]`,
-  `[quota]`, `[forbidden]`, etc.) and link to `DASHBOARD_URL/connections`.
-  Spotify Personal-tier limits, 403/429 handling, 5s playback cache
-  (`spotify_playback_cache_seconds`) stay as documented in `bot/README.md`.
+- Music commands: `/link`, `/track`, `/album`, `/artist` (`TrackCommands`) call
+  `Kingdombot.Music` to resolve the invoker's linked Spotify account. `/link`
+  is a network-free ephemeral link to `DASHBOARD_URL/connections`; `/track`,
+  `/album`, and `/artist` are deferred immediately on HTTP interactions
+  (`defer_music_commands` in `Interactions`), then edited with the embed or
+  replaced with an ephemeral follow-up for private errors. Embeds follow the
+  acw voice: no embed color, bracketed mono labels (`[track]`, `[album]`,
+  `[artist]`, `[episode]`), Spotify attribution icon from `STATUS_URL` +
+  `/assets/spotify-icon.png`. Ephemeral errors are bracketed (`[not linked]`,
+  `[expired]`, `[nothing playing]`, `[not shareable]`, `[quota]`, `[forbidden]`,
+  etc.) and link to `DASHBOARD_URL/connections`. Spotify Personal-tier limits,
+  403/429 handling, and the shared 5s playback cache
+  (`spotify_playback_cache_seconds`, local memory + Upstash Redis) stay as
+  documented in `bot/README.md`. Postgres account-link reads are cached in
+  Redis with write-through invalidation; token refresh re-reads `fresh: true`
+  before treating a rotated refresh token as `invalid_grant`.
 - Owner-only guild role commands: `/create-role` and `/manage-role` are guarded by
   `Kingdombot.Discord.Owner` (`DISCORD_OWNER_ID` — required in production,
   `runtime.exs` raises without it; the hardcoded default covers local dev

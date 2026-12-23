@@ -10,6 +10,7 @@ defmodule Kingdombot.Discord.SpamTrapTest do
   alias Nostrum.Struct.User
 
   @channel_id 1_585_197_925_989_097_623
+  @log_channel_id 1_536_934_922_831_401_125
   @guild_id 100
   @bot_id 999
   @user_id 400
@@ -42,6 +43,11 @@ defmodule Kingdombot.Discord.SpamTrapTest do
     refute SpamTrap.trap_channel?(nil)
   end
 
+  test "hard-codes the moderator-only ban log channel" do
+    assert SpamTrap.log_channel_id() == @log_channel_id
+    assert to_string(SpamTrap.log_channel_id()) == "1536934922831401125"
+  end
+
   test "notice payload is a Components V2 container with the warning text" do
     payload = SpamTrap.notice_payload()
 
@@ -52,6 +58,22 @@ defmodule Kingdombot.Discord.SpamTrapTest do
     assert content =~ "trap for spammers"
     assert content =~ "banned"
     assert content =~ "no way to appeal"
+  end
+
+  test "ban log payload is a Components V2 container with ban details" do
+    banned_at = ~U[2026-12-23 21:50:00Z]
+    payload = SpamTrap.ban_log_payload(@user_id, 777, banned_at)
+
+    assert payload.flags == 32_768
+    refute Map.has_key?(payload, :content)
+    refute Map.has_key?(payload, :embeds)
+    assert [%{type: 17, components: [%{type: 10, content: content}]}] = payload.components
+    assert content =~ "Spam trap ban"
+    assert content =~ "<@#{@user_id}>"
+    assert content =~ "`#{@user_id}`"
+    assert content =~ "<##{@channel_id}>"
+    assert content =~ "`777`"
+    assert content =~ "<t:#{DateTime.to_unix(banned_at, :second)}:f>"
   end
 
   describe "ensure_notice/1" do
@@ -135,14 +157,47 @@ defmodule Kingdombot.Discord.SpamTrapTest do
   end
 
   describe "handle_message/2" do
-    test "bans the author of a message in the trap channel" do
-      TestDiscordApi.configure(ban_member: :ok)
+    test "bans the author of a message in the trap channel and logs the ban" do
+      banned_at = ~U[2026-12-23 21:50:00Z]
+
+      TestDiscordApi.configure(
+        ban_member: :ok,
+        create_message: {:ok, %Message{id: 2}}
+      )
 
       assert {:banned, @user_id} =
-               SpamTrap.handle_message(message(), api: TestDiscordApi)
+               SpamTrap.handle_message(message(), api: TestDiscordApi, now: banned_at)
 
-      assert [{:ban_member, [@guild_id, @user_id, reason]}] = TestDiscordApi.calls()
+      assert [
+               {:ban_member, [@guild_id, @user_id, reason]},
+               {:create_message, [@log_channel_id, payload]}
+             ] = TestDiscordApi.calls()
+
       assert reason =~ "spam trap"
+      assert payload == SpamTrap.ban_log_payload(@user_id, 1, banned_at)
+    end
+
+    test "still bans when posting the ban log fails" do
+      TestDiscordApi.configure(
+        ban_member: :ok,
+        create_message:
+          {:error,
+           %Nostrum.Error.ApiError{status_code: 403, response: %{message: "Missing Access"}}}
+      )
+
+      log =
+        capture_log(fn ->
+          assert {:banned, @user_id} =
+                   SpamTrap.handle_message(message(), api: TestDiscordApi)
+        end)
+
+      assert log =~ "Failed to post spam trap ban log for user #{@user_id}"
+
+      assert [
+               {:ban_member, [@guild_id, @user_id, _reason]},
+               {:create_message, [@log_channel_id, _]}
+             ] =
+               TestDiscordApi.calls()
     end
 
     test "ignores messages in other channels" do
@@ -179,6 +234,16 @@ defmodule Kingdombot.Discord.SpamTrapTest do
         end)
 
       assert log =~ "Failed to ban user #{@user_id}"
+      assert [{:ban_member, [@guild_id, @user_id, _reason]}] = TestDiscordApi.calls()
+    end
+
+    test "does not log a ban when the ban fails" do
+      TestDiscordApi.configure(ban_member: {:error, :boom})
+
+      capture_log(fn ->
+        assert {:error, :boom} = SpamTrap.handle_message(message(), api: TestDiscordApi)
+      end)
+
       assert [{:ban_member, [@guild_id, @user_id, _reason]}] = TestDiscordApi.calls()
     end
   end

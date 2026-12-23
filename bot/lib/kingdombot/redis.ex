@@ -112,9 +112,9 @@ defmodule Kingdombot.Redis do
   end
 
   @doc "Reads and JSON-decodes a key. Returns `{:ok, term()}` or `:error`."
-  @spec get_json(conn(), String.t()) :: {:ok, term()} | :error
-  def get_json(conn, key) when is_binary(key) do
-    case command(conn, ["GET", key]) do
+  @spec get_json(conn(), String.t(), keyword()) :: {:ok, term()} | :error
+  def get_json(conn, key, opts \\ []) when is_binary(key) do
+    case command(conn, ["GET", key], opts) do
       {:ok, value} when is_binary(value) ->
         case Jason.decode(value) do
           {:ok, decoded} -> {:ok, decoded}
@@ -134,12 +134,12 @@ defmodule Kingdombot.Redis do
   end
 
   @doc "JSON-encodes and stores a key with a TTL in seconds."
-  @spec set_json(conn(), String.t(), term(), pos_integer()) :: :ok | {:error, term()}
-  def set_json(conn, key, value, ttl_seconds)
+  @spec set_json(conn(), String.t(), term(), pos_integer(), keyword()) :: :ok | {:error, term()}
+  def set_json(conn, key, value, ttl_seconds, opts \\ [])
       when is_binary(key) and is_integer(ttl_seconds) and ttl_seconds > 0 do
     payload = Jason.encode!(value)
 
-    case command(conn, ["SET", key, payload, "EX", Integer.to_string(ttl_seconds)]) do
+    case command(conn, ["SET", key, payload, "EX", Integer.to_string(ttl_seconds)], opts) do
       {:ok, "OK"} -> :ok
       {:ok, other} -> {:error, {:unexpected_set_result, other}}
       {:error, reason} -> {:error, reason}
@@ -147,9 +147,9 @@ defmodule Kingdombot.Redis do
   end
 
   @doc "Clears a key (used on graceful gateway shutdown)."
-  @spec delete(conn(), String.t()) :: :ok | {:error, term()}
-  def delete(conn, key) when is_binary(key) do
-    case command(conn, ["DEL", key]) do
+  @spec delete(conn(), String.t(), keyword()) :: :ok | {:error, term()}
+  def delete(conn, key, opts \\ []) when is_binary(key) do
+    case command(conn, ["DEL", key], opts) do
       {:ok, _result} -> :ok
       {:error, reason} -> {:error, reason}
     end

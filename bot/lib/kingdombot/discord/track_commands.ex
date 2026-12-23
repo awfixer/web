@@ -14,6 +14,13 @@ defmodule Kingdombot.Discord.TrackCommands do
 
   @type result :: {:embed, map()} | {:ephemeral, String.t()}
 
+  @doc "Fast, network-free response for `/link`."
+  @spec link_instructions() :: result()
+  def link_instructions do
+    {:ephemeral,
+     "`[link]` Connect Spotify at #{connections_url()}, then use `/track`, `/album`, or `/artist`."}
+  end
+
   @spec handle(String.t(), map() | struct(), keyword()) :: result()
   def handle(command, interaction, opts \\ [])
       when command in ["track", "album", "artist"] do

@@ -72,7 +72,13 @@ defmodule KingdombotWeb.DiscordInteractionsController do
       {:ok, payload} when is_map(payload) ->
         conn
         |> put_resp_header("cache-control", "no-store")
-        |> json(Interactions.handle(payload, defer_modal_submits: true, source: :http))
+        |> json(
+          Interactions.handle(payload,
+            defer_modal_submits: true,
+            defer_music_commands: true,
+            source: :http
+          )
+        )
 
       _ ->
         Kingdombot.Sentry.count("discord.interactions.rejected", %{reason: "invalid_json"})

@@ -147,6 +147,50 @@ defmodule Kingdombot.AccountsTest do
     end
   end
 
+  describe "postgres store with Redis cache" do
+    test "caches links in Redis and bypasses cache with fresh: true" do
+      table = FakeDatabase.new_table()
+      redis = start_supervised!({Kingdombot.TestRedis, []})
+
+      opts = [
+        store: :postgres,
+        db: FakeDatabase,
+        db_server: table,
+        redis: redis,
+        redis_module: Kingdombot.TestRedis
+      ]
+
+      accounts = start_accounts(opts)
+      :ok = Accounts.put_link(42, :spotify, spotify_link(), accounts)
+
+      key = "kingdombot:accounts:42:spotify"
+      assert Kingdombot.TestRedis.data(redis, key) == nil
+
+      assert {:ok, %{display_name: "Listener"}} = Accounts.get_link(42, :spotify, accounts)
+      assert is_map(Kingdombot.TestRedis.data(redis, key))
+
+      # Simulate a stale cached row written by another Machine while the
+      # database already has the newer link.
+      [{{:account, "42", "spotify"}, raw}] = :ets.lookup(table, {:account, "42", "spotify"})
+
+      updated_raw = Map.put(raw, "display_name", "Updated")
+
+      :ets.insert(table, {{:account, "42", "spotify"}, updated_raw})
+
+      assert {:ok, %{display_name: "Listener"}} = Accounts.get_link(42, :spotify, accounts)
+
+      assert {:ok, %{display_name: "Updated"}} =
+               Accounts.get_link(42, :spotify, accounts, fresh: true)
+
+      assert :ok = Accounts.update_link(42, :spotify, %{display_name: "Newest"}, accounts)
+      assert Kingdombot.TestRedis.data(redis, key) == nil
+      assert {:ok, %{display_name: "Newest"}} = Accounts.get_link(42, :spotify, accounts)
+
+      assert :ok = Accounts.delete_link(42, :spotify, accounts)
+      assert Kingdombot.TestRedis.data(redis, key) == nil
+    end
+  end
+
   describe "file persistence" do
     test "persists links atomically with encrypted tokens and reloads them" do
       file =

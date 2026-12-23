@@ -14,6 +14,7 @@ defmodule Kingdombot.Accounts do
   require Logger
 
   alias Kingdombot.Accounts.TokenVault
+  alias Kingdombot.Redis
 
   @type provider :: :spotify | :github
   @type link :: map()
@@ -42,13 +43,29 @@ defmodule Kingdombot.Accounts do
     file = Keyword.get(opts, :file, Application.get_env(:kingdombot, :accounts_file))
     db = Keyword.get(opts, :db, Kingdombot.DB)
     db_server = Keyword.get(opts, :db_server, Kingdombot.DB)
+    redis = Keyword.get(opts, :redis, :__app_redis__)
+    redis_module = Keyword.get(opts, :redis_module, Redis)
+    redis_timeout = Keyword.get(opts, :redis_timeout, 250)
+    cache_ttl_seconds = Keyword.get(opts, :cache_ttl_seconds, 300)
 
     GenServer.start_link(
       __MODULE__,
-      %{store: store, file: file, db: db, db_server: db_server},
+      %{
+        store: store,
+        file: file,
+        db: db,
+        db_server: db_server,
+        redis: redis,
+        redis_module: redis_module,
+        redis_timeout: redis_timeout,
+        cache_ttl_seconds: cache_ttl_seconds
+      },
       name: name
     )
   end
+
+  defp resolve_redis(%{redis: :__app_redis__}), do: Redis.conn()
+  defp resolve_redis(%{redis: redis}), do: redis
 
   defp resolve_store(opts) do
     cond do
@@ -82,13 +99,13 @@ defmodule Kingdombot.Accounts do
   Returns the full stored link for a provider, including OAuth tokens. Only
   internal server-side code should call this.
   """
-  @spec get_link(integer() | String.t(), provider(), GenServer.server()) ::
+  @spec get_link(integer() | String.t(), provider(), GenServer.server(), keyword()) ::
           {:ok, link()} | :error
-  def get_link(user_id, provider, server \\ __MODULE__)
-      when provider in [:spotify, :github] do
+  def get_link(user_id, provider, server \\ __MODULE__, opts \\ [])
+      when provider in [:spotify, :github] and is_list(opts) do
     case normalize_user_id(user_id) do
       nil -> :error
-      user_id -> GenServer.call(server, {:get_link, user_id, provider})
+      user_id -> GenServer.call(server, {:get_link, user_id, provider, opts})
     end
   end
 
@@ -139,7 +156,11 @@ defmodule Kingdombot.Accounts do
      %{
        store: :postgres,
        db: config.db,
-       db_server: config.db_server
+       db_server: config.db_server,
+       redis: resolve_redis(config),
+       redis_module: config.redis_module,
+       redis_timeout: config.redis_timeout,
+       cache_ttl_seconds: config.cache_ttl_seconds
      }}
   end
 
@@ -181,25 +202,13 @@ defmodule Kingdombot.Accounts do
     {:reply, links, state}
   end
 
-  def handle_call({:get_link, user_id, provider}, _from, %{store: :postgres} = state) do
+  def handle_call({:get_link, user_id, provider, opts}, _from, %{store: :postgres} = state) do
     name = provider_name(provider)
 
     reply =
       if is_binary(name) do
-        case db_query(
-               state,
-               "SELECT link FROM bot_accounts WHERE user_id = $1 AND provider = $2",
-               [user_id, name]
-             ) do
-          {:ok, [[raw_link]]} ->
-            case decode_stored_link(raw_link) do
-              {:ok, link} -> {:ok, link}
-              :error -> :error
-            end
-
-          _other ->
-            :error
-        end
+        fresh? = Keyword.get(opts, :fresh, false)
+        get_postgres_link(state, user_id, name, fresh?)
       else
         :error
       end
@@ -207,7 +216,7 @@ defmodule Kingdombot.Accounts do
     {:reply, reply, state}
   end
 
-  def handle_call({:get_link, user_id, provider}, _from, state) do
+  def handle_call({:get_link, user_id, provider, _opts}, _from, state) do
     reply =
       case get_in(state.users, [user_id, provider]) do
         nil -> :error
@@ -236,6 +245,7 @@ defmodule Kingdombot.Accounts do
                [user_id, provider_name(provider), encoded_link]
              ) do
           {:ok, _result} ->
+            invalidate_link_cache(state, user_id, provider_name(provider))
             {:reply, :ok, state}
 
           {:error, reason} ->
@@ -272,6 +282,7 @@ defmodule Kingdombot.Accounts do
            [user_id, provider_name(provider)]
          ) do
       {:ok, _result} ->
+        invalidate_link_cache(state, user_id, provider_name(provider))
         {:reply, :ok, state}
 
       {:error, reason} ->
@@ -326,6 +337,7 @@ defmodule Kingdombot.Accounts do
       if rows == [] do
         {:reply, {:error, :not_found}, state}
       else
+        invalidate_link_cache(state, user_id, provider_name(provider))
         {:reply, :ok, state}
       end
     else
@@ -372,6 +384,84 @@ defmodule Kingdombot.Accounts do
       |> Enum.reduce(0, fn links, acc -> acc + map_size(links) end)
 
     {:reply, count, state}
+  end
+
+  defp get_postgres_link(state, user_id, provider_name, fresh?) do
+    cached = if fresh?, do: :miss, else: cached_postgres_link(state, user_id, provider_name)
+
+    case cached do
+      {:ok, raw_link} ->
+        case decode_stored_link(raw_link) do
+          {:ok, link} -> {:ok, link}
+          :error -> fetch_postgres_link(state, user_id, provider_name)
+        end
+
+      :miss ->
+        fetch_postgres_link(state, user_id, provider_name)
+    end
+  end
+
+  defp fetch_postgres_link(state, user_id, provider_name) do
+    case db_query(
+           state,
+           "SELECT link FROM bot_accounts WHERE user_id = $1 AND provider = $2",
+           [user_id, provider_name]
+         ) do
+      {:ok, [[raw_link]]} ->
+        case decode_stored_link(raw_link) do
+          {:ok, link} ->
+            cache_postgres_link(state, user_id, provider_name, raw_link)
+            {:ok, link}
+
+          :error ->
+            :error
+        end
+
+      _other ->
+        :error
+    end
+  end
+
+  defp cached_postgres_link(%{redis: nil}, _user_id, _provider_name), do: :miss
+
+  defp cached_postgres_link(state, user_id, provider_name) do
+    key = link_cache_key(user_id, provider_name)
+    opts = [timeout: state.redis_timeout]
+
+    case state.redis_module.get_json(state.redis, key, opts) do
+      {:ok, raw_link} -> {:ok, raw_link}
+      :error -> :miss
+    end
+  end
+
+  defp cache_postgres_link(%{redis: nil}, _user_id, _provider_name, _raw_link), do: :ok
+
+  defp cache_postgres_link(state, user_id, provider_name, raw_link) do
+    key = link_cache_key(user_id, provider_name)
+    opts = [timeout: state.redis_timeout]
+
+    _ =
+      state.redis_module.set_json(
+        state.redis,
+        key,
+        raw_link,
+        state.cache_ttl_seconds,
+        opts
+      )
+
+    :ok
+  end
+
+  defp invalidate_link_cache(%{redis: nil}, _user_id, _provider_name), do: :ok
+
+  defp invalidate_link_cache(state, user_id, provider_name) do
+    key = link_cache_key(user_id, provider_name)
+    _ = state.redis_module.delete(state.redis, key, timeout: state.redis_timeout)
+    :ok
+  end
+
+  defp link_cache_key(user_id, provider_name) do
+    "kingdombot:accounts:#{user_id}:#{provider_name}"
   end
 
   defp db_query(state, sql, params) do

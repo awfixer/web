@@ -23,9 +23,27 @@ defmodule Kingdombot.Accounts.PlaybackCacheTest do
     now = System.monotonic_time(:millisecond)
 
     :sys.replace_state(name, fn state ->
-      Map.new(state, fn {key, {value, _expires_at}} -> {key, {value, now - 1}} end)
+      entries =
+        Map.new(state.entries, fn {key, {value, _expires_at}} -> {key, {value, now - 1}} end)
+
+      %{state | entries: entries}
     end)
 
     assert PlaybackCache.get(:key, name) == :miss
+  end
+
+  test "shares cached playback through Redis across cache instances" do
+    redis = start_supervised!({Kingdombot.TestRedis, []})
+    a = :"playback_cache_a_#{System.unique_integer([:positive])}"
+    b = :"playback_cache_b_#{System.unique_integer([:positive])}"
+
+    opts = [redis: redis, redis_module: Kingdombot.TestRedis]
+
+    start_supervised!(Supervisor.child_spec({PlaybackCache, Keyword.put(opts, :name, a)}, id: a))
+    start_supervised!(Supervisor.child_spec({PlaybackCache, Keyword.put(opts, :name, b)}, id: b))
+
+    key = {:spotify_playback, "42", "spotify-user"}
+    assert :ok = PlaybackCache.put(key, {:ok, %{name: "Track"}}, 5_000, a)
+    assert PlaybackCache.get(key, b) == {:ok, {:ok, %{name: "Track"}}}
   end
 end

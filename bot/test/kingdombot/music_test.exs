@@ -259,6 +259,65 @@ defmodule Kingdombot.MusicTest do
              {:error, {:network, :timeout}}
   end
 
+  test "recovers when a stale cached refresh token was rotated by another Machine" do
+    table = Kingdombot.FakeDatabase.new_table()
+    redis = start_supervised!({Kingdombot.TestRedis, []})
+
+    accounts = :"accounts_rotated_#{System.unique_integer([:positive])}"
+
+    start_supervised!(
+      Supervisor.child_spec(
+        {Accounts,
+         store: :postgres,
+         db: Kingdombot.FakeDatabase,
+         db_server: table,
+         redis: redis,
+         redis_module: Kingdombot.TestRedis,
+         name: accounts},
+        id: accounts
+      )
+    )
+
+    link!(accounts, %{expires_at: @now - 1, refresh_token: "old-refresh"})
+
+    # Warm the shared cache with the old refresh token, then rotate the token
+    # in the database as another Machine would during a refresh.
+    assert {:ok, _link} = Accounts.get_link(@user_id, :spotify, accounts)
+    cache_key = "kingdombot:accounts:#{@user_id}:spotify"
+    stale_raw = Kingdombot.TestRedis.data(redis, cache_key)
+
+    assert :ok =
+             Accounts.update_link(@user_id, :spotify, %{refresh_token: "new-refresh"}, accounts)
+
+    assert :ok = Kingdombot.TestRedis.set_json(redis, cache_key, stale_raw, 60)
+
+    TestHTTP.stub_sequence(:post, @token_url, [
+      %{status: 400, body: %{"error" => "invalid_grant"}},
+      %{
+        status: 200,
+        body: %{
+          "access_token" => "fresh-access",
+          "refresh_token" => "newer-refresh",
+          "expires_in" => 3600
+        }
+      }
+    ])
+
+    TestHTTP.stub(:get, @playing_url, %{status: 200, body: track_payload()})
+
+    assert {:ok, %{name: "Track"}} =
+             Music.current_playback(@user_id, accounts: accounts, now: @now)
+
+    token_calls = Enum.filter(TestHTTP.calls(), &(&1.url == @token_url))
+    assert length(token_calls) == 2
+    assert URI.decode_query(Enum.at(token_calls, 0).body)["refresh_token"] == "old-refresh"
+    assert URI.decode_query(Enum.at(token_calls, 1).body)["refresh_token"] == "new-refresh"
+
+    assert {:ok, link} = Accounts.get_link(@user_id, :spotify, accounts, fresh: true)
+    assert link.access_token == "fresh-access"
+    assert link.refresh_token == "newer-refresh"
+  end
+
   test "keeps the stored tokens when a refresh fails transiently", %{accounts: accounts} do
     link!(accounts, %{expires_at: @now - 1})
 

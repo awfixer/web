@@ -86,8 +86,8 @@ defmodule Kingdombot.Music do
 
   defp maybe_cache(_cache, _ttl, _key, _result), do: :ok
 
-  defp fetch_link(accounts, user_id) do
-    case Accounts.get_link(user_id, :spotify, accounts) do
+  defp fetch_link(accounts, user_id, opts \\ []) do
+    case Accounts.get_link(user_id, :spotify, accounts, opts) do
       {:ok, link} -> {:ok, link}
       :error -> {:error, :not_linked}
     end
@@ -116,10 +116,10 @@ defmodule Kingdombot.Music do
             store_refreshed(user_id, link, tokens, accounts, now)
 
           {:error, :invalid_grant} ->
-            # The refresh token is expired, revoked, or already replaced.
-            # Delete stored tokens and require the user to authorize again.
-            Accounts.delete_link(user_id, :spotify, accounts)
-            {:error, :reauth_required}
+            # Another Machine may have rotated the refresh token while our
+            # shared cache still held the previous one. Re-read the link from
+            # the database before declaring the authorization expired.
+            recover_rotated_refresh_token(user_id, link, accounts, spotify, now)
 
           {:error, :not_configured} ->
             {:error, :spotify_not_configured}
@@ -130,6 +130,29 @@ defmodule Kingdombot.Music do
 
       _other ->
         {:error, :reauth_required}
+    end
+  end
+
+  defp recover_rotated_refresh_token(user_id, link, accounts, spotify, now) do
+    case fetch_link(accounts, user_id, fresh: true) do
+      {:ok, fresh_link} ->
+        fresh_refresh = Map.get(fresh_link, :refresh_token)
+        used_refresh = Map.get(link, :refresh_token)
+
+        if present?(fresh_refresh) and fresh_refresh != used_refresh do
+          refresh(user_id, fresh_link, accounts, spotify, now)
+        else
+          # The refresh token is expired, revoked, or already replaced.
+          # Delete stored tokens and require the user to authorize again.
+          Accounts.delete_link(user_id, :spotify, accounts)
+          {:error, :reauth_required}
+        end
+
+      {:error, :not_linked} ->
+        {:error, :reauth_required}
+
+      {:error, reason} ->
+        {:error, reason}
     end
   end
 

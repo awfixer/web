@@ -10,6 +10,8 @@ defmodule Kingdombot.Discord.Interactions do
 
   alias Kingdombot.Discord.{Commands, DiscordApi, RoleCommands}
 
+  @music_commands ["track", "album", "artist"]
+
   @ping 1
   @application_command 2
   @message_component 3
@@ -54,7 +56,13 @@ defmodule Kingdombot.Discord.Interactions do
          %{"type" => @application_command, "data" => %{"name" => name}} = interaction,
          opts
        ) do
-    command_response(name, interaction, opts)
+    if name in @music_commands and Keyword.get(opts, :defer_music_commands, false) and
+         deferred_capable?(interaction) do
+      defer_music_command(name, interaction, opts)
+      %{type: @deferred_channel_message_with_source}
+    else
+      command_response(name, interaction, opts)
+    end
   end
 
   defp do_handle(%{"type" => @modal_submit} = interaction, opts) do
@@ -183,6 +191,150 @@ defmodule Kingdombot.Discord.Interactions do
 
   defp modal_submit_response({:message, content}) do
     channel_message(content)
+  end
+
+  defp defer_music_command(name, interaction, opts) do
+    application_id = interaction["application_id"]
+    token = interaction["token"]
+    edit_response = Keyword.get(opts, :edit_response, &DiscordApi.edit_interaction_response/3)
+
+    delete_response =
+      Keyword.get(opts, :delete_response, &DiscordApi.delete_interaction_response/2)
+
+    create_followup =
+      Keyword.get(opts, :create_followup, &DiscordApi.create_interaction_followup/3)
+
+    start_task = Keyword.get(opts, :start_task, &Task.start/1)
+    source = Keyword.get(opts, :source, :http)
+    otel_ctx = OpenTelemetry.Ctx.get_current()
+    context = Kingdombot.Sentry.interaction_context(interaction, source: source)
+
+    start_task.(fn ->
+      if otel_ctx not in [nil, :undefined] do
+        OpenTelemetry.Ctx.attach(otel_ctx)
+      end
+
+      Kingdombot.Sentry.apply_context(context)
+
+      span_attrs = %{
+        "discord.source" => context.source,
+        "discord.command" => name,
+        "discord.guild_id" => context.guild_id,
+        "discord.user_id" => context.user_id
+      }
+
+      {kind, payload, outcome} =
+        try do
+          result =
+            Kingdombot.Sentry.span("discord.music_command.background", span_attrs, fn ->
+              Commands.handle(name, interaction, opts)
+            end)
+
+          {kind, payload} = command_result_payload(result)
+          {kind, payload, "success"}
+        rescue
+          exception ->
+            Logger.warning(
+              "Music command failed: #{Exception.message(exception)}",
+              discord_operation: "music_command",
+              discord_command: name,
+              discord_guild_id: context.guild_id,
+              discord_user_id: context.user_id
+            )
+
+            Sentry.capture_exception(exception, stacktrace: __STACKTRACE__)
+
+            {:ephemeral,
+             %{
+               content: "`[error]` Something went wrong. Try again in a moment.",
+               flags: @ephemeral_flag
+             }, "error"}
+        end
+
+      Kingdombot.Sentry.count("discord.music_command.background", %{
+        command: name,
+        outcome: outcome
+      })
+
+      deliver_deferred_message(
+        kind,
+        payload,
+        %{application_id: application_id, token: token, name: name, context: context},
+        %{
+          edit_response: edit_response,
+          delete_response: delete_response,
+          create_followup: create_followup
+        }
+      )
+    end)
+
+    :ok
+  end
+
+  defp command_result_payload({:embed, embed}), do: {:public, %{embeds: [embed]}}
+  defp command_result_payload({:message, content}), do: {:public, %{content: content}}
+
+  defp command_result_payload({:ephemeral, content}),
+    do: {:ephemeral, %{content: content, flags: @ephemeral_flag}}
+
+  defp command_result_payload(_other),
+    do:
+      {:ephemeral,
+       %{content: "`[error]` Something went wrong. Try again.", flags: @ephemeral_flag}}
+
+  defp deliver_deferred_message(kind, payload, target, callbacks) do
+    result =
+      try do
+        if kind == :ephemeral do
+          # Ephemerality is fixed at the initial ACK. The music commands ACK
+          # publicly so a successful share is visible, so an error replaces
+          # that deferral with an ephemeral follow-up.
+          _ = callbacks.delete_response.(target.application_id, target.token)
+          callbacks.create_followup.(target.application_id, target.token, payload)
+        else
+          callbacks.edit_response.(target.application_id, target.token, payload)
+        end
+      rescue
+        exception ->
+          Logger.error(
+            "Deferred music command delivery raised: #{Exception.message(exception)}",
+            discord_operation: "music_command",
+            discord_command: target.name,
+            discord_guild_id: target.context.guild_id,
+            discord_user_id: target.context.user_id
+          )
+
+          Sentry.capture_exception(exception, stacktrace: __STACKTRACE__)
+          {:error, exception}
+      end
+
+    case result do
+      :ok ->
+        :ok
+
+      {:ok, _value} ->
+        :ok
+
+      {:error, reason} ->
+        Logger.error(
+          "Failed to deliver deferred music command response: #{inspect(reason)}",
+          discord_operation: "music_command",
+          discord_command: target.name,
+          discord_guild_id: target.context.guild_id,
+          discord_user_id: target.context.user_id
+        )
+
+        :ok
+
+      other ->
+        Logger.error(
+          "Unexpected deferred music command delivery result: #{inspect(other)}",
+          discord_operation: "music_command",
+          discord_command: target.name
+        )
+
+        :ok
+    end
   end
 
   defp deferred_capable?(%{"application_id" => application_id, "token" => token})

@@ -115,14 +115,44 @@ defmodule Kingdombot.Discord.DiscordApi do
   end
 
   @doc "Edits the original (deferred) response for an interaction."
-  @spec edit_interaction_response(String.t() | integer(), String.t(), String.t()) ::
+  @spec edit_interaction_response(String.t() | integer(), String.t(), String.t() | map()) ::
           :ok | {:error, term()}
-  def edit_interaction_response(application_id, interaction_token, content) do
+  def edit_interaction_response(application_id, interaction_token, content)
+      when is_binary(content) do
+    edit_interaction_response(application_id, interaction_token, %{content: content, flags: 64})
+  end
+
+  def edit_interaction_response(application_id, interaction_token, payload)
+      when is_map(payload) do
     traced_api("edit_interaction_response", %{}, fn ->
-      case Api.Interaction.edit_response(application_id, interaction_token, %{
-             content: content,
-             flags: 64
-           }) do
+      case Api.Interaction.edit_response(application_id, interaction_token, payload) do
+        {:ok, _message} -> :ok
+        {:ok} -> :ok
+        {:error, _reason} = error -> error
+      end
+    end)
+  end
+
+  @doc "Deletes the original (deferred) interaction response."
+  @spec delete_interaction_response(String.t() | integer(), String.t()) ::
+          :ok | {:error, term()}
+  def delete_interaction_response(application_id, interaction_token) do
+    traced_api("delete_interaction_response", %{}, fn ->
+      case Api.Interaction.delete_response(application_id, interaction_token) do
+        {:ok, _message} -> :ok
+        {:ok} -> :ok
+        {:error, _reason} = error -> error
+      end
+    end)
+  end
+
+  @doc "Sends an interaction follow-up message (used after deleting a public deferral)."
+  @spec create_interaction_followup(String.t() | integer(), String.t(), map()) ::
+          :ok | {:error, term()}
+  def create_interaction_followup(application_id, interaction_token, payload)
+      when is_map(payload) do
+    traced_api("create_interaction_followup", %{}, fn ->
+      case Api.Interaction.create_followup_message(application_id, interaction_token, payload) do
         {:ok, _message} -> :ok
         {:error, _reason} = error -> error
       end

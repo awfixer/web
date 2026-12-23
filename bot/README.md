@@ -217,8 +217,10 @@ Channel `1585197925989097623` is a hard-coded spam trap
 Components V2 warning notice is posted there; it checks recent channel history
 first so restarts and gateway failover do not duplicate the notice. Any
 non-bot, non-webhook message sent in the channel bans the author immediately
-with no appeal path, and the channel is excluded from automatic replies. The
-bot needs `BAN_MEMBERS` in the guild.
+with no appeal path, and the channel is excluded from automatic replies. Each
+successful ban is logged as a Components V2 message in the moderator-only
+channel `1536934922831401125`. The bot needs `BAN_MEMBERS` and permission to
+send messages in that log channel.
 
 ### Bot presence
 
@@ -237,7 +239,7 @@ contexts (`integration_types_config` keys `"0"` and `"1"` on
 global; READY also clears legacy guild-scoped copies in `DISCORD_GUILD_ID`.
 Global command changes can take Discord up to an hour to propagate.
 
-User app commands (`/ping`, `/status`, `/track`, `/album`, `/artist`) have
+User app commands (`/ping`, `/status`, `/link`, `/track`, `/album`, `/artist`) have
 `integration_types: [0, 1]` and `contexts: [0, 1, 2]`, so they work in servers,
 DMs with the bot user, and other DMs/group DMs when the app is installed to a
 user's account. Role management commands (`/create-role`, `/manage-role`) are
@@ -252,7 +254,7 @@ by choosing **Add to my apps**, or use a direct user-install link:
 https://discord.com/oauth2/authorize?client_id=<application-id>&scope=applications.commands&integration_type=1
 ```
 
-### Music commands (`/track`, `/album`, `/artist`)
+### Music commands (`/link`, `/track`, `/album`, `/artist`)
 
 Users link Spotify from **https://dash.acw.rest/connections** (the Solid
 dashboard). The dashboard resolves the user's Discord identity from Better Auth
@@ -264,15 +266,21 @@ the bot API, and starts a bot-owned Spotify OAuth flow:
    Discord user id + provider + expiry.
 2. Spotify redirects to `https://discordbot.acw.rest/auth/spotify/callback`.
 3. The bot verifies the state, exchanges the code, encrypts and stores the
-   tokens in `/data/accounts.json`, and redirects the browser to
+   tokens in the shared `bot_accounts` row, and redirects the browser to
    `https://dash.acw.rest/connections?linked=spotify` (or `?error=...`).
 
 Command responses (restyled in the acw voice: no embed color, bracketed mono
 labels, Spotify attribution preserved):
 
+- `/link` returns the dashboard connections URL immediately (no Spotify or
+  database round-trip).
 - `/track` posts a public embed with the track link, artists, album, and album
   art (`[track]` / `[episode]` labels). Podcast episodes are shareable too.
 - `/album` and `/artist` post the current album / first artist (music tracks).
+- `/track`, `/album`, and `/artist` are acknowledged with an immediate deferred
+  response over HTTP interactions, then the original response is edited with
+  the embed (ephemeral results replace the public deferral with a private
+  follow-up). Slow Spotify lookups no longer risk Discord's 3-second timeout.
 - Errors (not linked, nothing playing, local files/ads, expired link, Spotify
   unreachable) are ephemeral and point at `dash.acw.rest/connections`.
 
@@ -287,8 +295,12 @@ Spotify API behavior implemented:
 - `429` responses inspect `error.reason`: `QUOTA_EXCEEDED` stops and shows a
   temporary-unavailable message without retrying; normal rate limits honor
   `Retry-After` and retry within a small bounded budget and attempt cap.
-- Successful currently-playing results are cached in memory for 5 seconds per
-  user (`spotify_playback_cache_seconds`) to avoid using up the quota.
+- Successful currently-playing results are cached for 5 seconds per user
+  (`spotify_playback_cache_seconds`) in local memory and mirrored to Upstash
+  Redis so all Fly Machines share the warm cache. Linked-account rows are also
+  cached in Redis with write-through invalidation (and a `fresh: true` read
+  bypass for rotated refresh-token recovery), keeping the Postgres hot path off
+  repeated commands.
 - Embeds attribute Spotify metadata with the official Spotify icon
   (`priv/static/assets/spotify-icon.png`, from Spotify's Design Guidelines).
 
@@ -447,7 +459,7 @@ APIs. Linked-account tests verify tokens are encrypted before storage.
 | `DISCORD_OWNER_ID` | Fly secret / local env | prod | User ID allowed to run role commands; production fails closed at boot when unset (server owner `940285292944961537`; local dev falls back to it) |
 | `BOT_API_SECRET` | Fly secret + Worker secret | prod | Shared HMAC secret for Worker → `/api/bot/users/*`; missing = 503 |
 | `DATABASE_URL` | Fly secret / local env | prod | Neon Postgres connection string for the `kingdombot` database (`priv/sql/001_bot_state.sql`) |
-| `UPSTASH_REDIS_REST_URL` | Fly secret / local env | prod | Upstash Redis REST URL for the gateway leader lease and shared gateway status |
+| `UPSTASH_REDIS_REST_URL` | Fly secret / local env | prod | Upstash Redis REST URL for the gateway leader lease, shared gateway status, and shared playback/account caches |
 | `UPSTASH_REDIS_REST_TOKEN` | Fly secret / local env | prod | Upstash Redis REST token (write access) |
 | `STICKY_ROLES_FILE` | local env | no | Local-dev fallback JSON file for sticky roles when `DATABASE_URL` is unset |
 | `ACCOUNTS_FILE` | local env | no | Local-dev fallback JSON file for linked accounts when `DATABASE_URL` is unset |
@@ -455,7 +467,7 @@ APIs. Linked-account tests verify tokens are encrypted before storage.
 | `ACCOUNTS_URL` | Fly env / local env | no | Accounts origin used to validate the shared Better Auth session; default `https://accounts.acw.rest` in prod, `http://localhost:3000` in dev |
 | `STATUS_URL` | Fly env / local env | no | Public bot origin for static assets/redirects; default `https://discordbot.acw.rest/` in prod, `http://127.0.0.1:4000/` in dev |
 | `OAUTH_CALLBACK_BASE_URL` | Fly env / local env | no | Base URL for `/auth/:provider/callback` redirect URIs; default `https://discordbot.acw.rest` in prod, `http://127.0.0.1:4000` in dev |
-| `SPOTIFY_PLAYBACK_CACHE_SECONDS` | Fly env / local env | no | In-memory currently-playing cache TTL in seconds (default `5`; `0` disables) |
+| `SPOTIFY_PLAYBACK_CACHE_SECONDS` | Fly env / local env | no | Currently-playing cache TTL in seconds shared through Redis and local memory (default `5`; `0` disables) |
 | `DISCORD_CLIENT_ID` / `DISCORD_CLIENT_SECRET` | Fly secret / local env | no | Discord OAuth client for bot-owned flows (`CLIENT_ID` / `CLIENT_SECRET` accepted as local fallbacks) |
 | `SPOTIFY_CLIENT_ID` / `SPOTIFY_CLIENT_SECRET` | Fly secret / local env | `/track` | Spotify Developer Dashboard app credentials |
 | `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` | Fly secret / local env | no | GitHub OAuth App credentials for dashboard linking |

@@ -69,6 +69,14 @@ defmodule Kingdombot.Discord.Commands do
     ),
     Map.merge(
       %{
+        name: "link",
+        description: "Connect Spotify to Kingdombot.",
+        type: 1
+      },
+      @user_app_context
+    ),
+    Map.merge(
+      %{
         name: "track",
         description: "Share the track you're currently playing on Spotify.",
         type: 1
@@ -140,6 +148,8 @@ defmodule Kingdombot.Discord.Commands do
       {:ephemeral, @owner_only_message}
     end
   end
+
+  def handle("link", _interaction, _opts), do: TrackCommands.link_instructions()
 
   def handle(name, interaction, opts) when name in ["track", "album", "artist"] do
     TrackCommands.handle(name, interaction, opts)

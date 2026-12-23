@@ -103,7 +103,7 @@ defmodule Kingdombot.TestRedis do
     end)
   end
 
-  def get_json(agent, key) do
+  def get_json(agent, key, _opts \\ []) do
     Agent.get_and_update(agent, fn state ->
       result =
         case Map.fetch(state.data, key) do
@@ -115,7 +115,7 @@ defmodule Kingdombot.TestRedis do
     end)
   end
 
-  def set_json(agent, key, value, ttl_seconds) do
+  def set_json(agent, key, value, ttl_seconds, _opts \\ []) do
     Agent.update(agent, fn state ->
       %{
         state
@@ -125,7 +125,7 @@ defmodule Kingdombot.TestRedis do
     end)
   end
 
-  def delete(agent, key) do
+  def delete(agent, key, _opts \\ []) do
     Agent.update(agent, fn state ->
       %{state | data: Map.delete(state.data, key), calls: [{:delete, key} | state.calls]}
     end)
