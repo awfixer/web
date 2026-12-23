@@ -48,7 +48,19 @@ bun run audit
 
 For changes under `medusa/` or `studio/`, run the checks documented in their
 READMEs (at minimum `bun run typecheck` in `studio/` and a production build
-or lint in `medusa/`). CI runs the root tests, typecheck, lint, and build.
+or lint in `medusa/`). For changes under `bot/`, run `cd bot && mix precommit`.
+CI runs the root tests, typecheck, lint, and build.
+
+## Testing
+
+[docs/testing.md](./docs/testing.md) is the working guide: the TDD loop we
+follow (reproduce bugs with a failing test first, add behavior tests with the
+change, keep tests unchanged under refactors), recipes per layer, and the
+contract tests that pin cross-service seams. Cross-service boundaries
+(HMAC envelopes, webhook handlers, external response shapes) have their own
+playbook with the seam inventory in [docs/boundaries.md](./docs/boundaries.md)
+— when you change one side of a boundary, change and test both sides in the
+same commit.
 
 ## Project conventions
 
