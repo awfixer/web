@@ -23,7 +23,9 @@ RUN mix local.hex --force \
 ENV MIX_ENV="prod"
 
 # Fetch and compile dependencies first so Docker layer caching survives source changes.
+# vendor/nostrum is a path dependency, so it must exist before deps.get.
 COPY mix.exs mix.lock ./
+COPY vendor vendor
 RUN mix deps.get --only $MIX_ENV
 RUN mkdir config
 COPY config/config.exs config/${MIX_ENV}.exs config/

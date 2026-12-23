@@ -25,6 +25,7 @@ swap_size_mb = 512
 [env]
   PHX_HOST = "discordbot.acw.rest"
   PORT = "8080"
+  QUARANTINE_ROLE_ID = "1585434522600738968"
   BETTERSTACK_ENVIRONMENT = "production"
   BETTERSTACK_TRACES_SAMPLE_RATE = "0.2"
   BETTERSTACK_OTEL_ENDPOINT = "https://s3015274.us-west-2a.betterstackdata.com"

@@ -108,6 +108,54 @@ defmodule Kingdombot.FakeDatabase do
         count = :ets.select_count(table, [{{{:role, :_, :_, :_}}, [], [true]}])
         ok_result([[count]])
 
+      String.contains?(sql, "INSERT INTO bot_quarantines") ->
+        [guild_id, user_id, previous_roles, quarantine_role_id, reason, quarantined_at] = params
+        record = {guild_id, user_id, previous_roles, quarantine_role_id, reason, quarantined_at}
+        :ets.insert(table, {{:quarantine, guild_id, user_id}, record})
+        ok_result(nil, 1)
+
+      String.contains?(sql, "SELECT") and
+        String.contains?(sql, "FROM bot_quarantines") and
+          String.contains?(sql, "WHERE guild_id = $1 AND user_id = $2") ->
+        [guild_id, user_id] = params
+
+        rows =
+          :ets.lookup(table, {:quarantine, guild_id, user_id})
+          |> Enum.map(fn {{:quarantine, _g, _u}, record} -> Tuple.to_list(record) end)
+
+        ok_result(rows)
+
+      String.contains?(sql, "SELECT") and
+        String.contains?(sql, "FROM bot_quarantines") and
+          String.contains?(sql, "WHERE guild_id = $1") ->
+        [guild_id] = params
+
+        rows =
+          :ets.match_object(table, {{:quarantine, guild_id, :_}, :_})
+          |> Enum.map(fn {{:quarantine, _g, _u}, record} -> Tuple.to_list(record) end)
+          |> Enum.sort_by(fn [_g, user_id | _rest] -> user_id end)
+
+        ok_result(rows)
+
+      String.contains?(sql, "SELECT") and
+        String.contains?(sql, "FROM bot_quarantines") and
+          String.contains?(sql, "ORDER BY guild_id, user_id") ->
+        rows =
+          :ets.match_object(table, {{:quarantine, :_, :_}, :_})
+          |> Enum.map(fn {{:quarantine, _g, _u}, record} -> Tuple.to_list(record) end)
+          |> Enum.sort_by(fn [guild_id, user_id | _rest] -> {guild_id, user_id} end)
+
+        ok_result(rows)
+
+      String.contains?(sql, "DELETE FROM bot_quarantines WHERE guild_id = $1 AND user_id = $2") ->
+        [guild_id, user_id] = params
+        :ets.delete(table, {:quarantine, guild_id, user_id})
+        ok_result(nil, 1)
+
+      String.contains?(sql, "SELECT count(*) FROM bot_quarantines") ->
+        count = :ets.select_count(table, [{{{:quarantine, :_, :_}, :_}, [], [true]}])
+        ok_result([[count]])
+
       true ->
         raise "Unhandled fake database query: #{sql} params=#{inspect(params)}"
     end

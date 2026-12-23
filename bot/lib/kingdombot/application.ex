@@ -29,6 +29,7 @@ defmodule Kingdombot.Application do
         database_children() ++
         [
           Kingdombot.Discord.RoleKeeper,
+          Kingdombot.Discord.QuarantineStore,
           Kingdombot.Accounts,
           Kingdombot.Accounts.PlaybackCache,
           {Finch, name: Kingdombot.Finch},

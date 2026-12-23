@@ -189,6 +189,139 @@ defmodule Kingdombot.Discord.DiscordApi do
     end)
   end
 
+  # --- Auto moderation rules -------------------------------------------------
+
+  @doc "Lists all auto-moderation rules for a guild."
+  @spec get_auto_moderation_rules(integer()) :: {:ok, [map()]} | {:error, term()}
+  def get_auto_moderation_rules(guild_id) do
+    traced_api("get_auto_moderation_rules", %{guild_id: guild_id}, fn ->
+      Api.AutoModeration.rules(guild_id)
+    end)
+  end
+
+  @doc "Modifies a guild role (used to keep the quarantine role zero-permission)."
+  @spec modify_role(integer(), integer(), map(), String.t() | nil) ::
+          {:ok, map()} | {:error, term()}
+  def modify_role(guild_id, role_id, options, reason \\ nil) do
+    traced_api("modify_role", %{guild_id: guild_id}, fn ->
+      Api.Guild.modify_role(guild_id, role_id, options, reason)
+    end)
+  end
+
+  @doc "Gets one auto-moderation rule."
+  @spec get_auto_moderation_rule(integer(), integer()) :: {:ok, map()} | {:error, term()}
+  def get_auto_moderation_rule(guild_id, rule_id) do
+    traced_api("get_auto_moderation_rule", %{guild_id: guild_id}, fn ->
+      Api.AutoModeration.rule(guild_id, rule_id)
+    end)
+  end
+
+  @doc "Creates an auto-moderation rule."
+  @spec create_auto_moderation_rule(integer(), map(), String.t() | nil) ::
+          {:ok, map()} | {:error, term()}
+  def create_auto_moderation_rule(guild_id, options, reason \\ nil) do
+    traced_api("create_auto_moderation_rule", %{guild_id: guild_id}, fn ->
+      Api.AutoModeration.create_rule(guild_id, options, reason)
+    end)
+  end
+
+  @doc "Modifies an auto-moderation rule."
+  @spec modify_auto_moderation_rule(integer(), integer(), map(), String.t() | nil) ::
+          {:ok, map()} | {:error, term()}
+  def modify_auto_moderation_rule(guild_id, rule_id, options, reason \\ nil) do
+    traced_api("modify_auto_moderation_rule", %{guild_id: guild_id}, fn ->
+      Api.AutoModeration.modify_rule(guild_id, rule_id, options, reason)
+    end)
+  end
+
+  @doc "Deletes an auto-moderation rule."
+  @spec delete_auto_moderation_rule(integer(), integer(), String.t() | nil) ::
+          :ok | {:error, term()}
+  def delete_auto_moderation_rule(guild_id, rule_id, reason \\ nil) do
+    traced_api("delete_auto_moderation_rule", %{guild_id: guild_id}, fn ->
+      Api.AutoModeration.delete_rule(guild_id, rule_id, reason) |> normalize_ok_result()
+    end)
+  end
+
+  # --- Member moderation and quarantine -------------------------------------
+
+  @doc "Modifies guild member fields (roles, timeout, nick, flags, etc.)."
+  @spec modify_member(integer(), integer(), map(), String.t() | nil) ::
+          {:ok, Nostrum.Struct.Guild.Member.t()} | {:error, term()}
+  def modify_member(guild_id, user_id, options, reason \\ nil) do
+    traced_api("modify_member", %{guild_id: guild_id, user_id: user_id}, fn ->
+      Api.Guild.modify_member(guild_id, user_id, options, reason)
+    end)
+  end
+
+  @doc "Times out a guild member for a number of seconds or until a DateTime."
+  @spec timeout_member(integer(), integer(), integer() | DateTime.t(), String.t() | nil) ::
+          {:ok, Nostrum.Struct.Guild.Member.t()} | {:error, term()}
+  def timeout_member(guild_id, user_id, duration_or_until, reason \\ nil) do
+    traced_api("timeout_member", %{guild_id: guild_id, user_id: user_id}, fn ->
+      Api.Guild.timeout_member(guild_id, user_id, duration_or_until, reason)
+    end)
+  end
+
+  @doc "Removes a timeout from a guild member."
+  @spec remove_timeout(integer(), integer(), String.t() | nil) ::
+          {:ok, Nostrum.Struct.Guild.Member.t()} | {:error, term()}
+  def remove_timeout(guild_id, user_id, reason \\ nil) do
+    traced_api("remove_timeout", %{guild_id: guild_id, user_id: user_id}, fn ->
+      Api.Guild.remove_timeout(guild_id, user_id, reason)
+    end)
+  end
+
+  @doc "Kicks a member from a guild."
+  @spec kick_member(integer(), integer(), String.t() | nil) :: :ok | {:error, term()}
+  def kick_member(guild_id, user_id, reason \\ nil) do
+    traced_api("kick_member", %{guild_id: guild_id, user_id: user_id}, fn ->
+      Api.Guild.kick_member(guild_id, user_id, reason) |> normalize_ok_result()
+    end)
+  end
+
+  @doc "Lists guild channels (used to lock channels for quarantined members)."
+  @spec get_guild_channels(integer()) :: {:ok, [map()]} | {:error, term()}
+  def get_guild_channels(guild_id) do
+    traced_api("get_guild_channels", %{guild_id: guild_id}, fn ->
+      Api.Guild.channels(guild_id)
+    end)
+  end
+
+  @doc "Edits a channel permission overwrite for a role or member."
+  @spec edit_channel_permissions(integer(), integer(), map(), String.t() | nil) ::
+          :ok | {:error, term()}
+  def edit_channel_permissions(channel_id, overwrite_id, permission_info, reason \\ nil) do
+    traced_api("edit_channel_permissions", %{channel_id: channel_id}, fn ->
+      Api.Channel.edit_permissions(channel_id, overwrite_id, permission_info, reason)
+      |> normalize_ok_result()
+    end)
+  end
+
+  @doc "Deletes a channel permission overwrite."
+  @spec delete_channel_permissions(integer(), integer(), String.t() | nil) ::
+          :ok | {:error, term()}
+  def delete_channel_permissions(channel_id, overwrite_id, reason \\ nil) do
+    traced_api("delete_channel_permissions", %{channel_id: channel_id}, fn ->
+      Api.Channel.delete_permissions(channel_id, overwrite_id, reason) |> normalize_ok_result()
+    end)
+  end
+
+  @doc "Bulk-deletes up to 100 messages in a channel."
+  @spec bulk_delete_messages(integer(), [integer()]) :: :ok | {:error, term()}
+  def bulk_delete_messages(channel_id, message_ids) when is_list(message_ids) do
+    traced_api("bulk_delete_messages", %{channel_id: channel_id}, fn ->
+      Api.Channel.bulk_delete_messages(channel_id, message_ids)
+      |> normalize_ok_result()
+    end)
+  end
+
+  defp normalize_ok_result(:ok), do: :ok
+  defp normalize_ok_result({:ok}), do: :ok
+  defp normalize_ok_result({:ok, _value}), do: :ok
+  defp normalize_ok_result({:error, _reason} = error), do: error
+  defp normalize_ok_result(other), do: other
+
   @doc """
   Searches guild members by username or nickname prefix via Discord's
   `GET /guilds/{guild.id}/members/search` endpoint.

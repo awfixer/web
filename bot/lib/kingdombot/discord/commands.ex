@@ -7,11 +7,13 @@ defmodule Kingdombot.Discord.Commands do
   management is guild-install and guild-context only.
   """
 
-  alias Kingdombot.Discord.{Owner, PurgeCommand, TrackCommands}
+  alias Kingdombot.Discord.{ModerationCommands, Owner, PurgeCommand, TrackCommands}
   alias Kingdombot.Discord.RoleCommands
   alias Kingdombot.Status
 
   @owner_only_message "Only the server owner can use role management commands."
+  @moderate_members_permission "1099511627776"
+  @manage_guild_permission "32"
 
   # Discord Application Integration Types: GUILD_INSTALL (0), USER_INSTALL (1).
   @guild_install 0
@@ -106,6 +108,47 @@ defmodule Kingdombot.Discord.Commands do
     ),
     Map.merge(
       %{
+        name: "quarantine",
+        description: "Moderator only: quarantine a member and optionally time them out.",
+        type: 1,
+        default_member_permissions: @moderate_members_permission,
+        options: ModerationCommands.options("quarantine")
+      },
+      @guild_only_context
+    ),
+    Map.merge(
+      %{
+        name: "unquarantine",
+        description: "Moderator only: release a member from quarantine.",
+        type: 1,
+        default_member_permissions: @moderate_members_permission,
+        options: ModerationCommands.options("unquarantine")
+      },
+      @guild_only_context
+    ),
+    Map.merge(
+      %{
+        name: "timeout",
+        description: "Moderator only: time out a member for up to 28 days.",
+        type: 1,
+        default_member_permissions: @moderate_members_permission,
+        options: ModerationCommands.options("timeout")
+      },
+      @guild_only_context
+    ),
+    Map.merge(
+      %{
+        name: "automod",
+        description:
+          "Manage auto-moderation rules (list, apply recommended, enable, disable, delete).",
+        type: 1,
+        default_member_permissions: @manage_guild_permission,
+        options: ModerationCommands.options("automod")
+      },
+      @guild_only_context
+    ),
+    Map.merge(
+      %{
         name: "purge",
         description: "Delete your own messages from the last 14 days in this DM or group DM.",
         type: 1
@@ -169,6 +212,10 @@ defmodule Kingdombot.Discord.Commands do
   end
 
   def handle("purge", interaction, opts), do: PurgeCommand.handle(interaction, opts)
+
+  def handle(name, interaction, opts)
+      when name in ["quarantine", "unquarantine", "timeout", "automod"],
+      do: ModerationCommands.handle(name, interaction, opts)
 
   def handle(_name, _interaction, _opts), do: :unknown
 

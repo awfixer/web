@@ -22,10 +22,12 @@ defmodule Kingdombot.Discord.Consumer do
 
   require Logger
 
+  alias Kingdombot.Discord.AutoModeration
   alias Kingdombot.Discord.AutoResponder
   alias Kingdombot.Discord.Commands
   alias Kingdombot.Discord.Interactions
   alias Kingdombot.Discord.Presence
+  alias Kingdombot.Discord.Quarantine
   alias Kingdombot.Discord.RoleEnforcer
   alias Kingdombot.Discord.RoleKeeper
   alias Kingdombot.Discord.SpamTrap
@@ -56,6 +58,7 @@ defmodule Kingdombot.Discord.Consumer do
         Task.start(fn ->
           register_commands()
           reconcile_sticky_roles()
+          reconcile_quarantines()
           SpamTrap.ensure_notice(bot_user_id: user.id)
         end)
     end
@@ -109,6 +112,7 @@ defmodule Kingdombot.Discord.Consumer do
         Presence.set_default()
         register_commands()
         reconcile_sticky_roles()
+        reconcile_quarantines()
         SpamTrap.ensure_notice(bot_user_id: ready.user.id)
         :ok
       end
@@ -149,6 +153,7 @@ defmodule Kingdombot.Discord.Consumer do
           _ws_state}
        )
        when is_integer(user_id) and is_list(roles) do
+    Quarantine.enforce_member(guild_id, user_id, roles)
     RoleEnforcer.enforce_member(guild_id, user_id, roles)
   end
 
@@ -156,7 +161,33 @@ defmodule Kingdombot.Discord.Consumer do
          {:GUILD_MEMBER_ADD, {guild_id, %{user_id: user_id, roles: roles}}, _ws_state}
        )
        when is_integer(user_id) and is_list(roles) do
+    Quarantine.enforce_member(guild_id, user_id, roles)
     RoleEnforcer.enforce_member(guild_id, user_id, roles)
+  end
+
+  defp do_handle_event({:CHANNEL_CREATE, %{guild_id: guild_id, id: channel_id}, _ws_state})
+       when is_integer(guild_id) and is_integer(channel_id) do
+    Quarantine.lock_channel(guild_id, channel_id)
+  end
+
+  defp do_handle_event({:AUTO_MODERATION_ACTION_EXECUTION, execution, _ws_state}) do
+    AutoModeration.handle_action_execution(execution)
+  end
+
+  defp do_handle_event({:AUTO_MODERATION_RULE_EXECUTION, execution, _ws_state}) do
+    AutoModeration.handle_action_execution(execution)
+  end
+
+  defp do_handle_event({:AUTO_MODERATION_RULE_CREATE, rule, _ws_state}) do
+    AutoModeration.handle_rule_event(:created, rule)
+  end
+
+  defp do_handle_event({:AUTO_MODERATION_RULE_UPDATE, rule, _ws_state}) do
+    AutoModeration.handle_rule_event(:updated, rule)
+  end
+
+  defp do_handle_event({:AUTO_MODERATION_RULE_DELETE, rule, _ws_state}) do
+    AutoModeration.handle_rule_event(:deleted, rule)
   end
 
   defp do_handle_event({:GUILD_ROLE_DELETE, {guild_id, %{id: role_id}}, _ws_state})
@@ -265,6 +296,17 @@ defmodule Kingdombot.Discord.Consumer do
       _ =
         Kingdombot.Sentry.start_task(fn ->
           RoleEnforcer.reconcile(guild_id)
+        end)
+    end
+
+    :ok
+  end
+
+  defp reconcile_quarantines do
+    with {:ok, guild_id} <- configured_guild_id() do
+      _ =
+        Kingdombot.Sentry.start_task(fn ->
+          Quarantine.reconcile(guild_id)
         end)
     end
 

@@ -6,7 +6,7 @@ defmodule Kingdombot.Discord.RoleEnforcer do
 
   require Logger
 
-  alias Kingdombot.Discord.{DiscordApi, RoleKeeper}
+  alias Kingdombot.Discord.{DiscordApi, Quarantine, RoleKeeper}
 
   @reason "Sticky role enforcement"
 
@@ -19,32 +19,41 @@ defmodule Kingdombot.Discord.RoleEnforcer do
     api = Keyword.get(opts, :api, Application.get_env(:kingdombot, :discord_api, DiscordApi))
     keeper = Keyword.get(opts, :keeper, RoleKeeper)
 
-    Kingdombot.Sentry.span(
-      "discord.sticky_roles.enforce",
-      %{
-        "discord.guild_id" => guild_id,
-        "discord.user_id" => user_id,
-        "discord.current_role_count" => length(current_role_ids)
-      },
-      fn ->
-        guild_id
-        |> RoleKeeper.missing_roles(user_id, current_role_ids, keeper)
-        |> Enum.each(fn role_id ->
-          case api.add_member_role(guild_id, user_id, role_id, @reason) do
-            :ok ->
-              handle_enforced(role_id, guild_id, user_id)
+    quarantine_store =
+      Keyword.get(opts, :quarantine_store, Kingdombot.Discord.QuarantineStore)
 
-            {:ok} ->
-              handle_enforced(role_id, guild_id, user_id)
+    if Quarantine.quarantined?(guild_id, user_id, store: quarantine_store) do
+      # Quarantined members must keep only the quarantine role; restoring
+      # sticky roles would fight Quarantine.enforce_member on every update.
+      :ok
+    else
+      Kingdombot.Sentry.span(
+        "discord.sticky_roles.enforce",
+        %{
+          "discord.guild_id" => guild_id,
+          "discord.user_id" => user_id,
+          "discord.current_role_count" => length(current_role_ids)
+        },
+        fn ->
+          guild_id
+          |> RoleKeeper.missing_roles(user_id, current_role_ids, keeper)
+          |> Enum.each(fn role_id ->
+            case api.add_member_role(guild_id, user_id, role_id, @reason) do
+              :ok ->
+                handle_enforced(role_id, guild_id, user_id)
 
-            {:error, reason} ->
-              handle_enforce_error(reason, guild_id, role_id, user_id, keeper)
-          end
-        end)
+              {:ok} ->
+                handle_enforced(role_id, guild_id, user_id)
 
-        :ok
-      end
-    )
+              {:error, reason} ->
+                handle_enforce_error(reason, guild_id, role_id, user_id, keeper)
+            end
+          end)
+
+          :ok
+        end
+      )
+    end
   end
 
   @doc """

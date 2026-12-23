@@ -275,7 +275,13 @@ above for the account/dashboard split; `bot/README.md` has the full operator
 reference).
 
 - Gateway: Nostrum (`lib/kingdombot/discord/consumer.ex`), started explicitly by
-  `Kingdombot.Application` only when a token is configured.
+  `Kingdombot.Application` only when a token is configured. Nostrum itself is
+  vendored at `bot/vendor/nostrum/` (MIT, based on 0.10.4) as a path dependency
+  (`{:nostrum, path: "vendor/nostrum", runtime: false}` in `bot/mix.exs`), not a
+  Hex dependency, so Discord client extensions (new endpoints, structs, gateway
+  events, social SDK links) are made directly in `vendor/nostrum/lib/`. Keep
+  its dev/test-only deps out of the vendored `mix.exs`; `bot/Dockerfile` copies
+  `vendor/` before `mix deps.get`.
 - Slash commands: `lib/kingdombot/discord/commands.ex` (definitions + handlers);
   registered globally on gateway READY (user-installable commands must be
   global) and legacy guild-scoped copies in `DISCORD_GUILD_ID` are cleared.
@@ -328,6 +334,24 @@ reference).
   documented in `bot/README.md`. Postgres account-link reads are cached in
   Redis with write-through invalidation; token refresh re-reads `fresh: true`
   before treating a rotated refresh token as `invalid_grant`.
+- Moderation, Auto Moderation, and quarantine: `/quarantine`, `/unquarantine`,
+  `/timeout`, and `/automod` (`ModerationCommands`, guild-only, default
+  permissions `MODERATE_MEMBERS` / `MANAGE_GUILD`, runtime-checked against
+  interaction member permissions plus owner) drive `Kingdombot.Discord.AutoModeration`
+  and `Kingdombot.Discord.Quarantine`. Auto Moderation covers the full vendored
+  Nostrum API (all trigger metadata/action types including `TIMEOUT` and
+  `BLOCK_MEMBER_INTERACTION`, audit reasons, gateway
+  `AUTO_MODERATION_ACTION_EXECUTION`, rule events); `:guild_moderation` is in
+  `gateway_intents` in `config/runtime.exs`. `Quarantine` saves roles, swaps in
+  the bot-managed zero-permission role configured via `QUARANTINE_ROLE_ID`
+  (find/create `Quarantined` only when unset), denies view/message/voice/thread
+  permissions for that role on every guild channel (plus new channels on
+  `CHANNEL_CREATE`), optionally times out, enforces on member updates/joins/READY,
+  and restores roles on release; sticky-role enforcement skips quarantined
+  members.
+  Active quarantines live in `QuarantineStore` (`bot_quarantines` table,
+  `priv/sql/002_bot_quarantine.sql`; memory/JSON locally; `QUARANTINE_FILE`),
+  alongside `bot_accounts` and `bot_sticky_roles`.
 - Owner-only guild role commands: `/create-role` and `/manage-role` are guarded by
   `Kingdombot.Discord.Owner` (`DISCORD_OWNER_ID` — required in production,
   `runtime.exs` raises without it; the hardcoded default covers local dev

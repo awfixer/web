@@ -52,6 +52,7 @@ accounts_url = get_env.("ACCOUNTS_URL")
 status_url = get_env.("STATUS_URL")
 oauth_callback_base_url = get_env.("OAUTH_CALLBACK_BASE_URL")
 sticky_roles_file = get_env.("STICKY_ROLES_FILE")
+quarantine_file = get_env.("QUARANTINE_FILE")
 accounts_file = get_env.("ACCOUNTS_FILE")
 database_url = get_env.("DATABASE_URL")
 upstash_redis_rest_url = get_env.("UPSTASH_REDIS_REST_URL")
@@ -112,10 +113,27 @@ end
 discord_trigger_channel_ids =
   get_env.("DISCORD_TRIGGER_CHANNEL_IDS") || get_env.("DISCORD_TRIGGER_CHANNEL_ID")
 
+quarantine_role_id =
+  case get_env.("QUARANTINE_ROLE_ID") do
+    nil ->
+      nil
+
+    value ->
+      case Integer.parse(String.trim(value)) do
+        {id, ""} when id > 0 ->
+          id
+
+        _other ->
+          raise "QUARANTINE_ROLE_ID must be a positive Discord role ID, got: #{inspect(value)}"
+      end
+  end
+
 config :kingdombot,
   discord_trigger_channel_ids: discord_trigger_channel_ids,
   discord_owner_id: discord_owner_id,
   sticky_roles_file: sticky_roles_file,
+  quarantine_file: quarantine_file,
+  quarantine_role_id: quarantine_role_id,
   accounts_file: accounts_file
 
 unless config_env() == :test do
@@ -228,7 +246,8 @@ if config_env() != :test do
     config :kingdombot,
       database_url: database_url,
       accounts_store: :postgres,
-      role_keeper_store: :postgres
+      role_keeper_store: :postgres,
+      quarantine_store: :postgres
   end
 
   if upstash_redis_rest_url && upstash_redis_rest_token do
@@ -242,7 +261,13 @@ nostrum_options = [
   ffmpeg: false,
   youtubedl: false,
   streamlink: false,
-  gateway_intents: [:guilds, :guild_members, :guild_messages, :message_content]
+  gateway_intents: [
+    :guilds,
+    :guild_members,
+    :guild_messages,
+    :guild_moderation,
+    :message_content
+  ]
 ]
 
 if config_env() == :prod do

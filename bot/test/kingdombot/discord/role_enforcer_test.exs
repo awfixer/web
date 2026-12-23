@@ -3,7 +3,7 @@ defmodule Kingdombot.Discord.RoleEnforcerTest do
 
   import ExUnit.CaptureLog
 
-  alias Kingdombot.Discord.{RoleEnforcer, RoleKeeper}
+  alias Kingdombot.Discord.{QuarantineStore, RoleEnforcer, RoleKeeper}
   alias Kingdombot.TestDiscordApi
   alias Nostrum.Struct.Guild.Member
   alias Nostrum.Struct.Guild.Role
@@ -76,6 +76,38 @@ defmodule Kingdombot.Discord.RoleEnforcerTest do
 
     assert log =~ "no longer exists"
     assert RoleKeeper.count(keeper) == 0
+  end
+
+  test "does not restore sticky roles for quarantined members", %{keeper: keeper} do
+    :ok = RoleKeeper.assign(@guild_id, @role_id, @user_id, keeper)
+
+    store = :"quarantine_store_#{System.unique_integer([:positive])}"
+    spec = Supervisor.child_spec({QuarantineStore, name: store, file: nil}, id: store)
+    start_supervised!(spec)
+
+    :ok =
+      QuarantineStore.put(
+        %{
+          guild_id: @guild_id,
+          user_id: @user_id,
+          previous_roles: [@role_id],
+          quarantine_role_id: 999,
+          reason: "test",
+          quarantined_at: DateTime.utc_now()
+        },
+        store
+      )
+
+    TestDiscordApi.configure(add_member_role: :ok)
+
+    assert :ok =
+             RoleEnforcer.enforce_member(@guild_id, @user_id, [999],
+               api: TestDiscordApi,
+               keeper: keeper,
+               quarantine_store: store
+             )
+
+    assert TestDiscordApi.calls() == []
   end
 
   test "reconcile removes deleted-role assignments and restores missing roles", %{keeper: keeper} do

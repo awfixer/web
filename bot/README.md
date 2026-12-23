@@ -108,7 +108,11 @@ lib/kingdombot/
     role_commands.ex       /create-role and /manage-role modals + handlers
     role_keeper.ex         sticky role assignments (Neon Postgres in prod, memory/JSON locally)
     role_enforcer.ex       restores sticky roles on member updates/rejoin/READY
-    discord_api.ex         Discord REST wrapper for role operations + member/user lookup
+    moderation_commands.ex /quarantine, /unquarantine, /timeout, /automod slash commands
+    auto_moderation.ex     full Auto Moderation rules, recommended presets, gateway action events
+    quarantine.ex          role-based quarantine (saved roles, channel locks, timeout, enforce/release)
+    quarantine_store.ex    active quarantines (Neon Postgres in prod, memory/JSON locally)
+    discord_api.ex         Discord REST wrapper for moderation, roles, messages, members
     ids.ex                 Discord snowflake parsing helpers
 lib/kingdombot_web/
   endpoint.ex              Bandit endpoint + static files (no cookie session)
@@ -121,8 +125,10 @@ lib/kingdombot_web/
   controllers/oauth_callback_controller.ex stateless provider callbacks
   controllers/                     page, health, Discord interactions, errors
   controllers/page_html/           acw-styled status page template
+vendor/nostrum/            vendored Nostrum Discord client (MIT, based on 0.10.4; path dep)
 priv/discord/responses.json  phrase → response list JSON file
 priv/sql/001_bot_state.sql Neon Postgres schema for bot_accounts + bot_sticky_roles
+priv/sql/002_bot_quarantine.sql Neon Postgres schema for bot_quarantines
 priv/static/assets/        app.css (acw design tokens), spotify-icon.png
 edge/                      Cloudflare Worker (TypeScript, Wrangler, Vitest)
   src/app.ts               interactions verification + GET/HEAD origin proxy
@@ -471,10 +477,12 @@ APIs. Linked-account tests verify tokens are encrypted before storage.
 | `DISCORD_GUILD_ID` | Fly secret / local env | prod | The one server for auto-replies, membership checks, sticky roles, and clearing legacy guild commands |
 | `DISCORD_OWNER_ID` | Fly secret / local env | prod | User ID allowed to run role commands; production fails closed at boot when unset (server owner `940285292944961537`; local dev falls back to it) |
 | `BOT_API_SECRET` | Fly secret + Worker secret | prod | Shared HMAC secret for Worker → `/api/bot/users/*`; missing = 503 |
-| `DATABASE_URL` | Fly secret / local env | prod | Neon Postgres connection string for the `kingdombot` database (`priv/sql/001_bot_state.sql`) |
+| `DATABASE_URL` | Fly secret / local env | prod | Neon Postgres connection string for the `kingdombot` database (`priv/sql/001_bot_state.sql` + `priv/sql/002_bot_quarantine.sql`) |
 | `UPSTASH_REDIS_REST_URL` | Fly secret / local env | prod | Upstash Redis REST URL for the gateway leader lease, shared gateway status, and shared playback/account caches |
 | `UPSTASH_REDIS_REST_TOKEN` | Fly secret / local env | prod | Upstash Redis REST token (write access) |
 | `STICKY_ROLES_FILE` | local env | no | Local-dev fallback JSON file for sticky roles when `DATABASE_URL` is unset |
+| `QUARANTINE_ROLE_ID` | `fly.toml` env / local env | prod | Bot-managed zero-permission quarantine role ID used by `/quarantine`; the bot locks its channel overwrites across the whole guild |
+| `QUARANTINE_FILE` | local env | no | Local-dev fallback JSON file for active quarantines when `DATABASE_URL` is unset |
 | `ACCOUNTS_FILE` | local env | no | Local-dev fallback JSON file for linked accounts when `DATABASE_URL` is unset |
 | `DASHBOARD_URL` | Fly env / local env | no | Dashboard base URL for links and OAuth returns; default `https://dash.acw.rest` in prod, `http://localhost:3000/dash` in dev |
 | `ACCOUNTS_URL` | Fly env / local env | no | Accounts origin used to validate the shared Better Auth session; default `https://accounts.acw.rest` in prod, `http://localhost:3000` in dev |
@@ -505,7 +513,9 @@ Local `.env` is gitignored; `edge/.dev.vars` is gitignored.
    responses) and **Server Members Intent** (required for sticky role
    enforcement on member updates/rejoins). The gateway intents in
    `config/runtime.exs` are
-   `[:guilds, :guild_members, :guild_messages, :message_content]`.
+   `[:guilds, :guild_members, :guild_messages, :guild_moderation, :message_content]`.
+   `:guild_moderation` (non-privileged) is required for Auto Moderation rule
+   and action-execution gateway events.
 3. Under **OAuth2**, copy the **Client ID** and **Client Secret**. Add redirect
    URLs:
    - `https://accounts.acw.rest/api/auth/callback/discord` (Better Auth
@@ -531,6 +541,7 @@ Create a Neon Postgres database (e.g. `kingdombot`) and apply the schema:
 
 ```bash
 psql "$DATABASE_URL" -f priv/sql/001_bot_state.sql
+psql "$DATABASE_URL" -f priv/sql/002_bot_quarantine.sql
 ```
 
 Create an Upstash Redis database (same region as the Fly app) and use its REST
@@ -620,6 +631,51 @@ The workflows live at the repository root:
 
 Worker secrets are set once with `wrangler secret put` (not synced by CI).
 
+## Vendored Discord client
+
+Nostrum is vendored in `vendor/nostrum/` and wired as a path dependency in
+`mix.exs` (`{:nostrum, path: "vendor/nostrum", runtime: false}`), not fetched
+from Hex. Its license and upstream README are kept alongside the source; its
+dev/test-only Hex dependencies were trimmed from the vendored `mix.exs`. Extend
+the client directly under `vendor/nostrum/lib/` instead of patching around it
+in `lib/kingdombot/`. Current extensions cover the full Auto Moderation API
+(audit-log reasons, all trigger metadata fields, custom block messages,
+TIMEOUT and BLOCK_MEMBER_INTERACTION/quarantine actions, gateway
+`AUTO_MODERATION_ACTION_EXECUTION`), member timeouts, bulk bans, member search,
+guild permission queries, member AutoMod quarantine flags, and normalized
+channel permission overwrite payloads. Keep `mix format` clean (the formatter
+covers `vendor/`) and add tests for client extensions alongside the existing
+bot tests. The Fly Dockerfile copies `vendor/` before `mix deps.get` because
+the path dependency must exist when dependencies are resolved.
+
+## Moderation, Auto Moderation, and quarantine
+
+- **Auto Moderation** (`Kingdombot.Discord.AutoModeration`) manages rules through
+  the vendored client and ships recommended rule presets (spam, mention spam,
+  profanity/slurs, invite links, optional member-profile quarantine) via
+  `/automod apply`. Gateway rule create/update/delete and action-execution
+  events are logged; `handle_action_execution(..., quarantine: true)` can also
+  apply Kingdombot's own quarantine role.
+- **Quarantine** (`Kingdombot.Discord.Quarantine`) uses the bot-managed
+  zero-permission quarantine role configured by `QUARANTINE_ROLE_ID` (falling
+  back to find/create `Quarantined` only when unset). It saves a member's
+  roles, replaces them with that role, denies view/message/voice/thread
+  permissions for the role in every guild channel (and re-locks new channels
+  on `CHANNEL_CREATE`), optionally applies a timeout, and persists the record
+  in `bot_quarantines` (`QuarantineStore`). READY/reconcile also repairs the
+  configured role's permissions and channel locks. Member updates/joins
+  re-apply the quarantine role; release restores still-existing roles and
+  clears the timeout. Quarantined members are skipped by sticky-role
+  enforcement so the two systems cannot fight.
+- **Commands**: `/quarantine` (`user`, optional `duration_minutes`, `reason`),
+  `/unquarantine` (`user`, `reason`), `/timeout` (`user`,
+  `duration_minutes`, `reason`), and `/automod` (`action`: list/apply/enable/
+  disable/delete, optional `rule_id`, optional `alert_channel`). They are
+  guild-only with Discord default permissions (`MODERATE_MEMBERS` for member
+  moderation, `MANAGE_GUILD` for automod) and are re-checked against the
+  interaction member permissions/owner. The bot needs `MODERATE_MEMBERS`,
+  `MANAGE_ROLES`, `MANAGE_CHANNELS`, and `MANAGE_GUILD` for the full feature set.
+
 ## Adding features
 
 - **New auto-response**: add an entry to `priv/discord/responses.json`:
@@ -643,7 +699,8 @@ Worker secrets are set once with `wrangler secret put` (not synced by CI).
   `lib/kingdombot/accounts/`, register it in `Kingdombot.Accounts.Providers`,
   and add its token keys to `Kingdombot.Accounts` (encrypted at rest). The
   dashboard Connections page and the stateless OAuth callback are generic.
-- **Persistence**: production stores linked accounts (`bot_accounts`) and
-  sticky roles (`bot_sticky_roles`) in Neon Postgres and coordinates the single
-  Discord gateway connection plus shared status in Upstash Redis. Local dev/tests
-  still support in-memory or JSON-file stores when `DATABASE_URL` is unset.
+- **Persistence**: production stores linked accounts (`bot_accounts`), sticky
+  roles (`bot_sticky_roles`), and active quarantines (`bot_quarantines`) in
+  Neon Postgres and coordinates the single Discord gateway connection plus
+  shared status in Upstash Redis. Local dev/tests still support in-memory or
+  JSON-file stores when `DATABASE_URL` is unset.

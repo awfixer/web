@@ -60,10 +60,11 @@ defmodule Kingdombot.MixProject do
       {:opentelemetry_bandit, "~> 0.3"},
       {:opentelemetry_phoenix, "~> 2.0"},
       {:opentelemetry_logger_metadata, "~> 0.2"},
-      # Nostrum is started explicitly in Kingdombot.Application only when a
-      # Discord token is configured, so the Phoenix app and tests can run
-      # without Discord credentials.
-      {:nostrum, "~> 0.10.4", runtime: false},
+      # Nostrum is vendored in vendor/nostrum (MIT, based on 0.10.4) so we can
+      # extend the Discord client in-tree. It is started explicitly in
+      # Kingdombot.Application only when a Discord token is configured, so the
+      # Phoenix app and tests can run without Discord credentials.
+      {:nostrum, path: "vendor/nostrum", runtime: false},
       # Shared state (linked accounts + sticky roles) lives in Neon Postgres.
       {:postgrex, "~> 0.23"},
       {:bypass, "~> 2.1", only: :test}

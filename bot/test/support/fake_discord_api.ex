@@ -69,6 +69,62 @@ defmodule Kingdombot.TestDiscordApi do
     invoke(:search_members, [guild_id, query])
   end
 
+  def get_auto_moderation_rules(guild_id) do
+    invoke(:get_auto_moderation_rules, [guild_id])
+  end
+
+  def modify_role(guild_id, role_id, options, reason) do
+    invoke(:modify_role, [guild_id, role_id, options, reason])
+  end
+
+  def get_auto_moderation_rule(guild_id, rule_id) do
+    invoke(:get_auto_moderation_rule, [guild_id, rule_id])
+  end
+
+  def create_auto_moderation_rule(guild_id, options, reason) do
+    invoke(:create_auto_moderation_rule, [guild_id, options, reason])
+  end
+
+  def modify_auto_moderation_rule(guild_id, rule_id, options, reason) do
+    invoke(:modify_auto_moderation_rule, [guild_id, rule_id, options, reason])
+  end
+
+  def delete_auto_moderation_rule(guild_id, rule_id, reason) do
+    invoke(:delete_auto_moderation_rule, [guild_id, rule_id, reason])
+  end
+
+  def modify_member(guild_id, user_id, options, reason) do
+    invoke(:modify_member, [guild_id, user_id, options, reason])
+  end
+
+  def timeout_member(guild_id, user_id, duration_or_until, reason) do
+    invoke(:timeout_member, [guild_id, user_id, duration_or_until, reason])
+  end
+
+  def remove_timeout(guild_id, user_id, reason) do
+    invoke(:remove_timeout, [guild_id, user_id, reason])
+  end
+
+  def kick_member(guild_id, user_id, reason) do
+    invoke(:kick_member, [guild_id, user_id, reason])
+  end
+
+  def get_guild_channels(guild_id) do
+    invoke(:get_guild_channels, [guild_id])
+  end
+
+  def edit_channel_permissions(channel_id, overwrite_id, permission_info, reason) do
+    invoke(:edit_channel_permissions, [channel_id, overwrite_id, permission_info, reason])
+  end
+
+  def delete_channel_permissions(channel_id, overwrite_id, reason) do
+    invoke(:delete_channel_permissions, [channel_id, overwrite_id, reason])
+  end
+
+  def bulk_delete_messages(channel_id, message_ids) do
+    invoke(:bulk_delete_messages, [channel_id, message_ids])
+  end
+
   defp invoke(key, args) do
     calls = Process.get({__MODULE__, :calls}, [])
     Process.put({__MODULE__, :calls}, [{key, args} | calls])
