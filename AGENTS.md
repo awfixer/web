@@ -281,8 +281,10 @@ reference).
   global) and legacy guild-scoped copies in `DISCORD_GUILD_ID` are cleared.
   `/ping`, `/status`, `/track`, `/album`, `/artist` declare
   `integration_types: [0, 1]` (GUILD_INSTALL + USER_INSTALL) and
-  `contexts: [0, 1, 2]` (GUILD + BOT_DM + PRIVATE_CHANNEL); role management
-  commands are `integration_types: [0]`, `contexts: [0]` only. The Discord app
+  `contexts: [0, 1, 2]` (GUILD + BOT_DM + PRIVATE_CHANNEL); `/purge` is
+  user-install only (`integration_types: [1]`) and DM/group-DM only
+  (`contexts: [1, 2]`); role management commands are `integration_types: [0]`,
+  `contexts: [0]` only. The Discord app
   must support both installation contexts (`integration_types_config` keys `"0"`
   and `"1"`); install it to a user's Discord account ("Add to my apps") to use
   the user app commands.
@@ -303,6 +305,13 @@ reference).
   permissions.
 - Presence: `Kingdombot.Discord.Presence` sends a modern gateway presence update
   (opcode 3, `activities` array) on READY/RESUMED for DND "Watching You".
+- Purge command: `/purge` (`PurgeCommand`, user-install only, DM/group-DM
+  contexts) deletes the invoking user's own messages from the last 14 days. It
+  defers ephemerally, scans history 100 messages per page via
+  `DiscordApi.get_channel_messages_page/3`, and deletes matches with bounded
+  concurrency via `DiscordApi.delete_message/2` (bulk delete is guild-only and
+  needs `MANAGE_MESSAGES`). Already-gone messages (`404`/`10008`) are counted as
+  gone; fetch/delete failures are summarized in the final interaction edit.
 - Music commands: `/link`, `/track`, `/album`, `/artist` (`TrackCommands`) call
   `Kingdombot.Music` to resolve the invoker's linked Spotify account. `/link`
   is a network-free ephemeral link to `DASHBOARD_URL/connections`; `/track`,

@@ -242,9 +242,22 @@ Global command changes can take Discord up to an hour to propagate.
 User app commands (`/ping`, `/status`, `/link`, `/track`, `/album`, `/artist`) have
 `integration_types: [0, 1]` and `contexts: [0, 1, 2]`, so they work in servers,
 DMs with the bot user, and other DMs/group DMs when the app is installed to a
-user's account. Role management commands (`/create-role`, `/manage-role`) are
-guild-install and guild-context only (`integration_types: [0]`,
-`contexts: [0]`).
+user's account. `/purge` is user-install only (`integration_types: [1]`) and
+limited to DM/group-DM contexts (`contexts: [1, 2]`). Role management commands
+(`/create-role`, `/manage-role`) are guild-install and guild-context only
+(`integration_types: [0]`, `contexts: [0]`).
+
+### Purge command (`/purge`)
+
+`/purge` deletes the invoking user's own messages in the current DM or group DM
+from the last 14 days. It defers immediately with an ephemeral response, then
+fetches history in pages of 100 and deletes only messages authored by the
+invoking user, with bounded concurrency (overlapping page fetches and deletes)
+while Nostrum's rate limiter handles Discord's route buckets. Messages already
+deleted (`404`/`10008`) are reported as already gone; other failures and
+history-access errors are summarized in the final ephemeral edit. Bulk delete
+is not used because Discord restricts it to guild channels with
+`MANAGE_MESSAGES`.
 
 To use the user app commands, install the app to your Discord account from the
 app's Discord Provided Link (`https://discord.com/oauth2/authorize?client_id=<application-id>`)

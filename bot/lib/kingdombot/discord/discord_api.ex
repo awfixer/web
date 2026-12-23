@@ -69,6 +69,36 @@ defmodule Kingdombot.Discord.DiscordApi do
     end)
   end
 
+  @doc "Fetches one page of channel messages, optionally before a message ID."
+  @spec get_channel_messages_page(integer(), pos_integer(), integer() | nil) ::
+          {:ok, [Nostrum.Struct.Message.t()]} | {:error, term()}
+  def get_channel_messages_page(channel_id, limit \\ 100, before_message_id \\ nil)
+      when is_integer(channel_id) and is_integer(limit) and limit > 0 do
+    traced_api("get_channel_messages_page", %{channel_id: channel_id}, fn ->
+      locator =
+        if is_integer(before_message_id) and before_message_id > 0 do
+          {:before, before_message_id}
+        else
+          {}
+        end
+
+      Api.Channel.messages_call(channel_id, limit, locator)
+    end)
+  end
+
+  @doc "Deletes a single message."
+  @spec delete_message(integer(), integer()) :: :ok | {:error, term()}
+  def delete_message(channel_id, message_id)
+      when is_integer(channel_id) and is_integer(message_id) do
+    traced_api("delete_message", %{channel_id: channel_id}, fn ->
+      case Api.Message.delete(channel_id, message_id) do
+        {:ok} -> :ok
+        {:ok, _body} -> :ok
+        {:error, _reason} = error -> error
+      end
+    end)
+  end
+
   @doc "Bans a user from a guild."
   @spec ban_member(integer(), integer(), String.t() | nil) :: :ok | {:error, term()}
   def ban_member(guild_id, user_id, reason \\ nil)

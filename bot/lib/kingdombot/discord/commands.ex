@@ -7,7 +7,7 @@ defmodule Kingdombot.Discord.Commands do
   management is guild-install and guild-context only.
   """
 
-  alias Kingdombot.Discord.{Owner, TrackCommands}
+  alias Kingdombot.Discord.{Owner, PurgeCommand, TrackCommands}
   alias Kingdombot.Discord.RoleCommands
   alias Kingdombot.Status
 
@@ -30,6 +30,11 @@ defmodule Kingdombot.Discord.Commands do
   @guild_only_context %{
     integration_types: [@guild_install],
     contexts: [@guild_context]
+  }
+
+  @user_only_context %{
+    integration_types: [@user_install],
+    contexts: [@bot_dm_context, @private_channel_context]
   }
 
   @definitions [
@@ -98,6 +103,14 @@ defmodule Kingdombot.Discord.Commands do
         type: 1
       },
       @user_app_context
+    ),
+    Map.merge(
+      %{
+        name: "purge",
+        description: "Delete your own messages from the last 14 days in this DM or group DM.",
+        type: 1
+      },
+      @user_only_context
     )
   ]
 
@@ -154,6 +167,8 @@ defmodule Kingdombot.Discord.Commands do
   def handle(name, interaction, opts) when name in ["track", "album", "artist"] do
     TrackCommands.handle(name, interaction, opts)
   end
+
+  def handle("purge", interaction, opts), do: PurgeCommand.handle(interaction, opts)
 
   def handle(_name, _interaction, _opts), do: :unknown
 

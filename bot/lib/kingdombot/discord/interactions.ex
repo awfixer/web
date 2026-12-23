@@ -56,12 +56,22 @@ defmodule Kingdombot.Discord.Interactions do
          %{"type" => @application_command, "data" => %{"name" => name}} = interaction,
          opts
        ) do
-    if name in @music_commands and Keyword.get(opts, :defer_music_commands, false) and
-         deferred_capable?(interaction) do
-      defer_music_command(name, interaction, opts)
-      %{type: @deferred_channel_message_with_source}
-    else
-      command_response(name, interaction, opts)
+    cond do
+      name == "purge" and interaction_target(interaction) != :error ->
+        defer_purge_command(interaction, opts)
+
+        %{
+          type: @deferred_channel_message_with_source,
+          data: %{flags: @ephemeral_flag}
+        }
+
+      name in @music_commands and Keyword.get(opts, :defer_music_commands, false) and
+          deferred_capable?(interaction) ->
+        defer_music_command(name, interaction, opts)
+        %{type: @deferred_channel_message_with_source}
+
+      true ->
+        command_response(name, interaction, opts)
     end
   end
 
@@ -92,7 +102,18 @@ defmodule Kingdombot.Discord.Interactions do
          %Nostrum.Struct.Interaction{type: @application_command, data: data} = interaction,
          opts
        ) do
-    command_response(command_name(data), interaction, opts)
+    name = command_name(data)
+
+    if name == "purge" and interaction_target(interaction) != :error do
+      defer_purge_command(interaction, opts)
+
+      %{
+        type: @deferred_channel_message_with_source,
+        data: %{flags: @ephemeral_flag}
+      }
+    else
+      command_response(name, interaction, opts)
+    end
   end
 
   defp do_handle(%Nostrum.Struct.Interaction{type: @message_component}, _opts) do
@@ -344,6 +365,118 @@ defmodule Kingdombot.Discord.Interactions do
   end
 
   defp deferred_capable?(_interaction), do: false
+
+  defp defer_purge_command(interaction, opts) do
+    {:ok, application_id, token} = interaction_target(interaction)
+    edit_response = Keyword.get(opts, :edit_response, &DiscordApi.edit_interaction_response/3)
+    start_task = Keyword.get(opts, :start_task, &Task.start/1)
+    source = Keyword.get(opts, :source, :http)
+    otel_ctx = OpenTelemetry.Ctx.get_current()
+    context = Kingdombot.Sentry.interaction_context(interaction, source: source)
+
+    start_task.(fn ->
+      if otel_ctx not in [nil, :undefined] do
+        OpenTelemetry.Ctx.attach(otel_ctx)
+      end
+
+      Kingdombot.Sentry.apply_context(context)
+
+      span_attrs = %{
+        "discord.source" => context.source,
+        "discord.command" => "purge",
+        "discord.guild_id" => context.guild_id,
+        "discord.channel_id" => context.channel_id,
+        "discord.user_id" => context.user_id
+      }
+
+      {content, outcome} =
+        try do
+          result =
+            Kingdombot.Sentry.span("discord.purge_command.background", span_attrs, fn ->
+              Commands.handle("purge", interaction, opts)
+            end)
+
+          {content, outcome} = purge_result_payload(result)
+          {content, outcome}
+        rescue
+          exception ->
+            Logger.warning(
+              "Purge command failed: #{Exception.message(exception)}",
+              discord_operation: "purge",
+              discord_command: "purge",
+              discord_guild_id: context.guild_id,
+              discord_user_id: context.user_id
+            )
+
+            Sentry.capture_exception(exception, stacktrace: __STACKTRACE__)
+
+            {"`[purge]` Something went wrong. Try again in a moment.", "error"}
+        end
+
+      Kingdombot.Sentry.count("discord.purge_command.background", %{outcome: outcome})
+
+      try do
+        edit_result =
+          Kingdombot.Sentry.span(
+            "discord.purge_command.edit_response",
+            Map.put(span_attrs, "discord.outcome", outcome),
+            fn -> edit_response.(application_id, token, content) end
+          )
+
+        case edit_result do
+          :ok ->
+            :ok
+
+          {:ok, _response} ->
+            :ok
+
+          {:error, reason} ->
+            Logger.error("Failed to edit purge interaction response: #{inspect(reason)}")
+
+          other ->
+            Logger.error("Unexpected purge response edit result: #{inspect(other)}")
+        end
+      rescue
+        exception ->
+          Logger.error(
+            "Deferred purge edit raised: #{Exception.message(exception)}",
+            discord_operation: "purge",
+            discord_command: "purge",
+            discord_guild_id: context.guild_id,
+            discord_user_id: context.user_id
+          )
+
+          Sentry.capture_exception(exception, stacktrace: __STACKTRACE__)
+      end
+    end)
+
+    :ok
+  end
+
+  defp purge_result_payload({:ephemeral, content}) when is_binary(content),
+    do: {content, "success"}
+
+  defp purge_result_payload({:message, content}) when is_binary(content),
+    do: {content, "success"}
+
+  defp purge_result_payload(_other),
+    do: {"`[purge]` Something went wrong. Try again.", "success"}
+
+  defp interaction_target(%{"application_id" => application_id, "token" => token})
+       when (is_binary(application_id) or is_integer(application_id)) and is_binary(token) and
+              token != "" do
+    {:ok, application_id, token}
+  end
+
+  defp interaction_target(%Nostrum.Struct.Interaction{
+         application_id: application_id,
+         token: token
+       })
+       when not is_nil(application_id) and is_binary(token) and token != "" do
+    {:ok, application_id, token}
+  end
+
+  defp interaction_target(_interaction), do: :error
 
   defp defer_modal_submit(interaction, opts) do
     application_id = interaction["application_id"]

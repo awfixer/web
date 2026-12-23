@@ -45,6 +45,14 @@ defmodule Kingdombot.TestDiscordApi do
     invoke(:get_channel_messages, [channel_id, limit])
   end
 
+  def get_channel_messages_page(channel_id, limit, before_id) do
+    invoke(:get_channel_messages_page, [channel_id, limit, before_id])
+  end
+
+  def delete_message(channel_id, message_id) do
+    invoke(:delete_message, [channel_id, message_id])
+  end
+
   def ban_member(guild_id, user_id, reason) do
     invoke(:ban_member, [guild_id, user_id, reason])
   end
