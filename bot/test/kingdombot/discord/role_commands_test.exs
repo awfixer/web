@@ -132,6 +132,8 @@ defmodule Kingdombot.Discord.RoleCommandsTest do
           assert group.component.min_values == 0
           assert group.component.required == false
           assert length(group.component.options) <= 25
+          assert group.component.max_values <= length(group.component.options)
+          assert group.component.max_values >= group.component.min_values
           Enum.map(group.component.options, & &1.value)
         end)
 

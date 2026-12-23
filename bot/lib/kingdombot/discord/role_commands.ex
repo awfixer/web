@@ -27,6 +27,8 @@ defmodule Kingdombot.Discord.RoleCommands do
   def create_role_modal do
     permission_components =
       Enum.map(Permissions.groups(), fn group ->
+        options = Permissions.options_for_group(group)
+
         label(
           group.label,
           group.description,
@@ -35,9 +37,10 @@ defmodule Kingdombot.Discord.RoleCommands do
             custom_id: group.custom_id,
             placeholder: "Select presets or permissions",
             min_values: 0,
-            max_values: 25,
+            # Discord rejects max_values larger than the number of options.
+            max_values: length(options),
             required: false,
-            options: Permissions.options_for_group(group)
+            options: options
           }
         )
       end)
