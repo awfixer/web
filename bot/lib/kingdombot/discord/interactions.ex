@@ -91,8 +91,10 @@ defmodule Kingdombot.Discord.Interactions do
     channel_message("This interaction is not implemented yet.", ephemeral: true)
   end
 
-  defp do_handle(%Nostrum.Struct.Interaction{type: @modal_submit}, _opts) do
-    channel_message("This interaction is not implemented yet.", ephemeral: true)
+  defp do_handle(%Nostrum.Struct.Interaction{type: @modal_submit} = interaction, opts) do
+    # Role modals work over the gateway fallback too: handle them synchronously
+    # and answer the interaction with the result.
+    modal_submit_response(RoleCommands.handle_modal_submit(interaction, opts))
   end
 
   defp do_handle(%Nostrum.Struct.Interaction{}, _opts) do

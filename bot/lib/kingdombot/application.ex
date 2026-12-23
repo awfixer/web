@@ -12,7 +12,6 @@ defmodule Kingdombot.Application do
 
     children =
       [
-        KingdombotWeb.Telemetry,
         {Phoenix.PubSub, name: Kingdombot.PubSub},
         Kingdombot.Discord.Triggers,
         Kingdombot.Discord.RoleKeeper,

@@ -271,22 +271,17 @@ defmodule Kingdombot.Accounts do
         # A corrupt file boots with empty state, and the next persist would
         # overwrite it — move the original aside first so the (encrypted)
         # tokens stay recoverable by hand.
-        quarantine_corrupt_file(file)
+        quarantine_or_block(file)
         %{}
     end
   end
 
-  defp quarantine_corrupt_file(file) do
-    case File.rename(file, file <> ".corrupt") do
-      :ok ->
-        Logger.error("Linked accounts file was invalid; moved to #{file}.corrupt")
-
-      {:error, reason} ->
-        Logger.error(
-          "Linked accounts file was invalid and could not be moved aside (#{inspect(reason)}); refusing to persist over it"
-        )
-
-        raise "linked accounts file #{file} is invalid"
+  defp quarantine_or_block(file) do
+    case Kingdombot.Persistence.quarantine_corrupt(file) do
+      :quarantined -> :ok
+      # Fail fast: the file may be unreadable/unwritable and empty state must
+      # not silently replace it.
+      :blocked -> raise "linked accounts file #{file} is invalid"
     end
   end
 
@@ -318,24 +313,16 @@ defmodule Kingdombot.Accounts do
   defp persist(%{file: nil}), do: :ok
 
   defp persist(%{file: file, users: users}) do
-    result =
-      with {:ok, encoded_users} <- encode_users(users),
-           json = Jason.encode!(%{"version" => 1, "users" => encoded_users}),
-           :ok <- File.mkdir_p(Path.dirname(file)),
-           tmp = file <> ".tmp",
-           :ok <- File.write(tmp, json),
-           :ok <- File.chmod(tmp, 0o600),
-           :ok <- File.rename(tmp, file) do
-        :ok
+    with {:ok, encoded_users} <- encode_users(users),
+         json = Jason.encode!(%{"version" => 1, "users" => encoded_users}) do
+      case Kingdombot.Persistence.write(file, json) do
+        :ok ->
+          :ok
+
+        {:error, reason} ->
+          Logger.warning("Could not persist linked accounts to #{file}: #{inspect(reason)}")
+          :ok
       end
-
-    case result do
-      :ok ->
-        :ok
-
-      {:error, reason} ->
-        Logger.warning("Could not persist linked accounts to #{file}: #{inspect(reason)}")
-        :ok
     end
   end
 

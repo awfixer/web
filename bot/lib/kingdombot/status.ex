@@ -26,11 +26,6 @@ defmodule Kingdombot.Status do
     GenServer.cast(__MODULE__, {:discord_ready, info})
   end
 
-  @doc false
-  def set_discord_state(state) when state in [:connecting, :connected, :disconnected] do
-    GenServer.cast(__MODULE__, {:discord_state, state})
-  end
-
   @impl true
   def init(_opts) do
     bot_enabled = Application.get_env(:kingdombot, :start_discord_bot, false)
@@ -76,10 +71,6 @@ defmodule Kingdombot.Status do
       |> Map.put(:guilds, Map.get(info, :guilds, 0))
 
     {:noreply, %{state | discord: discord}}
-  end
-
-  def handle_cast({:discord_state, new_state}, state) do
-    {:noreply, %{state | discord: Map.put(state.discord, :state, new_state)}}
   end
 
   defp bot_enabled?, do: Application.get_env(:kingdombot, :start_discord_bot, false)

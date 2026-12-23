@@ -75,7 +75,7 @@ config :sentry,
     # Phoenix/Bandit/Plug request logs are noisy; errors from Bandit still
     # flow through capture_excluded_domains so unhandled HTTP exceptions are
     # reported as Sentry error events.
-    excluded_domains: [:sentry, :bandit, :cowboy, :phoenix, :plug, :telemetry_poller],
+    excluded_domains: [:sentry, :bandit, :cowboy, :phoenix, :plug],
     metadata: [
       :request_id,
       :discord_source,

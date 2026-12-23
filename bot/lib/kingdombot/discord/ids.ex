@@ -15,14 +15,6 @@ defmodule Kingdombot.Discord.Ids do
 
   def parse(_value), do: :error
 
-  @spec parse!(term()) :: integer()
-  def parse!(value) do
-    case parse(value) do
-      {:ok, integer} -> integer
-      :error -> raise ArgumentError, "invalid Discord ID: #{inspect(value)}"
-    end
-  end
-
   @spec parse_list(term()) :: [integer()]
   def parse_list(values) when is_list(values) do
     Enum.flat_map(values, fn value ->

@@ -460,10 +460,6 @@ defmodule Kingdombot.Discord.Permissions do
   @spec get_preset(String.t()) :: map() | nil
   def get_preset(key), do: Map.get(@presets_by_key, key)
 
-  @doc "Returns the option value used for a permission key."
-  @spec permission_value(String.t()) :: String.t()
-  def permission_value(key), do: key
-
   @doc "Returns the permission integer for a permission key or preset value."
   @spec value_to_bit(String.t()) :: non_neg_integer()
   def value_to_bit(value) do

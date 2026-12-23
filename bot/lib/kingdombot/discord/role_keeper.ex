@@ -183,22 +183,16 @@ defmodule Kingdombot.Discord.RoleKeeper do
       _ ->
         # A corrupt file boots with empty state, and the next persist would
         # overwrite it — move the original aside first.
-        quarantine_corrupt_file(file)
+        quarantine_or_block(file)
         MapSet.new()
     end
   end
 
-  defp quarantine_corrupt_file(file) do
-    case File.rename(file, file <> ".corrupt") do
-      :ok ->
-        Logger.error("Sticky roles file was invalid; moved to #{file}.corrupt")
-
-      {:error, reason} ->
-        Logger.error(
-          "Sticky roles file was invalid and could not be moved aside (#{inspect(reason)}); refusing to persist over it"
-        )
-
-        raise "sticky roles file #{file} is invalid"
+  defp quarantine_or_block(file) do
+    case Kingdombot.Persistence.quarantine_corrupt(file) do
+      :quarantined -> :ok
+      # Fail fast: empty state must not silently replace an unreadable file.
+      :blocked -> raise "sticky roles file #{file} is invalid"
     end
   end
 
@@ -219,17 +213,8 @@ defmodule Kingdombot.Discord.RoleKeeper do
     }
 
     json = Jason.encode!(payload)
-    directory = Path.dirname(file)
 
-    result =
-      with :ok <- File.mkdir_p(directory),
-           :ok <- File.write(file <> ".tmp", json),
-           :ok <- File.chmod(file <> ".tmp", 0o600),
-           :ok <- File.rename(file <> ".tmp", file) do
-        :ok
-      end
-
-    case result do
+    case Kingdombot.Persistence.write(file, json) do
       :ok ->
         :ok
 

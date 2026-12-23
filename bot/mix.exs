@@ -46,8 +46,6 @@ defmodule Kingdombot.MixProject do
       {:phoenix, "~> 1.8.19"},
       {:phoenix_html, "~> 4.1"},
       {:phoenix_live_view, "~> 1.2.0"},
-      {:telemetry_metrics, "~> 1.0"},
-      {:telemetry_poller, "~> 1.0"},
       {:jason, "~> 1.2"},
       {:bandit, "~> 1.5"},
       # Sentry error, log, metric, and OpenTelemetry tracing SDK.
