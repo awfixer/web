@@ -102,6 +102,7 @@ lib/kingdombot/
     signature.ex           Ed25519 verification for HTTP interactions
     triggers.ex            loads/matches priv/discord/responses.json trigger phrases
     auto_responder.ex      eligibility + channel/guild filters for message auto-replies
+    spam_trap.ex           spam-trap notice + ban-on-message handler for channel 1585197925989097623
     owner.ex               server-owner-only interaction access check
     permissions.ex         all 52 Discord role permissions + common presets
     role_commands.ex       /create-role and /manage-role modals + handlers
@@ -208,6 +209,16 @@ Behavior:
 
 The gateway requests `:message_content` (a privileged intent), so **Message
 Content Intent** must stay enabled in the Discord Developer Portal.
+
+### Spam trap channel
+
+Channel `1585197925989097623` is a hard-coded spam trap
+(`Kingdombot.Discord.SpamTrap`). On gateway READY the bot makes sure its
+Components V2 warning notice is posted there; it checks recent channel history
+first so restarts and gateway failover do not duplicate the notice. Any
+non-bot, non-webhook message sent in the channel bans the author immediately
+with no appeal path, and the channel is excluded from automatic replies. The
+bot needs `BAN_MEMBERS` in the guild.
 
 ### Bot presence
 

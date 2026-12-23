@@ -292,6 +292,13 @@ reference).
   (privileged; enabled in the Developer Portal). Optional
   `DISCORD_TRIGGER_CHANNEL_ID`/`DISCORD_TRIGGER_CHANNEL_IDS` limits replies to
   specific channels; bots, webhooks, DMs, and other guilds are ignored.
+- Spam trap: channel `1585197925989097623` is hard-coded in
+  `Kingdombot.Discord.SpamTrap`. On READY (and startup catch-up) the bot ensures
+  its Components V2 warning notice is posted there (checked against recent
+  channel history so restarts/failover do not duplicate it). Any non-bot,
+  non-webhook `MESSAGE_CREATE` in that channel bans the author (no appeal), and
+  the channel is excluded from auto-replies. Banning requires the bot's
+  `BAN_MEMBERS` permission.
 - Presence: `Kingdombot.Discord.Presence` sends a modern gateway presence update
   (opcode 3, `activities` array) on READY/RESUMED for DND "Watching You".
 - Music commands: `/track`, `/album`, `/artist` (`TrackCommands`) call

@@ -28,6 +28,7 @@ defmodule Kingdombot.Discord.Consumer do
   alias Kingdombot.Discord.Presence
   alias Kingdombot.Discord.RoleEnforcer
   alias Kingdombot.Discord.RoleKeeper
+  alias Kingdombot.Discord.SpamTrap
   alias Kingdombot.Status
 
   def start_link(opts) do
@@ -55,6 +56,7 @@ defmodule Kingdombot.Discord.Consumer do
         Task.start(fn ->
           register_commands()
           reconcile_sticky_roles()
+          SpamTrap.ensure_notice(bot_user_id: user.id)
         end)
     end
 
@@ -107,6 +109,7 @@ defmodule Kingdombot.Discord.Consumer do
         Presence.set_default()
         register_commands()
         reconcile_sticky_roles()
+        SpamTrap.ensure_notice(bot_user_id: ready.user.id)
         :ok
       end
     )
@@ -134,25 +137,10 @@ defmodule Kingdombot.Discord.Consumer do
   end
 
   defp do_handle_event({:MESSAGE_CREATE, message, _ws_state}) do
-    case AutoResponder.handle_message(message) do
-      {:reply, channel_id, content} ->
-        case observed_gateway_call("message_create", %{"discord.channel_id" => channel_id}, fn ->
-               Nostrum.Api.Message.create(channel_id, content)
-             end) do
-          {:ok, _message} ->
-            Kingdombot.Sentry.count("discord.auto_responses", %{outcome: "sent"})
-            :ok
-
-          error ->
-            Kingdombot.Sentry.count("discord.auto_responses", %{outcome: "failed"})
-
-            Logger.error(
-              "Failed to send auto-response in channel #{channel_id}: #{inspect(error)}"
-            )
-        end
-
-      :ignore ->
-        :ok
+    if SpamTrap.trap_channel?(message.channel_id) do
+      handle_spam_trap_message(message)
+    else
+      handle_auto_response(message)
     end
   end
 
@@ -182,6 +170,37 @@ defmodule Kingdombot.Discord.Consumer do
   end
 
   defp do_handle_event(_event), do: :ok
+
+  defp handle_spam_trap_message(message) do
+    case SpamTrap.handle_message(message) do
+      {:banned, _user_id} -> :ok
+      {:error, _reason} -> :ok
+      :ignore -> :ok
+    end
+  end
+
+  defp handle_auto_response(message) do
+    case AutoResponder.handle_message(message) do
+      {:reply, channel_id, content} ->
+        case observed_gateway_call("message_create", %{"discord.channel_id" => channel_id}, fn ->
+               Nostrum.Api.Message.create(channel_id, content)
+             end) do
+          {:ok, _message} ->
+            Kingdombot.Sentry.count("discord.auto_responses", %{outcome: "sent"})
+            :ok
+
+          error ->
+            Kingdombot.Sentry.count("discord.auto_responses", %{outcome: "failed"})
+
+            Logger.error(
+              "Failed to send auto-response in channel #{channel_id}: #{inspect(error)}"
+            )
+        end
+
+      :ignore ->
+        :ok
+    end
+  end
 
   defp handle_role_deleted(guild_id, role_id) do
     Kingdombot.Sentry.add_breadcrumb(

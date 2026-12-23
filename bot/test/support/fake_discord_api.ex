@@ -37,6 +37,18 @@ defmodule Kingdombot.TestDiscordApi do
     invoke(:get_user, [user_id])
   end
 
+  def create_message(channel_id, options) do
+    invoke(:create_message, [channel_id, options])
+  end
+
+  def get_channel_messages(channel_id, limit) do
+    invoke(:get_channel_messages, [channel_id, limit])
+  end
+
+  def ban_member(guild_id, user_id, reason) do
+    invoke(:ban_member, [guild_id, user_id, reason])
+  end
+
   def add_member_role(guild_id, user_id, role_id, reason) do
     invoke(:add_member_role, [guild_id, user_id, role_id, reason])
   end

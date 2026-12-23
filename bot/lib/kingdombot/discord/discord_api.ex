@@ -50,6 +50,38 @@ defmodule Kingdombot.Discord.DiscordApi do
     end)
   end
 
+  @doc "Creates a message in a channel (supports Components V2 payloads)."
+  @spec create_message(integer(), map()) ::
+          {:ok, Nostrum.Struct.Message.t()} | {:error, term()}
+  def create_message(channel_id, options) when is_integer(channel_id) and is_map(options) do
+    traced_api("create_message", %{channel_id: channel_id}, fn ->
+      Api.Message.create(channel_id, options)
+    end)
+  end
+
+  @doc "Fetches recent messages from a channel."
+  @spec get_channel_messages(integer(), pos_integer()) ::
+          {:ok, [Nostrum.Struct.Message.t()]} | {:error, term()}
+  def get_channel_messages(channel_id, limit \\ 100)
+      when is_integer(channel_id) and is_integer(limit) and limit > 0 do
+    traced_api("get_channel_messages", %{channel_id: channel_id}, fn ->
+      Api.Channel.messages(channel_id, limit)
+    end)
+  end
+
+  @doc "Bans a user from a guild."
+  @spec ban_member(integer(), integer(), String.t() | nil) :: :ok | {:error, term()}
+  def ban_member(guild_id, user_id, reason \\ nil)
+      when is_integer(guild_id) and is_integer(user_id) do
+    traced_api("ban_member", %{guild_id: guild_id, user_id: user_id}, fn ->
+      case Api.Guild.ban_member(guild_id, user_id, 0, reason) do
+        {:ok} -> :ok
+        {:ok, _body} -> :ok
+        {:error, _reason} = error -> error
+      end
+    end)
+  end
+
   @spec add_member_role(integer(), integer(), integer(), String.t() | nil) ::
           :ok | {:error, term()}
   def add_member_role(guild_id, user_id, role_id, reason \\ nil) do
