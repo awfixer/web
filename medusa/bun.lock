@@ -7,7 +7,7 @@
       "dependencies": {
         "@codee-sh/medusa-plugin-automations": "file:./plugins/medusa-plugin-automations",
         "@codee-sh/medusa-plugin-notification-emails": "file:./plugins/medusa-plugin-notification-emails",
-        "@medusajs/admin-sdk": "2.25.0",
+        "@medusajs/admin-sdk": "2.25.3",
         "@medusajs/admin-shared": "2.25.0",
         "@medusajs/caching": "2.25.0",
         "@medusajs/cli": "2.25.0",
@@ -496,7 +496,7 @@
 
     "@medusajs/admin-bundler": ["@medusajs/admin-bundler@2.25.0", "", { "dependencies": { "@medusajs/admin-shared": "2.25.0", "@medusajs/admin-vite-plugin": "2.25.0", "@medusajs/dashboard": "2.25.0", "@medusajs/ui-preset": "2.25.0", "@tailwindcss/vite": "^4.3.5", "@vitejs/plugin-react": "^6.3.0", "compression": "^1.8.2", "express": "^5.3.0", "get-port": "^7.2.0", "glob": "14.0.6", "outdent": "^0.8.0", "tailwindcss": "^4.3.5", "vite": "^8.3.8" } }, "sha512-7g3YbxC8Fu66nx/z/+TRBIDuW2mK/T7kRm9u6NJ61c9/t8tnDemAHNwm1hhHIAPm8i6g0ZlyU5U+G0og1QSbYQ=="],
 
-    "@medusajs/admin-sdk": ["@medusajs/admin-sdk@2.25.0", "", { "dependencies": { "@medusajs/admin-shared": "2.25.0", "zod": "4.6.7" } }, "sha512-K4MopQFlf9WBEvoqhmye97Kr/w2jI5EuTFib9NpI42CoV2I+uAKynHVRafMncsmdhL/adTeFACqLbhYvLGoanQ=="],
+    "@medusajs/admin-sdk": ["@medusajs/admin-sdk@2.25.3", "", { "dependencies": { "@medusajs/admin-shared": "2.25.3", "zod": "4.6.7" } }, "sha512-pky/gwr63+OOkIyKXhuaBLVo2Dh7gjzUGv9FMzYTn90I4+o8nQ/eO0zuAxsAObl6Ay6Jckf1LsDuWaN9svCwVg=="],
 
     "@medusajs/admin-shared": ["@medusajs/admin-shared@2.25.0", "", {}, "sha512-eIbWsQOf3WxfFAcv9DVAnWXUZ2RVjc/yLInLS4SLARIk6/oJ3Y8g2JFKY5Xhe/H7qn4tU95y41ZS2TP1uopIdg=="],
 
@@ -2840,7 +2840,11 @@
 
     "@changesets/write/prettier": ["prettier@2.8.8", "", { "bin": { "prettier": "bin-prettier.js" } }, "sha512-tdN8qQGvNjw4CHbY+XXk0JgCXn9QiF21a55rBe5LJAU+kDyC4WQn4+awm2Xfk2lQMk5fKup9XgzTZtGkjBdP9Q=="],
 
+    "@codee-sh/medusa-plugin-automations/@medusajs/admin-sdk": ["@medusajs/admin-sdk@2.25.0", "", { "dependencies": { "@medusajs/admin-shared": "2.25.0", "zod": "4.6.7" } }, "sha512-K4MopQFlf9WBEvoqhmye97Kr/w2jI5EuTFib9NpI42CoV2I+uAKynHVRafMncsmdhL/adTeFACqLbhYvLGoanQ=="],
+
     "@codee-sh/medusa-plugin-automations/@types/node": ["@types/node@20.19.43", "", { "dependencies": { "undici-types": "~6.21.0" } }, "sha512-6oYBAi5ikg4Pl+kGsoYtawUMBT2zZMCvPNF7pVLnHZfd1zf38DRiWn/gT01RYCdUqkv7Fhr+C9ot4/tb+2sVvA=="],
+
+    "@codee-sh/medusa-plugin-notification-emails/@medusajs/admin-sdk": ["@medusajs/admin-sdk@2.25.0", "", { "dependencies": { "@medusajs/admin-shared": "2.25.0", "zod": "4.6.7" } }, "sha512-K4MopQFlf9WBEvoqhmye97Kr/w2jI5EuTFib9NpI42CoV2I+uAKynHVRafMncsmdhL/adTeFACqLbhYvLGoanQ=="],
 
     "@codee-sh/medusa-plugin-notification-emails/@types/node": ["@types/node@20.19.43", "", { "dependencies": { "undici-types": "~6.21.0" } }, "sha512-6oYBAi5ikg4Pl+kGsoYtawUMBT2zZMCvPNF7pVLnHZfd1zf38DRiWn/gT01RYCdUqkv7Fhr+C9ot4/tb+2sVvA=="],
 
@@ -2889,6 +2893,8 @@
     "@medusajs/admin-bundler/glob": ["glob@14.0.6", "", { "dependencies": { "minimatch": "^11.0.5", "minipass": "^7.1.3", "path-scurry": "^3.0.0" } }, "sha512-OwXjVP2svY5EyLY75Vek96C8qK43gqrt4xsZ+qSILdnaEiJPXkd62mcfUSNx/TQErQRdu5uM5kF67sfONragKw=="],
 
     "@medusajs/admin-bundler/tailwindcss": ["tailwindcss@4.3.5", "", {}, "sha512-FcQk9BuffmEHJP2G0XmB2SplU1aLTI7j07Kunk+U74Ny+XiWOtzXz9aujFZ/avntw1e2cOv/3PkgzflQ7gX2vQ=="],
+
+    "@medusajs/admin-sdk/@medusajs/admin-shared": ["@medusajs/admin-shared@2.25.3", "", {}, "sha512-hAxM/K0VosX230pLWVcPAvr6M/tc0ALdokGEAjlc2PPYPmpbuLKhfsD6/JU9CcuaOPKwlCIsnBBWxZNKfd2msw=="],
 
     "@medusajs/admin-vite-plugin/@babel/parser": ["@babel/parser@8.0.10", "", { "dependencies": { "@babel/types": "^8.0.10" }, "bin": "./bin/babel-parser.js" }, "sha512-h+ah2Kg0ne1Vii892dShj9gky9I5jPzkd8x4s/3xgN/P2bMWmHS3qq59tum3mCVjCBXI8uqfYyYtrfp1Mz6+1w=="],
 
@@ -3163,6 +3169,8 @@
     "@react-email/preview-server/tailwind-merge": ["tailwind-merge@3.2.0", "", {}, "sha512-FQT/OVqCD+7edmmJpsgCsY820RTD5AkBryuG5IUqR5YQZSdj5xlH5nLgH7YPths7WsLPSpSBNneJdM8aS8aeFA=="],
 
     "@react-email/preview-server/zod": ["zod@3.24.3", "", {}, "sha512-HhY1oqzWCQWuUqvBFnsyrtZRhyPeR7SUGv+C4+MsisMuVfSPx8HpwWqH8tRahSlt6M3PiFAcoeFhZAqIXTxoSg=="],
+
+    "@reorderjs/reorder/@medusajs/admin-sdk": ["@medusajs/admin-sdk@2.25.0", "", { "dependencies": { "@medusajs/admin-shared": "2.25.0", "zod": "4.6.7" } }, "sha512-K4MopQFlf9WBEvoqhmye97Kr/w2jI5EuTFib9NpI42CoV2I+uAKynHVRafMncsmdhL/adTeFACqLbhYvLGoanQ=="],
 
     "@reorderjs/reorder/@types/node": ["@types/node@20.19.43", "", { "dependencies": { "undici-types": "~6.21.0" } }, "sha512-6oYBAi5ikg4Pl+kGsoYtawUMBT2zZMCvPNF7pVLnHZfd1zf38DRiWn/gT01RYCdUqkv7Fhr+C9ot4/tb+2sVvA=="],
 
