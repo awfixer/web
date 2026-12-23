@@ -36,7 +36,7 @@ export async function POST(
     entity: "order",
     fields: ["id"],
     filters: { customer_id: customerIds, is_draft_order: false },
-    pagination: { take: 200 },
+    pagination: { take: 200, order: { created_at: "DESC" } },
   });
   const orderIds = ((orders as Array<{ id: string }> | undefined) ?? []).map(
     (order) => order.id,

@@ -268,8 +268,25 @@ defmodule Kingdombot.Accounts do
       end)
     else
       _ ->
-        Logger.warning("Ignoring invalid linked accounts file #{file}")
+        # A corrupt file boots with empty state, and the next persist would
+        # overwrite it — move the original aside first so the (encrypted)
+        # tokens stay recoverable by hand.
+        quarantine_corrupt_file(file)
         %{}
+    end
+  end
+
+  defp quarantine_corrupt_file(file) do
+    case File.rename(file, file <> ".corrupt") do
+      :ok ->
+        Logger.error("Linked accounts file was invalid; moved to #{file}.corrupt")
+
+      {:error, reason} ->
+        Logger.error(
+          "Linked accounts file was invalid and could not be moved aside (#{inspect(reason)}); refusing to persist over it"
+        )
+
+        raise "linked accounts file #{file} is invalid"
     end
   end
 

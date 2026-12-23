@@ -31,7 +31,13 @@ defmodule Kingdombot.Discord.Presence do
           "discord.presence.update",
           %{"discord.shard_count" => length(pids)},
           fn ->
-            Enum.each(pids, &:gen_statem.cast(&1, {:status_update, payload}))
+            Enum.each(pids, fn pid ->
+              # Only the :connected session state accepts casts; a cast into
+              # a reconnecting session raises function_clause and kills it.
+              if connected_session?(pid) do
+                :gen_statem.cast(pid, {:status_update, payload})
+              end
+            end)
           end
         )
 
@@ -39,6 +45,15 @@ defmodule Kingdombot.Discord.Presence do
     end
 
     :ok
+  end
+
+  defp connected_session?(pid) do
+    state = :sys.get_state(pid)
+    state.state == :connected
+  rescue
+    _ -> false
+  catch
+    _, _ -> false
   end
 
   @doc false

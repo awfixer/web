@@ -11,12 +11,26 @@ defmodule Kingdombot.Discord.Owner do
 
   @default_owner_id "940285292944961537"
 
+  @doc "Returns the built-in owner id (local dev only; production sets DISCORD_OWNER_ID)."
+  @spec default_owner_id() :: String.t()
+  def default_owner_id, do: @default_owner_id
+
   @doc "Returns the configured owner user ID as an integer, or `nil` if invalid."
   @spec owner_id() :: integer() | nil
   def owner_id do
-    case Ids.parse(Application.get_env(:kingdombot, :discord_owner_id, @default_owner_id)) do
+    case Ids.parse(owner_id_config()) do
       {:ok, id} -> id
       :error -> nil
+    end
+  end
+
+  # The hardcoded default covers local dev only: production (runtime.exs)
+  # raises at boot when DISCORD_OWNER_ID is missing, so this fallback can
+  # never silently enable role administration there.
+  defp owner_id_config do
+    case Application.get_env(:kingdombot, :discord_owner_id) do
+      value when is_binary(value) and value != "" -> value
+      _other -> @default_owner_id
     end
   end
 

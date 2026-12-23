@@ -8,6 +8,16 @@ export default async function deleteAllProducts({
   container: MedusaContainer;
 }) {
   const logger = container.resolve(ContainerRegistrationKeys.LOGGER);
+
+  // Destructive by design (clears every product and cascades to the Sanity
+  // mirror via product.deleted), so it only runs on purpose.
+  if (process.env.DELETE_ALL_PRODUCTS_CONFIRM !== "yes") {
+    logger.error(
+      "delete-all-products: refusing to run. Set DELETE_ALL_PRODUCTS_CONFIRM=yes to delete every product.",
+    );
+    return;
+  }
+
   const query = container.resolve(ContainerRegistrationKeys.QUERY);
 
   const ids: string[] = [];

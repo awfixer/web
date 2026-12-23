@@ -4,6 +4,7 @@ import {
   MedusaError,
   Modules,
 } from "@medusajs/framework/utils";
+import * as Sentry from "@sentry/node";
 
 import type {
   AccountCustomerRow,
@@ -144,15 +145,40 @@ export async function ensureAccountHolder(
     },
   });
 
+  // Two concurrent setup calls can both pass the linkedAccountHolder check;
+  // Medusa dedupes the Stripe customer, but both then try to create the
+  // link. The loser re-reads the winner's holder instead of failing the
+  // user's double-click.
   const link = container.resolve(ContainerRegistrationKeys.LINK);
-  await link.create([
-    {
-      [Modules.CUSTOMER]: { customer_id: customer.id },
-      [Modules.PAYMENT]: { account_holder_id: accountHolder.id },
-    },
-  ]);
+  try {
+    await link.create([
+      {
+        [Modules.CUSTOMER]: { customer_id: customer.id },
+        [Modules.PAYMENT]: { account_holder_id: accountHolder.id },
+      },
+    ]);
+  } catch (error) {
+    const refreshed = await reloadAccountHolder(container, customer);
+    if (!refreshed) throw error;
+    return { customer, accountHolder: refreshed };
+  }
 
   return { customer, accountHolder: accountHolder as AccountHolderRow };
+}
+
+/** Re-reads the customer with its payment account_holder link. */
+async function reloadAccountHolder(
+  container: MedusaContainer,
+  customer: AccountCustomerRow,
+): Promise<AccountHolderRow | null> {
+  const query = container.resolve(ContainerRegistrationKeys.QUERY);
+  const { data } = await query.graph({
+    entity: "customer",
+    fields: ["id", "account_holders.*"],
+    filters: { id: customer.id },
+  });
+  const reloaded = (data as AccountCustomerRow[] | undefined)?.[0];
+  return reloaded ? linkedAccountHolder(reloaded) : null;
 }
 
 async function fetchStripeDefaultPaymentMethod(
@@ -168,7 +194,15 @@ async function fetchStripeDefaultPaymentMethod(
         signal: AbortSignal.timeout(8_000),
       },
     );
-    if (!response.ok) return null;
+    if (!response.ok) {
+      // A lookup failure must not masquerade as "no default": methods would
+      // all render is_default=false with no signal about why.
+      const detail = await response.text().catch(() => "");
+      throw new MedusaError(
+        MedusaError.Types.UNEXPECTED_STATE,
+        `Stripe customer lookup failed (${response.status}): ${detail.slice(0, 300)}`,
+      );
+    }
     const payload = (await response.json()) as {
       invoice_settings?: {
         default_payment_method?: string | { id?: string } | null;
@@ -177,8 +211,12 @@ async function fetchStripeDefaultPaymentMethod(
     const value = payload.invoice_settings?.default_payment_method;
     if (typeof value === "string") return value;
     return typeof value?.id === "string" ? value.id : null;
-  } catch {
-    return null;
+  } catch (error) {
+    if (error instanceof MedusaError) throw error;
+    throw new MedusaError(
+      MedusaError.Types.UNEXPECTED_STATE,
+      `Stripe customer lookup failed: ${error instanceof Error ? error.message : String(error)}`,
+    );
   }
 }
 
@@ -208,9 +246,10 @@ export async function setStripeDefaultPaymentMethod(
     },
   );
   if (!response.ok) {
+    const detail = await response.text().catch(() => "");
     throw new MedusaError(
       MedusaError.Types.UNEXPECTED_STATE,
-      "Stripe could not update the default payment method.",
+      `Stripe could not update the default payment method (${response.status}): ${detail.slice(0, 300)}`,
     );
   }
 }
@@ -232,9 +271,18 @@ export async function listPaymentMethodsPayload(
     provider_id: PAYMENT_PROVIDER_ID,
     context: holderContext(holder),
   });
-  const defaultId = await fetchStripeDefaultPaymentMethod(
-    stripeCustomerId(holder),
-  );
+  // A Stripe hiccup must not blank the whole list; the failure is captured
+  // and the list renders with no default marked (writes still fail loudly).
+  let defaultId: string | null = null;
+  try {
+    defaultId = await fetchStripeDefaultPaymentMethod(
+      stripeCustomerId(holder),
+    );
+  } catch (error) {
+    Sentry.captureException(error, {
+      tags: { area: "account-payments", operation: "defaultMethodLookup" },
+    });
+  }
 
   return (methods ?? []).map(
     (method: {

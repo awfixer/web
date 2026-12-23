@@ -3,11 +3,13 @@ defmodule KingdombotWeb.DiscordInteractionsControllerTest do
 
   alias Kingdombot.TestDiscord
 
-  @timestamp "1700000000"
+  # Real Discord sends the current time; the stale-timestamp test forces an
+  # old value explicitly.
+  defp fresh_timestamp, do: System.system_time(:second) |> to_string()
 
   defp signed_post(conn, payload, opts \\ []) do
     body = opts[:body] || Jason.encode!(payload)
-    {timestamp, signature} = TestDiscord.sign(body, opts[:timestamp] || @timestamp)
+    {timestamp, signature} = TestDiscord.sign(body, opts[:timestamp] || fresh_timestamp())
     signature = opts[:signature] || signature
 
     conn
@@ -47,7 +49,7 @@ defmodule KingdombotWeb.DiscordInteractionsControllerTest do
   test "returns 401 when the signed body is tampered with", %{conn: conn} do
     original = Jason.encode!(%{type: 1})
     tampered = Jason.encode!(%{type: 2, data: %{name: "ping"}})
-    {timestamp, signature} = TestDiscord.sign(original, @timestamp)
+    {timestamp, signature} = TestDiscord.sign(original, fresh_timestamp())
 
     conn =
       conn
@@ -65,9 +67,16 @@ defmodule KingdombotWeb.DiscordInteractionsControllerTest do
     assert json_response(conn, 401) == %{"error" => "Invalid request signature."}
   end
 
+  test "returns 401 for a stale signed timestamp", %{conn: conn} do
+    stale = (System.system_time(:second) - 3600) |> to_string()
+    conn = signed_post(conn, %{type: 1}, timestamp: stale)
+
+    assert json_response(conn, 401) == %{"error" => "Stale request timestamp."}
+  end
+
   test "returns 400 for invalid JSON with a valid signature", %{conn: conn} do
     body = "not json"
-    {timestamp, signature} = TestDiscord.sign(body, @timestamp)
+    {timestamp, signature} = TestDiscord.sign(body, fresh_timestamp())
 
     conn =
       conn

@@ -26,7 +26,9 @@ config :kingdombot,
   start_discord_bot: false,
   discord_public_key: nil,
   discord_guild_id: nil,
-  discord_owner_id: "940285292944961537",
+  # discord_owner_id is unset here on purpose: the Owner module's default
+  # covers local dev only, and production must set DISCORD_OWNER_ID
+  # explicitly (runtime.exs raises when it is missing).
   discord_api: Kingdombot.Discord.DiscordApi,
   sticky_roles_file: nil,
   accounts_file: nil,

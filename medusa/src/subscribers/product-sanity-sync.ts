@@ -1,5 +1,6 @@
 import type { SubscriberArgs, SubscriberConfig } from "@medusajs/framework";
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils";
+import * as Sentry from "@sentry/node";
 
 import {
   deleteProductFromSanity,
@@ -28,6 +29,13 @@ export default async function productSanitySyncHandler({
         error instanceof Error ? error.message : String(error)
       }`,
     );
+    // With no retry on the event, a brief Sanity outage leaves the mirror
+    // stale until the next product event or manual backfill — at least make
+    // it visible.
+    Sentry.captureException(error, {
+      tags: { area: "medusa-subscriber", operation: "product-sanity-sync" },
+      extra: { product_id: productId, event: event.name },
+    });
   }
 }
 

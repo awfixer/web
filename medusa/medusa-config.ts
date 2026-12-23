@@ -102,6 +102,9 @@ const stripeApiKey =
   process.env.STRIPE_API_KEY || process.env.STRIPE_SECRET_KEY
 // Account-level Default configuration: card/wallets + Klarna/Affirm/Amazon Pay
 // + Stripe Stablecoins & Crypto (enabled on this PMC).
+// Environment-specific: on any other Stripe account set
+// STRIPE_PAYMENT_METHOD_CONFIGURATION (see .env.template) — this fallback id
+// only exists on this deployment's Stripe account.
 const stripePaymentMethodConfiguration =
   process.env.STRIPE_PAYMENT_METHOD_CONFIGURATION ||
   'pmc_1TygbAIWyzmMy2KjCuFyh6H0'

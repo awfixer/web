@@ -17,6 +17,13 @@ const originalErrorHandler = errorHandler();
 export default defineMiddlewares({
   routes: [
     ...storeAccountMiddlewares,
+    // The account middleware signs over the exact request bytes, so keep the
+    // raw body (req.rawBody) for /store/account/* POSTs.
+    {
+      matcher: "/store/account*",
+      methods: ["POST"],
+      config: { preserveRawBody: true },
+    },
     {
       method: ["POST"],
       matcher: "/store/search",
@@ -29,21 +36,27 @@ export default defineMiddlewares({
       ],
     },
   ],
-  // Report every HTTP error that reaches Medusa's error handler to Sentry,
-  // then run Medusa's default handler so responses stay unchanged.
+  // Report only real server faults to Sentry: MedusaError 4xx from user
+  // input (INVALID_DATA, UNAUTHORIZED, NOT_FOUND...) is steady-state noise.
   errorHandler: (
     error: unknown,
     req: MedusaRequest,
     res: MedusaResponse,
     next: MedusaNextFunction,
   ) => {
-    Sentry.captureException(error, {
-      tags: { area: "medusa-http" },
-      extra: {
-        method: req.method,
-        path: req.path,
-      },
-    });
+    const type = (error as { type?: unknown } | null)?.type;
+    const isClientFault =
+      typeof type === "string" &&
+      ["INVALID_DATA", "UNAUTHORIZED", "FORBIDDEN", "NOT_FOUND", "CONFLICT"].includes(type);
+    if (!isClientFault) {
+      Sentry.captureException(error, {
+        tags: { area: "medusa-http" },
+        extra: {
+          method: req.method,
+          path: req.path,
+        },
+      });
+    }
     originalErrorHandler(error, req, res, next);
   },
 });

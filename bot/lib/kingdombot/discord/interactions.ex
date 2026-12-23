@@ -242,43 +242,57 @@ defmodule Kingdombot.Discord.Interactions do
         outcome: outcome
       })
 
-      edit_result =
-        Kingdombot.Sentry.span(
-          "discord.modal_submit.edit_response",
-          Map.put(span_attrs, "discord.outcome", outcome),
-          fn ->
-            result = edit_response.(application_id, token, content)
-            edit_outcome = edit_response_outcome(result)
+      try do
+        edit_result =
+          Kingdombot.Sentry.span(
+            "discord.modal_submit.edit_response",
+            Map.put(span_attrs, "discord.outcome", outcome),
+            fn ->
+              result = edit_response.(application_id, token, content)
+              edit_outcome = edit_response_outcome(result)
 
-            OpenTelemetry.Tracer.set_attribute("discord.outcome", edit_outcome)
+              OpenTelemetry.Tracer.set_attribute("discord.outcome", edit_outcome)
 
-            if edit_outcome == "error" do
-              OpenTelemetry.Tracer.set_status(OpenTelemetry.status(:error, inspect(result)))
+              if edit_outcome == "error" do
+                OpenTelemetry.Tracer.set_status(OpenTelemetry.status(:error, inspect(result)))
+              end
+
+              result
             end
+          )
 
-            result
-          end
-        )
+        edit_outcome = edit_response_outcome(edit_result)
 
-      edit_outcome = edit_response_outcome(edit_result)
+        Kingdombot.Sentry.count("discord.modal_submit.edit_response", %{
+          command: context.command,
+          outcome: edit_outcome
+        })
 
-      Kingdombot.Sentry.count("discord.modal_submit.edit_response", %{
-        command: context.command,
-        outcome: edit_outcome
-      })
+        case edit_result do
+          :ok ->
+            :ok
 
-      case edit_result do
-        :ok ->
-          :ok
+          {:ok, _response} ->
+            :ok
 
-        {:ok, _response} ->
-          :ok
+          {:error, reason} ->
+            Logger.error("Failed to edit deferred interaction response: #{inspect(reason)}")
 
-        {:error, reason} ->
-          Logger.error("Failed to edit deferred interaction response: #{inspect(reason)}")
+          other ->
+            Logger.error("Unexpected response editing interaction: #{inspect(other)}")
+        end
+      rescue
+        # A raised edit (Nostrum crash, bad payload) would otherwise kill the
+        # deferred task and leave the user on "thinking" forever.
+        exception ->
+          Logger.error(
+            "Deferred modal edit raised: #{Exception.message(exception)}",
+            discord_operation: "modal_submit",
+            discord_guild_id: context.guild_id,
+            discord_user_id: context.user_id
+          )
 
-        other ->
-          Logger.error("Unexpected response editing interaction: #{inspect(other)}")
+          Sentry.capture_exception(exception, stacktrace: __STACKTRACE__)
       end
     end)
 

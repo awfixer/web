@@ -20,8 +20,10 @@ defmodule Kingdombot.Discord.RoleCommandsTest do
     start_supervised!(spec)
 
     owner_id =
-      :kingdombot
-      |> Application.get_env(:discord_owner_id)
+      case Application.get_env(:kingdombot, :discord_owner_id) do
+        value when is_binary(value) and value != "" -> value
+        _other -> Kingdombot.Discord.Owner.default_owner_id()
+      end
       |> String.to_integer()
 
     %{keeper: keeper, owner_id: owner_id, opts: [api: TestDiscordApi, keeper: keeper]}

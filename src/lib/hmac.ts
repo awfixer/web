@@ -30,3 +30,7 @@ export async function hmacSha256Hex(
   );
   return bytesToHex(signature);
 }
+
+export async function sha256Hex(message: string): Promise<string> {
+  return bytesToHex(await crypto.subtle.digest("SHA-256", encoder.encode(message)));
+}

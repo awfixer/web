@@ -1,4 +1,4 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import {
   MedusaNextFunction,
   MedusaRequest,
@@ -29,7 +29,10 @@ function verifyAccountSignature(
     typeof accountId !== "string" ||
     !accountId ||
     typeof email !== "string" ||
-    !email.includes("@")
+    !email.includes("@") ||
+    // preserveRawBody is configured for /store/account/*; without the exact
+    // bytes the envelope cannot be verified at all — fail closed.
+    !Buffer.isBuffer(req.rawBody)
   ) {
     throw new MedusaError(
       MedusaError.Types.UNAUTHORIZED,
@@ -75,8 +78,20 @@ function verifyAccountSignature(
     );
   }
 
+  // The envelope binds the timestamp, method, path, identity, and the SHA-256
+  // of the exact request bytes — a captured envelope can't be replayed with a
+  // different body inside the clock-skew window.
   const expected = createHmac("sha256", secret)
-    .update(`${timestamp}\n${req.path}\n${accountId}\n${email}`)
+    .update(
+      [
+        timestamp,
+        req.method,
+        req.path,
+        accountId,
+        email,
+        createHash("sha256").update(req.rawBody).digest("hex"),
+      ].join("\n"),
+    )
     .digest("hex");
   const expectedBuffer = Buffer.from(expected, "utf8");
   const providedBuffer = Buffer.from(signature, "utf8");

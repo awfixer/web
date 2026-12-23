@@ -22,7 +22,10 @@ defmodule Kingdombot.BotApi do
 
   @spec state_secret() :: String.t() | nil
   def state_secret do
-    api_secret() || endpoint_secret_key_base()
+    # No secret_key_base fallback: cross-protocol key reuse would let one
+    # secret signing Phoenix cookies also sign OAuth states. Without
+    # BOT_API_SECRET the link flow is simply not configured.
+    api_secret()
   end
 
   @spec sign_state(String.t(), String.t()) :: {:ok, String.t()} | {:error, :not_configured}
@@ -36,8 +39,7 @@ defmodule Kingdombot.BotApi do
         payload = %{
           "d" => discord_id,
           "p" => provider,
-          "e" => System.system_time(:second) + @state_ttl_seconds,
-          "n" => Base.url_encode64(:crypto.strong_rand_bytes(12), padding: false)
+          "e" => System.system_time(:second) + @state_ttl_seconds
         }
 
         body = payload |> Jason.encode!() |> Base.url_encode64(padding: false)
@@ -69,15 +71,35 @@ defmodule Kingdombot.BotApi do
   @doc """
   Verifies the Worker's HMAC envelope:
     HMAC-SHA256(secret, "<timestamp>\\n<method>\\n<path>\\n<discord_id>")
+  and, when the request carries a body, appends the lowercase-hex SHA-256 of
+  the raw bytes:
+    ...\\n<sha256(body)>
+
+  The Worker (src/server/bot.ts) is the other half; both sides must deploy
+  together when this message changes.
   """
-  @spec verify_request(String.t() | nil, String.t() | nil, String.t(), String.t(), String.t()) ::
+  @spec verify_request(
+          String.t() | nil,
+          String.t(),
+          String.t(),
+          String.t(),
+          String.t(),
+          String.t() | nil
+        ) ::
           :ok | {:error, :not_configured | :invalid_timestamp | :invalid_signature}
-  def verify_request(timestamp, signature, method, path, discord_id) do
+  def verify_request(timestamp, signature, method, path, discord_id, body_hash \\ nil) do
     with secret when is_binary(secret) <- api_secret(),
          {ts, ""} when ts > 0 <- Integer.parse(to_string(timestamp)),
          true <- abs(System.system_time(:second) - ts) <= @timestamp_tolerance_seconds,
          sig when is_binary(sig) <- signature do
-      message = "#{timestamp}\n#{method}\n#{path}\n#{discord_id}"
+      base_message = "#{timestamp}\n#{method}\n#{path}\n#{discord_id}"
+
+      message =
+        case body_hash do
+          hash when is_binary(hash) and hash != "" -> base_message <> "\n" <> hash
+          _other -> base_message
+        end
+
       expected = :crypto.mac(:hmac, :sha256, secret, message) |> Base.encode16(case: :lower)
 
       if Plug.Crypto.secure_compare(expected, String.downcase(sig)) do
@@ -96,18 +118,5 @@ defmodule Kingdombot.BotApi do
   defp sign(secret, body) do
     :crypto.mac(:hmac, :sha256, secret, body)
     |> Base.url_encode64(padding: false)
-  end
-
-  defp endpoint_secret_key_base do
-    case Application.get_env(:kingdombot, KingdombotWeb.Endpoint) do
-      config when is_list(config) ->
-        case Keyword.get(config, :secret_key_base) do
-          value when is_binary(value) and value != "" -> value
-          _other -> nil
-        end
-
-      _other ->
-        nil
-    end
   end
 end

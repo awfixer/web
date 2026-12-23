@@ -4,6 +4,7 @@ import { and, eq } from "drizzle-orm";
 import { env } from "virtual:solid-env/server";
 
 import { authDb } from "../lib/auth-db";
+import { hmacSha256Hex, sha256Hex } from "../lib/hmac";
 import { account } from "../lib/auth-schema";
 
 const DISCORD_PROVIDER = "discord";
@@ -29,8 +30,6 @@ export async function linkedDiscordId(userId: string): Promise<string | null> {
   }
 }
 
-import { hmacSha256Hex } from "../lib/hmac";
-
 export interface BotApiResult {
   ok: boolean;
   status: number;
@@ -48,8 +47,8 @@ interface BotApiOptions {
  * Calls the Elixir bot API on Fly with the same HMAC envelope style as the
  * signed Worker -> Medusa account requests:
  *   HMAC-SHA256(secret, `${timestamp}\n${method}\n${path}\n${discordId}`)
- * The acting Discord user id comes from Better Auth's linked account row,
- * never from the browser.
+ * plus a SHA-256 body hash when a body is present. The acting Discord user
+ * id comes from Better Auth's linked account row, never from the browser.
  */
 export async function botApi(
   path: string,
@@ -68,9 +67,18 @@ export async function botApi(
   const method = options.method ?? "GET";
   const discordId = options.discordId ?? "";
   const timestamp = Math.floor(Date.now() / 1000).toString();
+  // When the request carries a body, the envelope binds the SHA-256 of the
+  // exact bytes; body-less requests keep the original message (both sides —
+  // src/server/bot.ts and bot/lib/kingdombot_web/plugs/bot_service_auth.ex —
+  // must change together).
+  const bodyText =
+    options.body !== undefined ? JSON.stringify(options.body) : null;
+  const bodyHash = bodyText === null ? null : await sha256Hex(bodyText);
   const signature = await hmacSha256Hex(
     secret,
-    `${timestamp}\n${method}\n${path}\n${discordId}`,
+    bodyHash
+      ? `${timestamp}\n${method}\n${path}\n${discordId}\n${bodyHash}`
+      : `${timestamp}\n${method}\n${path}\n${discordId}`,
   );
 
   const headers: Record<string, string> = {
@@ -78,7 +86,7 @@ export async function botApi(
     "x-acw-bot-timestamp": timestamp,
     "x-acw-bot-signature": signature,
   };
-  if (options.body !== undefined) {
+  if (bodyText !== null) {
     headers["content-type"] = "application/json";
   }
 
@@ -86,8 +94,7 @@ export async function botApi(
     const response = await fetch(`${base}${path}`, {
       method,
       headers,
-      body:
-        options.body !== undefined ? JSON.stringify(options.body) : undefined,
+      body: bodyText,
       signal: AbortSignal.timeout(8000),
     });
     const text = await response.text();

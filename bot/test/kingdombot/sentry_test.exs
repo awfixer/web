@@ -254,7 +254,9 @@ defmodule Kingdombot.SentryTest do
         create_role: fn _guild_id, _options, _reason -> raise "Discord unreachable" end
       )
 
-      owner_id = Application.get_env(:kingdombot, :discord_owner_id)
+      # The effective owner id the owner gate checks against (config or the
+      # dev default).
+      owner_id = Kingdombot.Discord.Owner.owner_id()
       parent = self()
 
       payload = %{

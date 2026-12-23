@@ -5,7 +5,7 @@ import Medusa, { FetchError } from "@medusajs/js-sdk";
 import type { HttpTypes } from "@medusajs/types";
 import { env } from "virtual:solid-env/server";
 
-import { hmacSha256Hex } from "./hmac";
+import { hmacSha256Hex, sha256Hex } from "./hmac";
 import type { Account } from "../server/account";
 import type {
   AccountAddress,
@@ -758,9 +758,25 @@ async function requestAccountResource<T>(
   }
 
   const timestamp = Math.floor(Date.now() / 1000).toString();
+  const body = JSON.stringify({
+    ...payload,
+    accountId: account.id,
+    email: account.email,
+  });
+  const bodyHash = await sha256Hex(body);
+  // Must match medusa/src/api/store/account/middlewares.ts: the envelope
+  // binds timestamp, method, path, identity, and the body hash. Deploy the
+  // two services together — a mismatch fails every account write.
   const signature = await hmacSha256Hex(
     secret,
-    `${timestamp}\n${path}\n${account.id}\n${account.email}`,
+    [
+      timestamp,
+      "POST",
+      path,
+      account.id,
+      account.email,
+      bodyHash,
+    ].join("\n"),
   );
   const headers: Record<string, string> = {
     accept: "application/json",
@@ -777,11 +793,7 @@ async function requestAccountResource<T>(
   const response = await fetch(`${config.baseUrl}${path}`, {
     method: "POST",
     headers,
-    body: JSON.stringify({
-      ...payload,
-      accountId: account.id,
-      email: account.email,
-    }),
+    body,
     signal: AbortSignal.timeout(10_000),
   });
 

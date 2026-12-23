@@ -39,7 +39,14 @@ end
 discord_token = get_env.("DISCORD_TOKEN")
 discord_public_key = get_env.("DISCORD_PUBLIC_KEY")
 discord_guild_id = get_env.("DISCORD_GUILD_ID")
-discord_owner_id = get_env.("DISCORD_OWNER_ID") || "940285292944961537"
+# Role commands can mint ADMINISTRATOR roles: without an explicit owner id in
+# production the bot must fail closed, not fall back to a hardcoded id.
+discord_owner_id = get_env.("DISCORD_OWNER_ID")
+
+if discord_owner_id == nil and config_env() == :prod do
+  raise "DISCORD_OWNER_ID is required in production: /create-role can grant ADMINISTRATOR."
+end
+
 bot_api_secret = get_env.("BOT_API_SECRET")
 accounts_url = get_env.("ACCOUNTS_URL")
 status_url = get_env.("STATUS_URL")

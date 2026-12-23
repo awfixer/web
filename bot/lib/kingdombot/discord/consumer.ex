@@ -26,7 +26,10 @@ defmodule Kingdombot.Discord.Consumer do
 
     # If the gateway became ready before this consumer joined the consumer
     # group, the READY event was missed. Catch up using Nostrum's cached bot
-    # user so guild commands still get registered.
+    # user so guild commands still get registered. Registration makes
+    # blocking Discord REST calls, so it runs in a task: a slow Discord API
+    # at boot must not delay the consumer (or the HTTP server that starts
+    # after it) and a failed registration is retried by the next READY.
     case Nostrum.Cache.Me.get() do
       nil ->
         :ok
@@ -34,8 +37,11 @@ defmodule Kingdombot.Discord.Consumer do
       user ->
         Status.set_discord_ready(%{username: user.username, guilds: 0})
         Presence.set_default()
-        register_commands()
-        reconcile_sticky_roles()
+
+        Task.start(fn ->
+          register_commands()
+          reconcile_sticky_roles()
+        end)
     end
 
     {:ok, nil}

@@ -5,6 +5,10 @@ defmodule KingdombotWeb.DiscordInteractionsController do
   alias Kingdombot.Discord.Signature
 
   @max_body_length 1_000_000
+  # Discord's guidance: interactions are replay-safe for ~15 minutes. A
+  # replayed old interaction wastes provider calls before Discord itself
+  # rejects the expired interaction token.
+  @signature_max_age_seconds 900
 
   def create(conn, _params) do
     public_key = Application.get_env(:kingdombot, :discord_public_key)
@@ -26,14 +30,25 @@ defmodule KingdombotWeb.DiscordInteractionsController do
         timestamp = header(conn, "x-signature-timestamp")
         signature = header(conn, "x-signature-ed25519")
 
-        if Signature.valid?(public_key, timestamp, body, signature) do
-          respond(conn, body)
-        else
-          Kingdombot.Sentry.count("discord.interactions.rejected", %{reason: "invalid_signature"})
+        cond do
+          not Signature.valid?(public_key, timestamp, body, signature) ->
+            Kingdombot.Sentry.count("discord.interactions.rejected", %{
+              reason: "invalid_signature"
+            })
 
-          conn
-          |> put_status(:unauthorized)
-          |> json(%{error: "Invalid request signature."})
+            conn
+            |> put_status(:unauthorized)
+            |> json(%{error: "Invalid request signature."})
+
+          stale_signature?(timestamp) ->
+            Kingdombot.Sentry.count("discord.interactions.rejected", %{reason: "stale_signature"})
+
+            conn
+            |> put_status(:unauthorized)
+            |> json(%{error: "Stale request timestamp."})
+
+          true ->
+            respond(conn, body)
         end
 
       {:more, _partial, conn} ->
@@ -71,4 +86,17 @@ defmodule KingdombotWeb.DiscordInteractionsController do
   defp header(conn, name) do
     conn |> get_req_header(name) |> List.first()
   end
+
+  defp stale_signature?(timestamp) when is_binary(timestamp) do
+    case Integer.parse(timestamp) do
+      {seconds, ""} ->
+        abs(System.system_time(:second) - seconds) > @signature_max_age_seconds
+
+      _other ->
+        # Malformed timestamps fail signature verification already.
+        false
+    end
+  end
+
+  defp stale_signature?(_other), do: false
 end

@@ -107,21 +107,25 @@ export default async function storeCreditNoticesJob(
     );
   if (!candidates.length) return;
 
-  const existing = (await notificationService.listNotifications(
-    {
-      resource_id: candidates.map((candidate) => candidate.transaction_id),
-      template: "store-credit-notice",
-    },
-    { take: candidates.length },
-  )) as NotificationRow[] | undefined;
-  const sentTransactionIds = new Set(
-    (existing ?? [])
-      .filter(
-        (notification) =>
-          notification.status === "success" && notification.resource_id,
-      )
-      .map((notification) => notification.resource_id as string),
-  );
+  // Read every matching notification, not just one take: manual resends add
+  // extra rows with the same template/resource, and an unordered capped list
+  // could omit another transaction's success row and re-send it.
+  const sentTransactionIds = new Set<string>();
+  for (let skip = 0; ; skip += 100) {
+    const page = (await notificationService.listNotifications(
+      {
+        resource_id: candidates.map((candidate) => candidate.transaction_id),
+        template: "store-credit-notice",
+      },
+      { take: 100, skip },
+    )) as NotificationRow[] | undefined;
+    for (const notification of page ?? []) {
+      if (notification.status === "success" && notification.resource_id) {
+        sentTransactionIds.add(notification.resource_id);
+      }
+    }
+    if (!page || page.length < 100) break;
+  }
 
   for (const candidate of candidates) {
     if (sentTransactionIds.has(candidate.transaction_id)) continue;
