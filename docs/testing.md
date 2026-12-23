@@ -73,8 +73,10 @@ Two Vitest projects, both defined in `vite.config.ts`:
 imported where that virtual module resolves — the server project. If such a
 module lives in `src/lib` (e.g. `src/lib/medusa.ts`, `src/lib/hmac.ts`), its
 test still goes in `src/server/<name>.test.ts` and imports it
-(`src/server/account-envelope.test.ts` is the worked example). Do not add a
-client-project alias to "make it work"; the split is deliberate.
+(`src/server/account-envelope.test.ts` is the worked example;
+`src/server/medusa-provision.test.ts` mocks the SDK at its import seam the
+same way). Do not add a client-project alias to "make it work"; the split is
+deliberate.
 
 Do not invent a third project. If something genuinely cannot be tested in
 either, that is a design problem in the code, not a config problem.
@@ -148,7 +150,14 @@ and mirror the consumer's verifier with an independent implementation:
 - `src/server/account-envelope.test.ts` — Worker → Medusa account envelope:
   `timestamp\nmethod\npath\naccountId\nemail\n<sha256(exact body bytes)>`.
   Consumer: `medusa/src/api/store/account/middlewares.ts`
-  (`verifyAccountSignature`, 120 s clock skew, `preserveRawBody`).
+  (`verifyAccountSignature`, 120 s clock skew, `preserveRawBody`), whose own
+  jest suite is `medusa/src/api/store/account/middlewares.test.ts`
+  (`cd medusa && bun run test:unit`).
+- `src/server/support-webhook.test.ts` — Resend → Worker inbound webhook:
+  Svix-style signature headers (`svix-id`/`svix-timestamp`/`svix-signature`),
+  tampered body, wrong secret, stale replay, and fail-closed 503. Consumer:
+  `standardwebhooks` (via the `resend` package) in
+  `src/server/support-inbound.ts`.
 
 Rules for contract tests:
 
@@ -161,9 +170,9 @@ Rules for contract tests:
 3. When the contract changes, both sides and both test suites change in the
    same commit, and the deploy-coupling note in `AGENTS.md` moves with it.
 4. The consumer side has its own suite (`bot/test/kingdombot_web/controllers/api/bot_controller_test.exs`
-   signs envelopes with `:crypto`; the Medusa middleware is covered by the
-   Worker-side test pinning the canonical string until Medusa grows unit
-   tests). A contract is not done until both ends are pinned.
+   signs envelopes with `:crypto`; `medusa/src/api/store/account/middlewares.test.ts`
+   does the same for the Medusa middleware). A contract is not done until both
+   ends are pinned.
 5. A contract test may test production code paths it does not own — that is
    the point. It is never "testing someone else's code"; it is testing the
    seam.

@@ -305,7 +305,7 @@ must set `BETTER_AUTH_URL=https://acw.rest` and
   (`src/lib/notifications.ts`); transactional emails are always sent. Shop and
   subscription panels call signed Medusa endpoints: addresses and saved payment
   methods use the Worker-provisioned canonical Medusa customer
-  (`ensureAccountCustomer`), while store credit/orders/subscriptions/gift cards
+  (`provisionCustomerSdk`), while store credit/orders/subscriptions/gift cards
   resolve all matching customers by the verified account email. Each panel
   handles loading, unconfigured, empty, and error states; without
   `VITE_STRIPE_PUBLISHABLE_KEY` the add form is disabled while saved methods

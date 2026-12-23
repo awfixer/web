@@ -196,7 +196,9 @@ export class MedusaClient {
         response = await fetch(url, {
           method,
           headers: this.requestHeaders(hasBody, authorization),
-          body,
+          // GETs carry no body key at all — a meaningless (if tolerated)
+          // body: undefined is exactly the shape lint rules flag.
+          ...(hasBody ? { body } : {}),
           signal: controller.signal,
           redirect: "manual",
         });

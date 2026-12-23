@@ -106,7 +106,6 @@ export default {
     ),
   },
   client: {
-    VITE_APP_NAME: v.optional(v.pipe(v.string(), v.minLength(1)), "acw"),
     VITE_TURNSTILE_SITE_KEY: v.pipe(v.string(), v.minLength(1)),
     // Stripe publishable key for saved-card setup in the account dashboard.
     // Optional so builds work without Stripe; the payment panel shows a setup

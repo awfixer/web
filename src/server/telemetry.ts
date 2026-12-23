@@ -2,6 +2,7 @@ import "server-only";
 
 import { env } from "virtual:solid-env/server";
 
+import { betterStackEnvironmentName } from "./environment";
 import {
   encodeMetricsRequest,
   type AttributeValue,
@@ -48,10 +49,10 @@ function cleanAttributes(
 }
 
 function environmentName(): string {
-  if (env.BETTERSTACK_ENVIRONMENT) return env.BETTERSTACK_ENVIRONMENT;
-  return env.BETTER_AUTH_URL?.startsWith("https://")
-    ? "production"
-    : "development";
+  return betterStackEnvironmentName(
+    env.BETTERSTACK_ENVIRONMENT,
+    env.BETTER_AUTH_URL,
+  );
 }
 
 function serviceRelease(): string {
@@ -255,6 +256,11 @@ export function recordGauge(
  * Drains the metric buffer and sends one OTLP/protobuf request to Better Stack.
  * Returns the in-flight request promise (or undefined when there is nothing to
  * send) so Worker handlers can pass it to `ctx.waitUntil`.
+ *
+ * The buffer is drained before the endpoint/token check: when telemetry is
+ * unconfigured this makes the call a silent, network-free reset — which is
+ * exactly how the tests clear the buffer (there is deliberately no test-only
+ * "erase metrics" helper that production could call by mistake).
  */
 export function flushTelemetry(
   fetchImpl: typeof fetch = fetch,
@@ -290,7 +296,3 @@ export function flushTelemetry(
     });
 }
 
-export function resetTelemetryForTests(): void {
-  samples.length = 0;
-  windowStartedAt = undefined;
-}

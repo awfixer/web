@@ -3,6 +3,12 @@
 // delta sum ingestion drops points with too-short start/end windows. OTLP
 // protobuf is the protocol Better Stack recommends and the one official
 // OpenTelemetry SDKs use.
+//
+// This file is byte-identical across the three deployables that export OTLP
+// metrics (site Worker `src/server/otlp-metrics.ts`, bot edge Worker
+// `bot/edge/src/otlp-metrics.ts`, Medusa `medusa/src/lib/otlp-metrics.ts`);
+// there is no shared package, so edits must be mirrored to all three.
+// `src/server/otlp-metrics-sync.test.ts` fails when the copies drift.
 
 const encoder = new TextEncoder();
 

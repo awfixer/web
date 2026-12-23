@@ -19,12 +19,12 @@ tests on **both** sides in the same commit, or add them if missing.
 | Worker → bot API | HMAC envelope `ts\nmethod\npath\ndiscordId[+\nsha256(body)]`, 5 min window | `src/server/bot.ts` (`botApi`) | `bot/lib/kingdombot_web/plugs/bot_service_auth.ex` + `Kingdombot.BotApi.verify_request/6` | `src/server/bot.test.ts` + `bot/test/.../api/bot_controller_test.exs` |
 | Worker → Medusa account API | HMAC envelope `ts\nPOST\npath\naccountId\nemail\nsha256(body)`, 120 s skew, `preserveRawBody` | `src/lib/medusa.ts` (`requestAccountResource`) | `medusa/src/api/store/account/middlewares.ts` (`verifyAccountSignature`) | `src/server/account-envelope.test.ts` (Worker side; Medusa side covered by the same canonical string) |
 | Worker → Medusa store API | Publishable key + Access service token + 10 s timeout | `src/lib/medusa.ts` (`createSdk`, store loaders) | Medusa Store API, `configureStoreSearch` | mapper/loader tests as shapes stabilize |
-| Better Auth ↔ Medusa identity | HMAC-derived customer credentials, `ensureAccountCustomer` (in-flight map) | `src/lib/medusa.ts` | `medusa` customer login | **gap — no seam test** |
+| Better Auth ↔ Medusa identity | HMAC-derived customer credentials, `provisionCustomerSdk` (in-flight map) | `src/lib/medusa.ts` | `medusa` customer login | `src/server/medusa-provision.test.ts` (in-flight race, stable derived credentials) |
 | Better Auth ↔ Neon | drizzle/neon-http schema; migrations must be applied | `src/lib/auth.ts`, `src/lib/auth-db.ts` | `scripts/*.sql` migrations | test-only auth instance (`src/server/auth-test-utils.test.ts`) |
 | Worker ↔ Sanity | GROQ projections (`CONTENT_BODY_PROJECTION`, `src/lib/queries.ts`) + defensive mappers | `src/server/sanity.ts` | Sanity Content Lake | `src/server/sanity.test.ts`, `noise.test.ts`, `pages.test.ts` |
 | Worker → Resend (outbound) | `EMAIL_FROM`, awaited sends in auth callbacks | `src/lib/email.ts` | Resend API | template/parse tests where shaped |
-| Resend → Worker (inbound) | Svix signature (`RESEND_WEBHOOK_SECRET`) + owner-filtered polling | `src/api/webhooks/resend`, `src/server/support-inbound.ts` | Resend receiving | `src/lib/support-email.test.ts`; **gap — webhook signature untested** |
-| Medusa ↔ Stripe | SetupIntents (`card`/`cashapp`), account holders, webhook `/hooks/payment/stripe_stripe` | `medusa/src/lib/account-payments.ts` | Stripe API | **gap — no unit tests in medusa yet** |
+| Resend → Worker (inbound) | Svix signature (`RESEND_WEBHOOK_SECRET`) + owner-filtered polling | `src/api/webhooks/resend.ts`, `src/server/support-inbound.ts` | Resend receiving | `src/lib/support-email.test.ts`, `src/server/support-webhook.test.ts` (Svix sign + replay + fail-closed) |
+| Medusa ↔ Stripe | SetupIntents (`card`/`cashapp`), account holders, webhook `/hooks/payment/stripe_stripe` | `medusa/src/lib/account-payments.ts` | Stripe API | **gap — no unit tests in medusa yet** (the account-envelope middleware is pinned: `medusa/src/api/store/account/middlewares.test.ts`) |
 | Medusa ↔ Resend | notification idempotency keys (`store-credit-notice/<tx>`, `<type>/<id>`) | `medusa/src/jobs/*`, `medusa/src/workflows/*` | notification module dedupe | **gap** |
 | Config | valibot schema (Standard Schema), server vars read at boot, `VITE_` vars baked | `env.ts` | every module via `virtual:solid-env/*` | build-time validation; extend per new var |
 | Host gate | public allowlist, cross-host redirects, safe redirect targets | `src/lib/hosts.ts` | `src/middleware.ts`, every route guard | `src/lib/hosts.test.ts` |
@@ -49,7 +49,8 @@ envelopes carry *proof*, never the secret itself.
    unconfigured → fail closed, stale timestamp, tampered body, error mapping.
 4. **Change both ends in one commit.** A one-sided change is how envelopes
    rot. If one side lives in `bot/` or `medusa/`, run their suites too
-   (`cd bot && mix precommit`, `medusa` documented checks).
+   (`cd bot && mix precommit`; for Medusa, `cd medusa && bun run test:unit`
+   plus `bun run lint` when eslint is installed there).
 5. **Note the deploy coupling.** Some pairs must deploy together (Worker ↔
    Medusa account envelope; Worker ↔ bot envelope). Say so in the commit, in
    `AGENTS.md`, and order the deploys so the receiver tolerates both formats
@@ -123,14 +124,9 @@ will drift.**
 
 ## Standing gaps (good first boundary work)
 
-1. `ensureAccountCustomer` identity-federation seam (Better Auth ↔ Medusa) has
-   no seam test — the race protection (in-flight map) and credential
-   derivation are untested.
-2. The Resend `email.received` webhook signature path (`/api/webhooks/resend`)
-   is untested; only the polling parser is.
-3. `medusa/` has jest configured but no unit tests; the account middleware's
-   verifier is currently pinned only from the Worker side. Adding jest unit
-   tests for `verifyAccountSignature` (valid, stale, tampered body, missing
-   raw body → 401) would close the loop.
-4. Medusa notification idempotency (`store-credit-notice`, order confirmation)
+1. `medusa/` unit-test coverage beyond the account-envelope middleware:
+   `medusa/jest.config.js` scopes `bun run test:unit` to `src/**/*.test.ts`
+   (and keeps the integration scripts matching nothing, as before), but the
+   Stripe account-holder and notification flows are still untested.
+2. Medusa notification idempotency (`store-credit-notice`, order confirmation)
    has no tests asserting the dedupe key shape.

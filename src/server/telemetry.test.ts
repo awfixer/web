@@ -8,13 +8,7 @@ import {
   fixed64Value,
   messageFields,
 } from "../test/otlp-decode";
-import {
-  flushTelemetry,
-  recordCount,
-  recordDistribution,
-  recordGauge,
-  resetTelemetryForTests,
-} from "./telemetry";
+import { flushTelemetry, recordCount, recordDistribution, recordGauge } from "./telemetry";
 
 const ENV_KEYS = [
   "BETTERSTACK_OTEL_ENDPOINT",
@@ -26,7 +20,12 @@ let savedEnv: Record<string, string | undefined>;
 
 beforeEach(() => {
   savedEnv = Object.fromEntries(ENV_KEYS.map((key) => [key, process.env[key]]));
-  resetTelemetryForTests();
+  // Clear the keys first so the drain below is guaranteed network-free even
+  // when the host process carries real telemetry values: flushTelemetry()
+  // with nothing configured is a silent buffer reset (see flushTelemetry's
+  // doc comment — there is no separate test-only reset helper).
+  for (const key of ENV_KEYS) delete process.env[key];
+  flushTelemetry();
   process.env.BETTERSTACK_OTEL_ENDPOINT =
     "https://s123.us-west-2a.betterstackdata.com/";
   process.env.BETTERSTACK_OTEL_TOKEN = "test-source-token";
@@ -34,11 +33,12 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  resetTelemetryForTests();
   for (const key of ENV_KEYS) {
     if (savedEnv[key] === undefined) delete process.env[key];
     else process.env[key] = savedEnv[key];
   }
+  // Env is restored (unset here), so this drains leftovers without sending.
+  flushTelemetry();
   vi.restoreAllMocks();
 });
 

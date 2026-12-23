@@ -273,7 +273,6 @@ async function handleInteraction(
       metricAttributes,
       "millisecond",
     );
-    console.debug("Answered Discord PING at the edge", logAttributes);
 
     return json({ type: 1 });
   }

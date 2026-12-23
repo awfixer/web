@@ -286,11 +286,14 @@ the same HMAC envelope style as the Worker -> Medusa account requests:
 
 ```
 x-acw-bot-timestamp: <unix seconds>
-x-acw-bot-signature: hex(HMAC-SHA256(secret, "<timestamp>\n<METHOD>\n<path>\n<discord_id>"))
+x-acw-bot-signature: hex(HMAC-SHA256(secret, "<timestamp>\n<METHOD>\n<path>\n<discord_id>\n<sha256(raw body)>"))
 ```
 
-Timestamps must be within 5 minutes; missing `BOT_API_SECRET` fails closed with
-503; invalid signatures return 401.
+The body-hash leg is appended only when the request carries a body (the POST
+`links/:provider/start` endpoint always does); body-less GETs sign the
+four-part message. Implementations must hash the exact raw bytes the server
+receives. Timestamps must be within 5 minutes; missing `BOT_API_SECRET` fails
+closed with 503; invalid signatures return 401.
 
 - `GET /api/bot/status` — public runtime status (same shape as `/health`).
 - `GET /api/bot/users/:discord_id` — guild membership state

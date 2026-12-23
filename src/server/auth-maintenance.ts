@@ -10,8 +10,6 @@ import { unverifiedCutoff } from "../lib/maintenance";
 
 const REMINDER_BATCH_SIZE = 100;
 
-export { UNVERIFIED_ACCOUNT_TTL_MS, unverifiedCutoff } from "../lib/maintenance";
-
 export async function deleteUnverifiedAccounts(
   now = new Date(),
 ): Promise<string[]> {

@@ -10,6 +10,7 @@
 import { defineCloudflareOptions } from "@sentry/solid/solid2/cloudflare";
 
 import { redactSensitive } from "./lib/redact";
+import { betterStackEnvironmentName } from "./server/environment";
 import { currentTraceContext } from "./server/cloudflare";
 
 interface WorkerEnv {
@@ -21,9 +22,10 @@ interface WorkerEnv {
 export default defineCloudflareOptions<WorkerEnv>((env) => {
   if (!env.BETTERSTACK_DSN) return undefined;
 
-  const environment =
-    env.BETTERSTACK_ENVIRONMENT ??
-    (env.BETTER_AUTH_URL?.startsWith("https://") ? "production" : "development");
+  const environment = betterStackEnvironmentName(
+    env.BETTERSTACK_ENVIRONMENT,
+    env.BETTER_AUTH_URL,
+  );
 
   return {
     dsn: env.BETTERSTACK_DSN,

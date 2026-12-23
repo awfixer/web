@@ -198,7 +198,7 @@ function NotificationForm(props: { preferences: NotificationPreferences }) {
   );
 }
 
-export type AccountSection =
+type AccountSection =
   | "shop"
   | "notifications"
   | "security"

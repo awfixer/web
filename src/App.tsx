@@ -1,5 +1,11 @@
 import { isServer } from "@solidjs/web";
-import * as serverFunctions from "@solidjs/web/server-functions";
+// The /client subpath: its declarations and runtime exist in both graphs (the
+// client build resolves it through the plugin's stamped client runtime; the
+// SSR build folds the !isServer block below away and tree-shakes the module).
+// The bare specifier resolves to server.js in the SSR graph, which does not
+// export configureServerFunctionsClient — that made every build emit an
+// [IMPORT_IS_UNDEFINED] warning for code the server never runs.
+import * as serverFunctions from "@solidjs/web/server-functions/client";
 import { QueryClientProvider } from "@tanstack/solid-query";
 
 import AppRouter from "./components/AppRouter";
@@ -19,8 +25,8 @@ const queryClient = createQueryClient();
 // The report leg of scoped collection (src/lib/flight.ts): flight-eligible
 // mutation requests carry this cache's inventory so the server can skip what
 // the client already holds. Client-only — this module also evaluates on the
-// server (the graph is shared with setup.tsx), where there is no transport to
-// configure. The namespace import keeps the unused binding unchecked there.
+// server (the graph is shared with setup.tsx), where the guard below folds
+// the wiring away.
 if (!isServer) {
   serverFunctions.configureServerFunctionsClient({
     prepareRequest: flightReporter(queryClient),

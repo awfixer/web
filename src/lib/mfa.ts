@@ -69,7 +69,9 @@ export function accountIsMfaVerified(input: {
   );
 }
 
-export { authRedirectTarget, safeRedirectTarget } from "./hosts";
+// Re-exported because every MFA-facing route needs the redirect sanitizer
+// alongside the session predicates; authRedirectTarget stays in ./hosts.
+export { safeRedirectTarget } from "./hosts";
 
 /**
  * How long a fresh passkey assertion unlocks accounts.acw.rest and

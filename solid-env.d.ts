@@ -8,7 +8,6 @@ declare module 'virtual:solid-env/client' {
     ? O
     : string;
   const env: {
-    readonly "VITE_APP_NAME": __Out<__Schema["client"]["VITE_APP_NAME"]>;
     readonly "VITE_TURNSTILE_SITE_KEY": __Out<__Schema["client"]["VITE_TURNSTILE_SITE_KEY"]>;
     readonly "VITE_STRIPE_PUBLISHABLE_KEY": __Out<__Schema["client"]["VITE_STRIPE_PUBLISHABLE_KEY"]>;
     readonly "VITE_BETTERSTACK_JS_TAG_TOKEN": __Out<__Schema["client"]["VITE_BETTERSTACK_JS_TAG_TOKEN"]>;
@@ -54,7 +53,6 @@ declare module 'virtual:solid-env/server' {
     readonly "BETTERSTACK_OTEL_TOKEN": __Out<__Schema["server"]["BETTERSTACK_OTEL_TOKEN"]>;
     readonly "BETTERSTACK_HEARTBEAT_AUTH_MAINTENANCE_URL": __Out<__Schema["server"]["BETTERSTACK_HEARTBEAT_AUTH_MAINTENANCE_URL"]>;
     readonly "BETTERSTACK_HEARTBEAT_SUPPORT_EMAIL_POLL_URL": __Out<__Schema["server"]["BETTERSTACK_HEARTBEAT_SUPPORT_EMAIL_POLL_URL"]>;
-    readonly "VITE_APP_NAME": __Out<__Schema["client"]["VITE_APP_NAME"]>;
     readonly "VITE_TURNSTILE_SITE_KEY": __Out<__Schema["client"]["VITE_TURNSTILE_SITE_KEY"]>;
     readonly "VITE_STRIPE_PUBLISHABLE_KEY": __Out<__Schema["client"]["VITE_STRIPE_PUBLISHABLE_KEY"]>;
     readonly "VITE_BETTERSTACK_JS_TAG_TOKEN": __Out<__Schema["client"]["VITE_BETTERSTACK_JS_TAG_TOKEN"]>;
