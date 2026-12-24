@@ -29,6 +29,7 @@ declare module 'virtual:solid-env/server' {
     readonly "BETTER_AUTH_ADMIN_USER_IDS": __Out<__Schema["server"]["BETTER_AUTH_ADMIN_USER_IDS"]>;
     readonly "DEVICE_AUTH_CLIENT_IDS": __Out<__Schema["server"]["DEVICE_AUTH_CLIENT_IDS"]>;
     readonly "DATABASE_URL": __Out<__Schema["server"]["DATABASE_URL"]>;
+    readonly "LOGS_DATABASE_URL": __Out<__Schema["server"]["LOGS_DATABASE_URL"]>;
     readonly "TURNSTILE_SECRET": __Out<__Schema["server"]["TURNSTILE_SECRET"]>;
     readonly "TURNSTILE_HOSTNAMES": __Out<__Schema["server"]["TURNSTILE_HOSTNAMES"]>;
     readonly "RESEND_API_KEY": __Out<__Schema["server"]["RESEND_API_KEY"]>;

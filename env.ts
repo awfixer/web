@@ -33,6 +33,9 @@ export default {
     ),
     // Neon Postgres connection string for Better Auth storage.
     DATABASE_URL: v.pipe(v.string(), v.minLength(1)),
+    // Neon connection string for the central raw `logs` database (`app_logs`).
+    // Optional so local builds work before logging is configured.
+    LOGS_DATABASE_URL: v.optional(v.pipe(v.string(), v.minLength(1))),
     // Turnstile bot protection (server-side siteverify secret).
     TURNSTILE_SECRET: v.pipe(v.string(), v.minLength(1)),
     // Comma-separated hostnames accepted in Turnstile siteverify responses.

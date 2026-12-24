@@ -8,6 +8,7 @@ import {
   type AttributeValue,
   type OtlpMetric,
 } from "./otlp-metrics";
+import { queueAppLog } from "./log-store";
 
 const SENSITIVE_KEY_PATTERN =
   /(token|secret|password|passwd|pwd|auth|signature|cookie|credential|api[_-]?key|private[_-]?key)/i;
@@ -174,6 +175,8 @@ export function recordLog(
   message: string,
   attributes?: Record<string, AttributeValue | undefined>,
 ): void {
+  const clean = cleanAttributes(attributes);
+  queueAppLog(level, message, clean as Record<string, unknown>);
   if (!readConfig()) return;
   const severity = severityFor(level);
   const now = String(BigInt(Date.now()) * 1_000_000n);
@@ -182,7 +185,7 @@ export function recordLog(
     severityNumber: severity.number,
     severityText: severity.text,
     body: { stringValue: message },
-    attributes: otlpAttributes(redactSensitive(cleanAttributes(attributes))),
+    attributes: otlpAttributes(redactSensitive(clean)),
   });
   if (logs.length > MAX_BUFFERED_LOGS) logs.shift();
   ensureTimer();

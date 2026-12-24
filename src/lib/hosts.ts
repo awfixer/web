@@ -204,6 +204,20 @@ export function verifyRequestPath(pathname: string): string {
   return pathname;
 }
 
+/**
+ * Production verify OAuth returns to the already-registered apex callback
+ * route; rewrite it to the verify callback API handler.
+ */
+export function verifyCallbackRewrite(
+  hostname: string,
+  pathname: string,
+): string | null {
+  if (hostname.toLowerCase() === ACW_DOMAIN && pathname === "/auth/discord/callback") {
+    return "/api/discord/role-connection/callback";
+  }
+  return null;
+}
+
 /** verify.acw.rest/ is the internal /verify page (router rewrite pair). */
 export function verifyPublicToInternal(pathname: string): string {
   if (pathname === "/" || pathname === "") return "/verify";

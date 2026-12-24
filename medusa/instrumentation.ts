@@ -8,6 +8,7 @@ import {
   redactSensitive,
   startBetterStackTelemetry,
 } from "./src/lib/betterstack";
+import { installConsoleLogBridge } from "./src/lib/log-store";
 
 // Loaded automatically by `medusa start` / `medusa develop` (see
 // node_modules/@medusajs/medusa/dist/commands/start.js). Medusa's OpenTelemetry
@@ -15,6 +16,7 @@ import {
 // OTLP source; the Sentry-compatible Node SDK reports unhandled errors to
 // Better Stack Error tracking and links them to the active OTel trace.
 export function register() {
+  installConsoleLogBridge();
   const dsn = process.env.BETTERSTACK_DSN?.trim();
   const endpoint = process.env.BETTERSTACK_OTEL_ENDPOINT?.trim().replace(/\/+$/, "");
   const token = process.env.BETTERSTACK_OTEL_TOKEN?.trim();

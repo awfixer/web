@@ -37,6 +37,11 @@
     "BETTERSTACK_OTEL_ENDPOINT": "https://s3015274.us-west-2a.betterstackdata.com"
   },
   "secrets": {
-    "required": ["DISCORD_PUBLIC_KEY", "BETTERSTACK_DSN", "BETTERSTACK_OTEL_TOKEN"]
+    "required": [
+      "DISCORD_PUBLIC_KEY",
+      "BETTERSTACK_DSN",
+      "BETTERSTACK_OTEL_TOKEN",
+      "LOGS_DATABASE_URL"
+    ]
   }
 }

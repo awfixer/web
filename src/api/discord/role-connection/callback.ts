@@ -13,6 +13,7 @@ import {
   requestIsSecure,
   verifyCallbackUri,
   verifyResultUrl,
+  verifyStateCookieDomain,
 } from "../../../lib/verify";
 import {
   exchangeDiscordCode,
@@ -33,6 +34,7 @@ export const GET: APIHandler = async (event) => {
   const hostname = url.hostname;
   const origin = url.origin;
   const secure = requestIsSecure(url) || !isLocalHostname(hostname);
+  const domain = verifyStateCookieDomain(hostname);
 
   const redirectTo = (params: Record<string, string | undefined>) =>
     new Response(null, {
@@ -40,7 +42,7 @@ export const GET: APIHandler = async (event) => {
       headers: {
         location: verifyResultUrl(hostname, origin, params),
         "cache-control": "no-store",
-        "set-cookie": clearedStateCookieHeader(secure),
+        "set-cookie": clearedStateCookieHeader(secure, domain),
       },
     });
 

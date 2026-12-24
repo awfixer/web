@@ -55,6 +55,7 @@ sticky_roles_file = get_env.("STICKY_ROLES_FILE")
 quarantine_file = get_env.("QUARANTINE_FILE")
 accounts_file = get_env.("ACCOUNTS_FILE")
 database_url = get_env.("DATABASE_URL")
+logs_database_url = get_env.("LOGS_DATABASE_URL")
 upstash_redis_rest_url = get_env.("UPSTASH_REDIS_REST_URL")
 upstash_redis_rest_token = get_env.("UPSTASH_REDIS_REST_TOKEN")
 dashboard_url = get_env.("DASHBOARD_URL")
@@ -176,6 +177,7 @@ config :kingdombot,
   sticky_roles_file: sticky_roles_file,
   quarantine_file: quarantine_file,
   quarantine_role_id: quarantine_role_id,
+  logs_database_url: logs_database_url,
   verified_role_id: verified_role_id,
   verification_exempt_role_id: verification_exempt_role_id,
   verification_kick_grace_seconds: verification_kick_grace_seconds,

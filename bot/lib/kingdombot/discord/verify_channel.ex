@@ -42,7 +42,7 @@ defmodule Kingdombot.Discord.VerifyChannel do
   @doc "The message payload containing the verification embed."
   @spec message_payload() :: map()
   def message_payload do
-    %{embeds: [embed()], allowed_mentions: %{parse: []}}
+    %{embeds: [embed()], allowed_mentions: :none}
   end
 
   @doc """
@@ -108,10 +108,10 @@ defmodule Kingdombot.Discord.VerifyChannel do
   defp has_verify_embed?(embeds) when is_list(embeds) do
     Enum.any?(embeds, fn
       %{title: @embed_title, description: description} when is_binary(description) ->
-        String.contains?(description, @embed_marker)
+        marker_present?(description)
 
       %{"title" => @embed_title, "description" => description} when is_binary(description) ->
-        String.contains?(description, @embed_marker)
+        marker_present?(description)
 
       _other ->
         false
@@ -119,6 +119,13 @@ defmodule Kingdombot.Discord.VerifyChannel do
   end
 
   defp has_verify_embed?(_embeds), do: false
+
+  # Live embeds may emphasize acw.rest with markdown, so compare the text with
+  # emphasis markers stripped.
+  defp marker_present?(description) do
+    normalized = String.replace(description, ~r/[*_`~]/, "")
+    String.contains?(normalized, @embed_marker)
+  end
 
   defp author_id(%{id: id}) when is_integer(id), do: id
   defp author_id(_author), do: nil

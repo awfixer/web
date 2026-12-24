@@ -4,6 +4,7 @@ import type { CloudflareOptions } from "@sentry/cloudflare";
 import { currentTraceContext } from "./tracing";
 
 export interface BetterStackEnv {
+  LOGS_DATABASE_URL?: string;
   BETTERSTACK_DSN?: string;
   BETTERSTACK_ENVIRONMENT?: string;
   CF_VERSION_METADATA?: {

@@ -85,7 +85,7 @@ describe("verify OAuth start route", () => {
       "identify role_connections.write",
     );
     expect(location.searchParams.get("redirect_uri")).toBe(
-      "https://verify.acw.rest/callback",
+      "https://acw.rest/auth/discord/callback",
     );
     expect(location.searchParams.get("client_id")).toBe("123456789012345678");
     const state = location.searchParams.get("state");
@@ -96,6 +96,7 @@ describe("verify OAuth start route", () => {
     expect(cookie).toContain("Secure");
     expect(cookie).toContain("SameSite=Lax");
     expect(cookie).toContain("Max-Age=600");
+    expect(cookie).toContain("Domain=.acw.rest");
   });
 });
 

@@ -14,7 +14,7 @@ import {
 describe("verify flow URL helpers", () => {
   test("redirect URI is exact per host", () => {
     expect(verifyCallbackUri("verify.acw.rest", "https://verify.acw.rest")).toBe(
-      "https://verify.acw.rest/callback",
+      "https://acw.rest/auth/discord/callback",
     );
     expect(verifyCallbackUri("localhost", "http://localhost:3000")).toBe(
       "http://localhost:3000/verify/callback",
@@ -49,8 +49,13 @@ describe("verify flow URL helpers", () => {
 
 describe("verify state cookie", () => {
   test("serializes secure production and non-secure localhost cookies", () => {
-    const secure = stateCookieHeader({ value: "abc", secure: true });
+    const secure = stateCookieHeader({
+      value: "abc",
+      secure: true,
+      domain: ".acw.rest",
+    });
     expect(secure).toContain("acw_discord_role_state=abc");
+    expect(secure).toContain("Domain=.acw.rest");
     expect(secure).toContain("HttpOnly");
     expect(secure).toContain("SameSite=Lax");
     expect(secure).toContain("Max-Age=600");
@@ -61,8 +66,9 @@ describe("verify state cookie", () => {
   });
 
   test("clears with Max-Age=0", () => {
-    expect(clearedStateCookieHeader(true)).toContain("Max-Age=0");
-    expect(clearedStateCookieHeader(true)).toContain("acw_discord_role_state=");
+    expect(clearedStateCookieHeader(true, ".acw.rest")).toContain("Max-Age=0");
+    expect(clearedStateCookieHeader(true, ".acw.rest")).toContain("Domain=.acw.rest");
+    expect(clearedStateCookieHeader(true, ".acw.rest")).toContain("acw_discord_role_state=");
   });
 
   test("reads one cookie without matching similar names", () => {

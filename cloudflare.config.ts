@@ -55,6 +55,7 @@ export default defineConfig({
       BETTER_AUTH_ADMIN_USER_IDS: bindings.secret(),
       DEVICE_AUTH_CLIENT_IDS: bindings.secret(),
       DATABASE_URL: bindings.secret(),
+      LOGS_DATABASE_URL: bindings.secret(),
       TURNSTILE_SECRET: bindings.secret(),
       TURNSTILE_HOSTNAMES: bindings.secret(),
       RESEND_API_KEY: bindings.secret(),

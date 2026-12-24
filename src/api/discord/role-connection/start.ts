@@ -7,6 +7,7 @@ import {
   stateCookieHeader,
   verifyCallbackUri,
   verifyResultUrl,
+  verifyStateCookieDomain,
 } from "../../../lib/verify";
 import { buildDiscordAuthorizeUrl } from "../../../server/discord-api";
 import { discordOAuthConfig } from "../../../server/discord-role";
@@ -40,13 +41,14 @@ export const GET: APIHandler = (event) => {
     state,
   });
   const secure = requestIsSecure(url) || !isLocalHostname(hostname);
+  const domain = verifyStateCookieDomain(hostname);
 
   return new Response(null, {
     status: 302,
     headers: {
       location,
       "cache-control": "no-store",
-      "set-cookie": stateCookieHeader({ value: state, secure }),
+      "set-cookie": stateCookieHeader({ value: state, secure, domain }),
     },
   });
 };

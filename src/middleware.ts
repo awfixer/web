@@ -27,6 +27,7 @@ import {
   isPublicVerifyPath,
   retiredHostRedirect,
   surfaceForHost,
+  verifyCallbackRewrite,
   verifyRequestPath,
 } from "./lib/hosts";
 import { loadShopCatalog } from "./lib/medusa";
@@ -112,6 +113,21 @@ async function hostGate(
   // certificate and redirect everything to dash.acw.rest.
   const retiredTarget = retiredHostRedirect(host, pathname, url.search);
   if (retiredTarget) return { response: redirect(retiredTarget, 308) };
+
+  // The verify OAuth redirect URI is the existing registered apex callback;
+  // send it straight to the verify callback API handler before the site gate.
+  const verifyCallbackTarget = verifyCallbackRewrite(host, pathname);
+  if (verifyCallbackTarget) {
+    if (request.method !== "GET" && request.method !== "HEAD") {
+      return {
+        response: new Response("Method not allowed", {
+          status: 405,
+          headers: { allow: "GET, HEAD" },
+        }),
+      };
+    }
+    return { request: rewriteRequestPath(request, verifyCallbackTarget) };
+  }
 
   // API routes and Solid server functions enforce their own auth
   // (requireAccount / requireStepUpAccount) and must stay reachable for

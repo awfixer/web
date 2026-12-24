@@ -24,6 +24,7 @@ defmodule Kingdombot.Application do
       [
         {Phoenix.PubSub, name: Kingdombot.PubSub},
         Kingdombot.Telemetry.Exporter,
+        Kingdombot.LogStore,
         Kingdombot.Discord.Triggers
       ] ++
         database_children() ++
@@ -42,6 +43,7 @@ defmodule Kingdombot.Application do
     opts = [strategy: :one_for_one, name: Kingdombot.Supervisor]
     result = Supervisor.start_link(children, opts)
     maybe_add_telemetry_logger()
+    maybe_add_log_store_logger()
     result
   end
 
@@ -57,6 +59,28 @@ defmodule Kingdombot.Application do
     OpentelemetryLoggerMetadata.setup()
     OpentelemetryBandit.setup()
     OpentelemetryPhoenix.setup(adapter: :bandit)
+  end
+
+  defp maybe_add_log_store_logger do
+    if Kingdombot.LogStore.configured?() do
+      case :logger.add_handler(:kingdombot_log_store, Kingdombot.LogStore.Handler, %{
+             level: :info,
+             config: %{}
+           }) do
+        :ok ->
+          :ok
+
+        {:error, {:already_exist, _handler}} ->
+          :ok
+
+        {:error, reason} ->
+          require Logger
+          Logger.warning("Could not attach raw log store handler: #{inspect(reason)}")
+          :ok
+      end
+    end
+
+    :ok
   end
 
   defp maybe_add_telemetry_logger do

@@ -14,6 +14,7 @@ import {
   isPublicSitePath,
   isPublicVerifyPath,
   loginHref,
+  verifyCallbackRewrite,
   mfaHref,
   retiredHostRedirect,
   safeRedirectTarget,
@@ -72,6 +73,15 @@ describe("host surfaces", () => {
       "/api/discord/role-connection/callback",
     );
     expect(verifyRequestPath("/assets/app.js")).toBe("/assets/app.js");
+  });
+
+  test("registered apex verify callback rewrites only on acw.rest", () => {
+    expect(verifyCallbackRewrite("acw.rest", "/auth/discord/callback")).toBe(
+      "/api/discord/role-connection/callback",
+    );
+    expect(verifyCallbackRewrite("www.acw.rest", "/auth/discord/callback")).toBeNull();
+    expect(verifyCallbackRewrite("verify.acw.rest", "/auth/discord/callback")).toBeNull();
+    expect(verifyCallbackRewrite("acw.rest", "/callback")).toBeNull();
   });
 
   test("verify host and localhost links", () => {

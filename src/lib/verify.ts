@@ -41,10 +41,15 @@ export function verifyTierParam(value: unknown): DiscordTier {
     : "none";
 }
 
-/** Exact redirect URI registered in the Discord developer portal. */
+/**
+ * Exact redirect URI registered in the Discord developer portal. Production
+ * reuses the existing registered apex callback route (rewritten by middleware
+ * to the verify callback API handler) because Discord's developer portal
+ * redirect URI list is not editable through the bot token API.
+ */
 export function verifyCallbackUri(hostname: string, origin: string): string {
   if (isLocalHostname(hostname)) return `${origin}/verify/callback`;
-  return "https://verify.acw.rest/callback";
+  return "https://acw.rest/auth/discord/callback";
 }
 
 /** Absolute URL back to the verify landing page with result query params. */
@@ -74,11 +79,13 @@ export function stateCookieHeader(input: {
   value: string;
   secure: boolean;
   maxAgeSeconds?: number;
+  domain?: string;
 }): string {
   const maxAge = input.maxAgeSeconds ?? DISCORD_ROLE_STATE_MAX_AGE_SECONDS;
   return [
     `${DISCORD_ROLE_STATE_COOKIE}=${input.value}`,
     "Path=/",
+    ...(input.domain ? [`Domain=${input.domain}`] : []),
     "HttpOnly",
     "SameSite=Lax",
     `Max-Age=${maxAge}`,
@@ -86,8 +93,16 @@ export function stateCookieHeader(input: {
   ].join("; ");
 }
 
-export function clearedStateCookieHeader(secure: boolean): string {
-  return stateCookieHeader({ value: "", secure, maxAgeSeconds: 0 });
+export function clearedStateCookieHeader(
+  secure: boolean,
+  domain?: string,
+): string {
+  return stateCookieHeader({ value: "", secure, maxAgeSeconds: 0, domain });
+}
+
+/** Shared parent-domain cookie for the cross-subdomain OAuth handoff. */
+export function verifyStateCookieDomain(hostname: string): string | undefined {
+  return isLocalHostname(hostname) ? undefined : ".acw.rest";
 }
 
 export function readCookie(request: Request, name: string): string | null {

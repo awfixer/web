@@ -56,7 +56,7 @@ defmodule Kingdombot.Discord.VerifyChannelTest do
   test "builds the verification embed payload" do
     payload = VerifyChannel.message_payload()
 
-    assert payload.allowed_mentions == %{parse: []}
+    assert payload.allowed_mentions == :none
     assert [embed] = payload.embeds
     assert embed.title == "Verify"
     assert embed.url =~ "https://verify.acw.rest/"
@@ -85,6 +85,21 @@ defmodule Kingdombot.Discord.VerifyChannelTest do
   test "skips posting when the bot embed already exists" do
     embed = VerifyChannel.embed()
     existing = message(@bot_id, [%Embed{title: embed.title, description: embed.description}])
+    TestDiscordApi.configure(get_channel_messages: {:ok, [existing]})
+
+    assert {:ok, :exists} = VerifyChannel.ensure_embed(api: TestDiscordApi, bot_user_id: @bot_id)
+    assert [{:get_channel_messages, [@channel_id, 50]}] = TestDiscordApi.calls()
+  end
+
+  test "recognizes an existing bot embed with markdown emphasis inside the marker" do
+    existing =
+      message(@bot_id, [
+        %Embed{
+          title: "Verify",
+          description: "**Server access is limited to paying **acw.rest** subscribers.**"
+        }
+      ])
+
     TestDiscordApi.configure(get_channel_messages: {:ok, [existing]})
 
     assert {:ok, :exists} = VerifyChannel.ensure_embed(api: TestDiscordApi, bot_user_id: @bot_id)

@@ -7,3 +7,6 @@ BETTERSTACK_DSN=
 BETTERSTACK_ENVIRONMENT=development
 BETTERSTACK_OTEL_ENDPOINT=https://s3015274.us-west-2a.betterstackdata.com
 BETTERSTACK_OTEL_TOKEN=
+
+# Central Neon raw logs database connection (database `logs`, app_logs table).
+LOGS_DATABASE_URL=
