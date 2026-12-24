@@ -240,7 +240,9 @@ defmodule Kingdombot.LogStore do
 
   defp default_environment do
     Application.get_env(:kingdombot, :betterstack_telemetry, [])
-    |> Keyword.get(:environment, to_string(Mix.env()))
+    |> Keyword.get(:environment)
+    |> Kernel.||(System.get_env("BETTERSTACK_ENVIRONMENT"))
+    |> Kernel.||("production")
   end
 
   defp default_release do
