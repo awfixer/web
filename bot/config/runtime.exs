@@ -128,12 +128,49 @@ quarantine_role_id =
       end
   end
 
+parse_discord_id = fn name ->
+  case get_env.(name) do
+    nil ->
+      nil
+
+    value ->
+      case Integer.parse(String.trim(value)) do
+        {id, ""} when id > 0 ->
+          id
+
+        _other ->
+          raise "#{name} must be a positive Discord ID, got: #{inspect(value)}"
+      end
+  end
+end
+
+verified_role_id = parse_discord_id.("DISCORD_VERIFIED_ROLE_ID")
+verification_exempt_role_id = parse_discord_id.("DISCORD_VERIFY_EXEMPT_ROLE_ID")
+
+verification_kick_grace_seconds =
+  case get_env.("DISCORD_KICK_UNVERIFIED_GRACE_HOURS") do
+    nil ->
+      86_400
+
+    value ->
+      case Integer.parse(String.trim(value)) do
+        {hours, ""} when hours >= 0 ->
+          hours * 3600
+
+        _other ->
+          raise "DISCORD_KICK_UNVERIFIED_GRACE_HOURS must be a non-negative integer, got: #{inspect(value)}"
+      end
+  end
+
 config :kingdombot,
   discord_trigger_channel_ids: discord_trigger_channel_ids,
   discord_owner_id: discord_owner_id,
   sticky_roles_file: sticky_roles_file,
   quarantine_file: quarantine_file,
   quarantine_role_id: quarantine_role_id,
+  verified_role_id: verified_role_id,
+  verification_exempt_role_id: verification_exempt_role_id,
+  verification_kick_grace_seconds: verification_kick_grace_seconds,
   accounts_file: accounts_file
 
 unless config_env() == :test do
@@ -247,7 +284,8 @@ if config_env() != :test do
       database_url: database_url,
       accounts_store: :postgres,
       role_keeper_store: :postgres,
-      quarantine_store: :postgres
+      quarantine_store: :postgres,
+      verification_store: :postgres
   end
 
   if upstash_redis_rest_url && upstash_redis_rest_token do
@@ -261,6 +299,10 @@ nostrum_options = [
   ffmpeg: false,
   youtubedl: false,
   streamlink: false,
+  # The REST runtime starts on every Machine; the gateway shard is opened
+  # explicitly by the Redis leader through Kingdombot.Discord.Gateway so two
+  # Machines never connect to the Discord gateway at once.
+  num_shards: :manual,
   gateway_intents: [
     :guilds,
     :guild_members,
@@ -337,6 +379,7 @@ if config_env() == :prod do
     database_url: database_url,
     accounts_store: :postgres,
     role_keeper_store: :postgres,
+    verification_store: :postgres,
     redis: %{url: upstash_redis_rest_url, token: upstash_redis_rest_token},
     dashboard_url: dashboard_url || "https://dash.acw.rest",
     accounts_url: accounts_url || "https://accounts.acw.rest",

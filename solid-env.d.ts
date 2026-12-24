@@ -45,6 +45,7 @@ declare module 'virtual:solid-env/server' {
     readonly "CF_ACCESS_CLIENT_SECRET": __Out<__Schema["server"]["CF_ACCESS_CLIENT_SECRET"]>;
     readonly "DISCORD_CLIENT_ID": __Out<__Schema["server"]["DISCORD_CLIENT_ID"]>;
     readonly "DISCORD_CLIENT_SECRET": __Out<__Schema["server"]["DISCORD_CLIENT_SECRET"]>;
+    readonly "DISCORD_ROLE_TOKEN_KEY": __Out<__Schema["server"]["DISCORD_ROLE_TOKEN_KEY"]>;
     readonly "BOT_API_URL": __Out<__Schema["server"]["BOT_API_URL"]>;
     readonly "BOT_API_SECRET": __Out<__Schema["server"]["BOT_API_SECRET"]>;
     readonly "BETTERSTACK_DSN": __Out<__Schema["server"]["BETTERSTACK_DSN"]>;

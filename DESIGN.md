@@ -279,6 +279,12 @@ rules, and content carry it.
   native `<fieldset>` radio group for store credit vs. saved card, inline
   cancellation confirmation, and a bordered recovery panel for failed payments;
   selected plan cards change border weight, not color.
+- **verify.acw.rest** — public Discord Linked Roles verification flow in the
+  minimal auth shell (`AuthChrome` label `verify`). One hairline panel holds a
+  mono kicker, a serif display headline, a serif lede, numbered hairline
+  steps, and primary/secondary rectangular buttons; result states reuse the
+  same panel with a status/alert message. No wheel, accents, shadows, or new
+  radii; styles live in `src/styles/verify.css`.
 - **Bot status page** (`bot/priv/static/assets/app.css`, checked in) mirrors the
   same contract without a build step: `light-dark()` tokens, hairline ledger
   rows, mono display next to a serif lede, square theme toggle, bracketed

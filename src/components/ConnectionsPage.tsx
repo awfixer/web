@@ -7,8 +7,13 @@ import {
   unlinkBotLink,
   type BotDashboard,
 } from "../lib/bot";
+import { discordTierLabel } from "../lib/discord-role";
+import {
+  disconnectDiscordRoleConnection,
+  syncDiscordRoleConnectionNow,
+} from "../lib/discord-role-actions";
 import { errorText } from "../lib/errors";
-import { dashRedirectUrl } from "../lib/hosts";
+import { dashRedirectUrl, verifyPageHref } from "../lib/hosts";
 import { botDashboardQuery } from "../lib/queries";
 import { currentHostname } from "../lib/runtime-url";
 import { captureException } from "../lib/betterstack-client";
@@ -26,6 +31,16 @@ const PROVIDER_ERRORS: Record<string, string> = {
   unauthorized: "The provider rejected the authorization. Try again.",
   failed: "Could not connect that account. Try again.",
 };
+function formatSyncedAt(value: string | null): string | null {
+  if (!value) return null;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  return date.toLocaleString(undefined, {
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
+}
+
 function membershipLabel(state: BotDashboard["memberState"]): string {
   switch (state) {
     case "member":
@@ -50,7 +65,11 @@ export default function ConnectionsPage(props: {
   const [discordPending, setDiscordPending] = createSignal(false);
   const [discordError, setDiscordError] = createSignal<string | null>(null);
   const [unlinkDiscordPending, setUnlinkDiscordPending] = createSignal(false);
+  const [syncPending, setSyncPending] = createSignal(false);
+  const [syncNotice, setSyncNotice] = createSignal<string | null>(null);
   const host = () => currentHostname();
+  const verifyHref = () =>
+    verifyPageHref(host(), "?utm_source=dash&utm_medium=connections");
 
   const data = createMemo(() => dashboard.data);
   const canUseBot = () =>
@@ -76,6 +95,7 @@ export default function ConnectionsPage(props: {
     if (discordPending()) return;
     setDiscordPending(true);
     setDiscordError(null);
+    setSyncNotice(null);
     try {
       const returnUrl = dashRedirectUrl("/connections", host());
       const result = await authClient.linkSocial({
@@ -109,7 +129,19 @@ export default function ConnectionsPage(props: {
     if (unlinkDiscordPending()) return;
     setUnlinkDiscordPending(true);
     setDiscordError(null);
+    setSyncNotice(null);
     try {
+      // Clear Linked Roles metadata and stored tokens while the Discord
+      // account link still identifies the user. Best-effort: disabling the
+      // link on the website must still work if Discord is unreachable; the
+      // reconciliation cron cleans up rows whose link is gone.
+      try {
+        await disconnectDiscordRoleConnection();
+      } catch (cause) {
+        captureException(cause, {
+          tags: { area: "discord-role", operation: "clearBeforeUnlink" },
+        });
+      }
       const listed = await authClient.listAccounts();
       if (listed.error) {
         setDiscordError(
@@ -140,6 +172,31 @@ export default function ConnectionsPage(props: {
       setDiscordError("Could not disconnect Discord. Try again.");
     } finally {
       setUnlinkDiscordPending(false);
+    }
+  }
+
+  async function syncDiscordRoles() {
+    if (syncPending()) return;
+    setSyncPending(true);
+    setDiscordError(null);
+    setSyncNotice(null);
+    try {
+      const result = await syncDiscordRoleConnectionNow();
+      if (result.error) {
+        setDiscordError(result.error);
+        return;
+      }
+      setSyncNotice("Discord roles updated.");
+    } catch (cause) {
+      captureException(cause, {
+        tags: { area: "discord-role", operation: "syncNow" },
+      });
+      setDiscordError("Could not update Discord roles. Try again.");
+    } finally {
+      setSyncPending(false);
+      await queryClient.invalidateQueries({
+        queryKey: botDashboardQuery().queryKey,
+      });
     }
   }
 
@@ -268,8 +325,67 @@ export default function ConnectionsPage(props: {
                         {membershipLabel(current().memberState)}
                       </dd>
                     </div>
+                    <div>
+                      <dt class="caps">Server access</dt>
+                      <dd
+                        class={
+                          current().discordAccess.verified
+                            ? "dash-ok"
+                            : "dash-warn"
+                        }
+                      >
+                        {current().discordAccess.verified
+                          ? `Verified · ${discordTierLabel(current().discordAccess.tier)}`
+                          : current().discordAccess.authorized
+                            ? "No active subscription"
+                            : "Verification not completed"}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt class="caps">Linked Roles</dt>
+                      <dd>
+                        {current().discordAccess.authorized
+                          ? "Authorized"
+                          : "Not authorized"}
+                      </dd>
+                    </div>
+                    <Show when={current().discordAccess.lastSyncedAt}>
+                      {(value) => (
+                        <div>
+                          <dt class="caps">Last synced</dt>
+                          <dd>{formatSyncedAt(value()) ?? value()}</dd>
+                        </div>
+                      )}
+                    </Show>
                   </dl>
+                  <p class="account-muted">
+                    Server access is a Discord Linked Role: the Verified role
+                    plus your Base, Pro, or Max role. Discord applies the roles
+                    from your live subscription; an active paid plan is
+                    required. If Linked Roles isn't authorized yet, open
+                    verification and approve it in Discord.
+                  </p>
+                  <Show when={current().discordAccess.error}>
+                    {(message) => (
+                      <p class="account-muted" role="alert">
+                        {message()}
+                      </p>
+                    )}
+                  </Show>
                   <div class="dash-actions">
+                    <a class="account-button" href={verifyHref()}>
+                      Open verification
+                    </a>
+                    <Show when={current().discordAccess.authorized}>
+                      <button
+                        type="button"
+                        class="account-button account-button-primary"
+                        onClick={syncDiscordRoles}
+                        disabled={syncPending()}
+                      >
+                        {syncPending() ? "Syncing…" : "Sync roles now"}
+                      </button>
+                    </Show>
                     <button
                       type="button"
                       class="account-button"
@@ -283,6 +399,13 @@ export default function ConnectionsPage(props: {
                   </div>
                 </Show>
 
+                <Show when={syncNotice()}>
+                  {(message) => (
+                    <p class="account-alert" role="status">
+                      {message()}
+                    </p>
+                  )}
+                </Show>
                 <Show when={discordError()}>
                   {(message) => (
                     <p class="shop-error" role="alert">

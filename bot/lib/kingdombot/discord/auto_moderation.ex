@@ -10,7 +10,7 @@ defmodule Kingdombot.Discord.AutoModeration do
 
   require Logger
 
-  alias Kingdombot.Discord.{DiscordApi, Quarantine}
+  alias Kingdombot.Discord.{DiscordApi, ModerationLog, Quarantine}
 
   @default_reason "Auto moderation configuration by Kingdombot"
   @default_block_message "That message isn't allowed in this server."
@@ -328,6 +328,10 @@ defmodule Kingdombot.Discord.AutoModeration do
       action_type: to_string(summary.action_type),
       trigger_type: to_string(summary.rule_trigger_type)
     })
+
+    unless Keyword.get(opts, :log, true) == false do
+      ModerationLog.auto_moderation_execution(summary, opts)
+    end
 
     if Keyword.get(opts, :quarantine, false) and summary.action_type == 4 do
       quarantine_opts =

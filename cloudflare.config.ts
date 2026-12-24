@@ -15,14 +15,17 @@ export default defineConfig({
       "www.acw.rest",
       "accounts.acw.rest",
       "dash.acw.rest",
+      "verify.acw.rest",
       "dash.bot.acw.rest",
     ],
     // Every 5 minutes: remove unverified accounts older than 24h and send
     // any pending MFA/passkey requirement emails. Every minute: poll Resend's
-    // Receiving API for owner replies to support tickets.
+    // Receiving API for owner replies to support tickets. Every 15 minutes:
+    // reconcile Discord Linked Roles metadata against current subscriptions.
     triggers: [
       triggers.scheduled({ schedule: "*/5 * * * *" }),
       triggers.scheduled({ schedule: "* * * * *" }),
+      triggers.scheduled({ schedule: "*/15 * * * *" }),
     ],
     workersDev: false,
     // Cloudflare's native Workers observability exports console logs and
@@ -71,6 +74,7 @@ export default defineConfig({
       CF_ACCESS_CLIENT_SECRET: bindings.secret(),
       DISCORD_CLIENT_ID: bindings.secret(),
       DISCORD_CLIENT_SECRET: bindings.secret(),
+      DISCORD_ROLE_TOKEN_KEY: bindings.secret(),
       BOT_API_URL: bindings.secret(),
       BOT_API_SECRET: bindings.secret(),
       BETTERSTACK_DSN: bindings.secret(),

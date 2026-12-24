@@ -1,9 +1,10 @@
 defmodule Kingdombot.Discord.QuarantineTest do
   use ExUnit.Case, async: true
 
-  alias Kingdombot.Discord.{Quarantine, QuarantineStore}
+  alias Kingdombot.Discord.{ModerationLog, Quarantine, QuarantineStore}
   alias Kingdombot.TestDiscordApi
   alias Nostrum.Struct.Guild.{Member, Role}
+  alias Nostrum.Struct.Message
 
   @guild_id 100
   @user_id 400
@@ -19,7 +20,7 @@ defmodule Kingdombot.Discord.QuarantineTest do
     spec = Supervisor.child_spec({QuarantineStore, name: store, file: nil}, id: store)
     start_supervised!(spec)
 
-    %{store: store, opts: [api: TestDiscordApi, store: store]}
+    %{store: store, opts: [api: TestDiscordApi, store: store, log: false]}
   end
 
   defp role(id, name) do
@@ -215,6 +216,49 @@ defmodule Kingdombot.Discord.QuarantineTest do
              Quarantine.enforce_member(@guild_id, @user_id, [@quarantine_role_id], opts)
 
     assert TestDiscordApi.calls() == []
+  end
+
+  test "posts quarantine and release audit logs to the moderator-only channel", %{
+    store: store
+  } do
+    opts = [api: TestDiscordApi, store: store, moderator_id: 777]
+
+    TestDiscordApi.configure(
+      get_member: {:ok, %Member{user_id: @user_id, roles: [@guild_id, @member_role_id]}},
+      get_roles:
+        {:ok,
+         [
+           role(@guild_id, "@everyone"),
+           role(@member_role_id, "Member"),
+           role(@quarantine_role_id, "Quarantined")
+         ]},
+      modify_member: {:ok, %Member{user_id: @user_id, roles: [@quarantine_role_id]}},
+      get_guild_channels: {:ok, []},
+      create_message: {:ok, %Message{id: 1}},
+      remove_timeout: {:ok, %Member{}}
+    )
+
+    assert {:ok, _record} =
+             Quarantine.quarantine(@guild_id, @user_id, opts ++ [reason: "spam"])
+
+    assert {:ok, _record} = Quarantine.release(@guild_id, @user_id, opts ++ [reason: "appeal"])
+
+    messages =
+      TestDiscordApi.calls()
+      |> Enum.filter(&match?({:create_message, [_, _]}, &1))
+      |> Enum.map(fn {:create_message, [channel_id, payload]} ->
+        assert channel_id == ModerationLog.channel_id()
+        assert payload.flags == 32_768
+        get_in(payload, [:components, Access.at(0), :components, Access.at(0), :content])
+      end)
+
+    assert [applied, released] = messages
+    assert applied =~ "Quarantine applied"
+    assert applied =~ "<@#{@user_id}>"
+    assert applied =~ "Moderator:** <@777>"
+    assert applied =~ "Reason:** spam"
+    assert released =~ "Quarantine released"
+    assert released =~ "Reason:** appeal"
   end
 
   test "uses the configured quarantine role and resets non-zero permissions", %{

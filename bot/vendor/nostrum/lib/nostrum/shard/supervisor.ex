@@ -83,8 +83,6 @@ defmodule Nostrum.Shard.Supervisor do
   end
 
   def start_link(_args) do
-    {_url, gateway_shard_count} = Util.gateway()
-
     on_start =
       DynamicSupervisor.start_link(
         __MODULE__,
@@ -97,14 +95,15 @@ defmodule Nostrum.Shard.Supervisor do
         on_start
 
       value ->
+        {_url, gateway_shard_count} = Util.gateway()
         {lowest, highest, total} = cast_shard_range(gateway_shard_count, value)
 
         shard_range = lowest..highest
 
         for num <- shard_range, do: connect(num - 1, total)
-    end
 
-    on_start
+        on_start
+    end
   end
 
   def update_status(status, game, stream, type) do

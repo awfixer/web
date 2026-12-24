@@ -31,6 +31,7 @@ defmodule Kingdombot.Discord.Consumer do
   alias Kingdombot.Discord.RoleEnforcer
   alias Kingdombot.Discord.RoleKeeper
   alias Kingdombot.Discord.SpamTrap
+  alias Kingdombot.Discord.Verification
   alias Kingdombot.Status
 
   def start_link(opts) do
@@ -40,6 +41,7 @@ defmodule Kingdombot.Discord.Consumer do
   @impl GenServer
   def init([]) do
     Nostrum.ConsumerGroup.join(self())
+    schedule_verification_sweep()
 
     # If the gateway became ready before this consumer joined the consumer
     # group, the READY event was missed. Catch up using Nostrum's cached bot
@@ -59,6 +61,7 @@ defmodule Kingdombot.Discord.Consumer do
           register_commands()
           reconcile_sticky_roles()
           reconcile_quarantines()
+          reconcile_verification()
           SpamTrap.ensure_notice(bot_user_id: user.id)
         end)
     end
@@ -81,6 +84,23 @@ defmodule Kingdombot.Discord.Consumer do
         end
       end)
 
+    {:noreply, state}
+  end
+
+  def handle_info(:verification_sweep, state) do
+    {:ok, _pid} =
+      Task.start(fn ->
+        try do
+          Verification.sweep()
+        rescue
+          e ->
+            Logger.error(
+              "Error in verification sweep: #{Exception.format(:error, e, __STACKTRACE__)}"
+            )
+        end
+      end)
+
+    schedule_verification_sweep()
     {:noreply, state}
   end
 
@@ -113,6 +133,7 @@ defmodule Kingdombot.Discord.Consumer do
         register_commands()
         reconcile_sticky_roles()
         reconcile_quarantines()
+        reconcile_verification()
         SpamTrap.ensure_notice(bot_user_id: ready.user.id)
         :ok
       end
@@ -155,6 +176,7 @@ defmodule Kingdombot.Discord.Consumer do
        when is_integer(user_id) and is_list(roles) do
     Quarantine.enforce_member(guild_id, user_id, roles)
     RoleEnforcer.enforce_member(guild_id, user_id, roles)
+    Verification.handle_member_update(guild_id, user_id, roles)
   end
 
   defp do_handle_event(
@@ -163,6 +185,7 @@ defmodule Kingdombot.Discord.Consumer do
        when is_integer(user_id) and is_list(roles) do
     Quarantine.enforce_member(guild_id, user_id, roles)
     RoleEnforcer.enforce_member(guild_id, user_id, roles)
+    Verification.handle_member_add(guild_id, user_id, roles)
   end
 
   defp do_handle_event({:CHANNEL_CREATE, %{guild_id: guild_id, id: channel_id}, _ws_state})
@@ -311,6 +334,21 @@ defmodule Kingdombot.Discord.Consumer do
     end
 
     :ok
+  end
+
+  defp reconcile_verification do
+    with {:ok, guild_id} <- configured_guild_id() do
+      _ =
+        Kingdombot.Sentry.start_task(fn ->
+          Verification.backfill(guild_id)
+        end)
+    end
+
+    :ok
+  end
+
+  defp schedule_verification_sweep do
+    Process.send_after(self(), :verification_sweep, 60_000)
   end
 
   defp register_commands do

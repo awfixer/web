@@ -2,6 +2,8 @@ import { GET } from "@solidjs/web/server-functions";
 
 import { requireStepUpAccount } from "../server/account";
 import { botApi, linkedDiscordId } from "../server/bot";
+import { getDiscordRoleStatus } from "../server/discord-role";
+import type { DiscordRoleStatus } from "./discord-role";
 
 export interface BotStatus {
   gateway: string;
@@ -50,6 +52,7 @@ export interface BotDashboard {
   nowPlaying: BotNowPlaying | null;
   playbackState: string;
   error: string | null;
+  discordAccess: DiscordRoleStatus;
 }
 
 const DEFAULT_PROVIDERS: BotProviderLink[] = [
@@ -170,7 +173,11 @@ export const getBotDashboard = GET(async (): Promise<BotDashboard> => {
   const userResultPromise = discordId
     ? botApi(`/api/bot/users/${encodeURIComponent(discordId)}`, { discordId })
     : null;
-  const statusResult = await botApi("/api/bot/status");
+  const statusResultPromise = botApi("/api/bot/status");
+  // Discord role status only touches Neon (not the bot API), so it overlaps
+  // the bot round-trips.
+  const discordAccessPromise = getDiscordRoleStatus(discordId, account.id);
+  const statusResult = await statusResultPromise;
   const status = statusResult.ok ? mapStatus(statusResult.data) : null;
 
   if (!discordId || !userResultPromise) {
@@ -187,6 +194,7 @@ export const getBotDashboard = GET(async (): Promise<BotDashboard> => {
       error: statusResult.ok
         ? null
         : (statusResult.error ?? "The bot API is not configured yet."),
+      discordAccess: await discordAccessPromise,
     };
   }
 
@@ -203,6 +211,7 @@ export const getBotDashboard = GET(async (): Promise<BotDashboard> => {
       nowPlaying: null,
       playbackState: "error",
       error: userResult.error ?? "Could not reach the bot right now.",
+      discordAccess: await discordAccessPromise,
     };
   }
 
@@ -224,6 +233,7 @@ export const getBotDashboard = GET(async (): Promise<BotDashboard> => {
     nowPlaying: mapNowPlaying(userResult.data),
     playbackState: asString(root.playback_state) ?? "error",
     error: null,
+    discordAccess: await discordAccessPromise,
   };
 });
 

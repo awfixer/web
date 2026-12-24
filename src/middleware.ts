@@ -17,14 +17,17 @@ import { readSessionForRequest } from "./lib/session-retry";
 import {
   accountsHref,
   acwOrigin,
+  DISCORD_JOIN_URL,
   dashInternalToPublic,
   isAuthPath,
   isKnownGatedSitePath,
   isLocalHostname,
   isPublicAccountsPath,
   isPublicSitePath,
+  isPublicVerifyPath,
   retiredHostRedirect,
   surfaceForHost,
+  verifyRequestPath,
 } from "./lib/hosts";
 import { loadShopCatalog } from "./lib/medusa";
 import { hasFreshStepUp } from "./lib/mfa";
@@ -49,6 +52,13 @@ function redirect(location: string, status = 302): Response {
     status,
     headers: { location, "cache-control": "no-store" },
   });
+}
+
+/** Same-origin request with the pathname swapped for an internal route. */
+function rewriteRequestPath(request: Request, pathname: string): Request {
+  const url = new URL(request.url);
+  url.pathname = pathname;
+  return new Request(url.toString(), request);
 }
 
 interface GateSession {
@@ -107,6 +117,43 @@ async function hostGate(
   // (requireAccount / requireStepUpAccount) and must stay reachable for
   // public pages' data too.
   if (pathname.startsWith("/api/") || pathname.startsWith("/_server")) {
+    return {};
+  }
+
+  if (surface === "verify") {
+    if (!isPublicVerifyPath(pathname)) {
+      return {
+        response: new Response("Not found", {
+          status: 404,
+          headers: { "content-type": "text/plain; charset=utf-8" },
+        }),
+      };
+    }
+    if (
+      pathname.startsWith("/images/") ||
+      pathname.startsWith("/assets/") ||
+      pathname === "/favicon.ico"
+    ) {
+      return {};
+    }
+    // Direct visits with no query string (no UTM, redirect, or OAuth/result
+    // params) belong at the join link, not the verification flow. Discord
+    // opens the configured verification URL with its marker query string.
+    if (url.search === "") {
+      return { response: redirect(DISCORD_JOIN_URL) };
+    }
+    if (request.method !== "GET" && request.method !== "HEAD") {
+      return {
+        response: new Response("Method not allowed", {
+          status: 405,
+          headers: { allow: "GET, HEAD" },
+        }),
+      };
+    }
+    const internal = verifyRequestPath(pathname);
+    if (internal !== pathname) {
+      return { request: rewriteRequestPath(request, internal) };
+    }
     return {};
   }
 
@@ -211,6 +258,11 @@ async function hostGate(
       return {
         response: redirect(`/dash${rest}${url.search}`, 302),
       };
+    }
+    // Local development serves the verify OAuth endpoints under /verify/*.
+    const verifyInternal = verifyRequestPath(pathname);
+    if (verifyInternal !== pathname) {
+      return { request: rewriteRequestPath(request, verifyInternal) };
     }
   }
 

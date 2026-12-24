@@ -30,6 +30,7 @@ defmodule Kingdombot.Application do
         [
           Kingdombot.Discord.RoleKeeper,
           Kingdombot.Discord.QuarantineStore,
+          Kingdombot.Discord.VerificationStore,
           Kingdombot.Accounts,
           Kingdombot.Accounts.PlaybackCache,
           {Finch, name: Kingdombot.Finch},
@@ -91,6 +92,7 @@ defmodule Kingdombot.Application do
   defp discord_children do
     if Application.get_env(:kingdombot, :start_discord_bot, false) do
       [
+        Kingdombot.Discord.Runtime,
         {DynamicSupervisor, name: Kingdombot.Discord.GatewaySupervisor, strategy: :one_for_one},
         Kingdombot.Discord.GatewayLeader
       ]

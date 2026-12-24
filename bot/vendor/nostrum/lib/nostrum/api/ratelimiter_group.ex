@@ -40,9 +40,15 @@ defmodule Nostrum.Api.RatelimiterGroup do
     limiters = :pg.get_members(@scope_name, @group_name)
     # "Processes are returned in no specific order."
     sorted = Enum.sort(limiters)
-    total = length(sorted)
-    selected = :erlang.phash2(bucket, total)
-    Enum.at(sorted, selected)
+
+    case sorted do
+      [] ->
+        raise "No Nostrum API ratelimiter is running; start the Nostrum runtime before making Discord REST requests"
+
+      _limiters ->
+        selected = :erlang.phash2(bucket, length(sorted))
+        Enum.at(sorted, selected)
+    end
   end
 
   @doc "Join the given ratelimiter to the group."

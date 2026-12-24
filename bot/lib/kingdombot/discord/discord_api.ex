@@ -59,6 +59,29 @@ defmodule Kingdombot.Discord.DiscordApi do
     end)
   end
 
+  @doc "Sends a direct message to a user (ignores failures upstream)."
+  @spec send_dm(integer(), String.t()) :: :ok | {:error, term()}
+  def send_dm(user_id, content) when is_integer(user_id) and is_binary(content) do
+    traced_api("send_dm", %{user_id: user_id}, fn ->
+      with {:ok, channel} <- Api.User.create_dm(user_id),
+           {:ok, _message} <- Api.Message.create(channel.id, %{content: content}) do
+        :ok
+      else
+        {:error, _reason} = error -> error
+        other -> {:error, other}
+      end
+    end)
+  end
+
+  @doc "Lists guild members (used for the verification backfill)."
+  @spec list_guild_members(integer(), pos_integer()) :: {:ok, [Member.t()]} | {:error, term()}
+  def list_guild_members(guild_id, limit \\ 1000)
+      when is_integer(guild_id) and is_integer(limit) and limit > 0 do
+    traced_api("list_guild_members", %{guild_id: guild_id}, fn ->
+      Api.Guild.members(guild_id, %{limit: limit})
+    end)
+  end
+
   @doc "Fetches recent messages from a channel."
   @spec get_channel_messages(integer(), pos_integer()) ::
           {:ok, [Nostrum.Struct.Message.t()]} | {:error, term()}

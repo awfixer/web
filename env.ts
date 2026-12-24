@@ -83,6 +83,10 @@ export default {
     // Optional so builds work without Discord linking configured.
     DISCORD_CLIENT_ID: v.optional(v.pipe(v.string(), v.minLength(1))),
     DISCORD_CLIENT_SECRET: v.optional(v.pipe(v.string(), v.minLength(1))),
+    // AES-256-GCM key material for the Discord Linked Roles user OAuth tokens
+    // stored in discord_role_connections. Generate with:
+    //   openssl rand -base64 32
+    DISCORD_ROLE_TOKEN_KEY: v.optional(v.pipe(v.string(), v.minLength(32))),
     // Elixir bot API origin (Fly.io) and the shared HMAC secret used by the
     // dashboard Worker to call /api/bot/* (status, linked accounts, OAuth
     // start/unlink). Optional so the site builds without the bot API.

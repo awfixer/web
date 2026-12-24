@@ -62,6 +62,9 @@ interface MedusaConfig {
   accessClientSecret?: string;
 }
 
+/** Minimal identity the Medusa customer provisioning and account envelope need. */
+export type AccountIdentity = Pick<Account, "id" | "name" | "email">;
+
 type VariantWithPrice = Omit<
   HttpTypes.StoreProductVariant,
   "calculated_price"
@@ -428,7 +431,7 @@ export async function searchShopProducts(input: {
   }
 }
 
-async function deriveCustomerPassword(account: Account): Promise<string> {
+async function deriveCustomerPassword(account: AccountIdentity): Promise<string> {
   const secret = env.MEDUSA_CUSTOMER_SECRET ?? env.BETTER_AUTH_SECRET;
   const signature = await hmacSha256Hex(
     secret,
@@ -456,7 +459,7 @@ async function deriveCustomerPassword(account: Account): Promise<string> {
  * a second login.
  */
 async function provisionCustomerSdkUncached(
-  account: Account,
+  account: AccountIdentity,
   config: MedusaConfig,
 ): Promise<{ sdk: Medusa; customerId: string }> {
   const password = await deriveCustomerPassword(account);
@@ -543,7 +546,7 @@ const provisioningInFlight = new Map<
 >();
 
 async function provisionCustomerSdk(
-  account: Account,
+  account: AccountIdentity,
   config: MedusaConfig,
 ): Promise<{ sdk: Medusa; customerId: string }> {
   const pending = provisioningInFlight.get(account.id);
@@ -565,7 +568,7 @@ async function provisionCustomerSdk(
  * stay aligned with the customer the cart/checkout flow uses.
  */
 async function accountCustomerContext(
-  account: Account,
+  account: AccountIdentity,
   config?: MedusaConfig,
 ): Promise<{ config: MedusaConfig; customerId: string }> {
   const resolved = config ?? requireMedusaConfig();
@@ -778,7 +781,7 @@ function isoOrNull(value: unknown): string | null {
 async function requestAccountResource<T>(
   config: MedusaConfig,
   path: AccountEndpoint,
-  account: Account,
+  account: AccountIdentity,
   payload: Record<string, unknown> = {},
   timeoutMs = 10_000,
 ): Promise<T> {
@@ -1256,7 +1259,7 @@ function emptySubscriptionOverview(
 }
 
 async function fetchSubscriptionOverview(
-  account: Account,
+  account: AccountIdentity,
   config: MedusaConfig,
 ): Promise<AccountSubscriptionOverview> {
   const { customerId } = await accountCustomerContext(account, config);
@@ -1270,8 +1273,9 @@ async function fetchSubscriptionOverview(
   return mapSubscriptionOverview(response);
 }
 
-export async function loadSubscriptionOverview(
-  account: Account,
+async function loadSubscriptionOverviewFor(
+  account: AccountIdentity,
+  operation: string,
 ): Promise<AccountSubscriptionOverview> {
   const config = medusaConfig();
   if (!config) return emptySubscriptionOverview(false);
@@ -1280,7 +1284,7 @@ export async function loadSubscriptionOverview(
     return await fetchSubscriptionOverview(account, config);
   } catch (error) {
     Sentry.captureException(error, {
-      tags: { area: "medusa", operation: "loadSubscriptionOverview" },
+      tags: { area: "medusa", operation },
     });
     console.error("medusa: failed to load subscription overview", error);
     return emptySubscriptionOverview(
@@ -1288,6 +1292,22 @@ export async function loadSubscriptionOverview(
       "Your subscriptions could not be loaded right now.",
     );
   }
+}
+
+export async function loadSubscriptionOverview(
+  account: Account,
+): Promise<AccountSubscriptionOverview> {
+  return loadSubscriptionOverviewFor(account, "loadSubscriptionOverview");
+}
+
+/**
+ * Subscription snapshot for a Better Auth identity that is not the current
+ * request's session (Discord Linked Roles callback/sync).
+ */
+export async function loadSubscriptionOverviewForIdentity(
+  identity: AccountIdentity,
+): Promise<AccountSubscriptionOverview> {
+  return loadSubscriptionOverviewFor(identity, "loadSubscriptionOverviewForIdentity");
 }
 
 async function runSubscriptionMutation(

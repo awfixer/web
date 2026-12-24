@@ -31,6 +31,12 @@ import type { RouterContext } from "../router";
 export const Route = createRootRouteWithContext<RouterContext>()({
   head: () => pageHead("acw", SITE_DESCRIPTION),
   beforeLoad: async ({ context, location }) => {
+    // The public verification flow manages its own state and must stay
+    // reachable for signed-in accounts that are still pending MFA.
+    if (surfaceForHost(currentHostname()) === "verify") return;
+    if (location.pathname === "/verify" || location.pathname.startsWith("/verify/")) {
+      return;
+    }
     const account = await context.queryClient.ensureQueryData(accountQuery());
     if (!account) return;
     if (location.pathname === "/mfa") return;
@@ -51,7 +57,11 @@ function RootLayout() {
   const pathname = () => location().pathname;
   const surface = () => surfaceForHost(currentHostname());
   const isAuthSurface = () =>
-    surface() === "accounts" || isAuthPath(pathname());
+    surface() === "accounts" ||
+    surface() === "verify" ||
+    isAuthPath(pathname()) ||
+    pathname() === "/verify" ||
+    pathname().startsWith("/verify/");
   const isDashSurface = () =>
     surface() === "dash" ||
     pathname() === "/dash" ||
@@ -62,7 +72,7 @@ function RootLayout() {
       {import.meta.env.SSR ? <ServerHead /> : <ClientHead />}
       <Show
         when={!isAuthSurface()}
-        fallback={<AuthChrome />}
+        fallback={<AuthChrome label={surface() === "verify" ? "verify" : "accounts"} />}
       >
         <Show when={isDashSurface()} fallback={<Nav />}>
           <Nav variant="dash" />

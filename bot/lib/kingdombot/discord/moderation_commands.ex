@@ -10,7 +10,7 @@ defmodule Kingdombot.Discord.ModerationCommands do
 
   import Bitwise
 
-  alias Kingdombot.Discord.{AutoModeration, Ids, Owner, Quarantine}
+  alias Kingdombot.Discord.{AutoModeration, Ids, ModerationLog, Owner, Quarantine}
 
   @moderate_members_bit 1 <<< 40
   @manage_guild_bit 1 <<< 5
@@ -143,10 +143,12 @@ defmodule Kingdombot.Discord.ModerationCommands do
          :ok <- validate_not_self(interaction, user_id) do
       reason = string_option(interaction, "reason") || "Quarantined by a moderator"
       duration = duration_seconds(interaction)
+      actor_id = Owner.interaction_user_id(interaction)
 
       quarantine_opts =
         opts
         |> Keyword.put(:reason, reason)
+        |> Keyword.put(:moderator_id, actor_id)
         |> maybe_put_duration(duration)
 
       case Quarantine.quarantine(guild_id, user_id, quarantine_opts) do
@@ -174,7 +176,8 @@ defmodule Kingdombot.Discord.ModerationCommands do
     with {:ok, guild_id} <- guild_id(interaction),
          {:ok, user_id} <- user_option(interaction) do
       reason = string_option(interaction, "reason") || "Quarantine released by a moderator"
-      opts = Keyword.put(opts, :reason, reason)
+      actor_id = Owner.interaction_user_id(interaction)
+      opts = opts |> Keyword.put(:reason, reason) |> Keyword.put(:moderator_id, actor_id)
 
       case Quarantine.release(guild_id, user_id, opts) do
         {:ok, record} ->
@@ -205,13 +208,18 @@ defmodule Kingdombot.Discord.ModerationCommands do
         )
 
       reason = string_option(interaction, "reason") || "Timed out by a moderator"
+      actor_id = Owner.interaction_user_id(interaction)
 
       case api.timeout_member(guild_id, user_id, seconds, reason) do
         {:ok, _member} ->
+          maybe_log_timeout(api, user_id, seconds, reason, actor_id, opts)
+
           {:ephemeral,
            "`[timeout]` Timed out <@#{user_id}> (`#{user_id}`) for #{div(seconds, 60)} minute(s)."}
 
         :ok ->
+          maybe_log_timeout(api, user_id, seconds, reason, actor_id, opts)
+
           {:ephemeral,
            "`[timeout]` Timed out <@#{user_id}> (`#{user_id}`) for #{div(seconds, 60)} minute(s)."}
 
@@ -265,6 +273,15 @@ defmodule Kingdombot.Discord.ModerationCommands do
       end
     else
       :error -> {:ephemeral, "`[automod]` This command can only be used in a server."}
+    end
+  end
+
+  defp maybe_log_timeout(api, user_id, seconds, reason, actor_id, opts) do
+    unless Keyword.get(opts, :log, true) == false do
+      ModerationLog.timeout_applied(user_id, seconds, reason,
+        api: api,
+        moderator_id: actor_id
+      )
     end
   end
 

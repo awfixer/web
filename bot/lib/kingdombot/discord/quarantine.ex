@@ -13,7 +13,7 @@ defmodule Kingdombot.Discord.Quarantine do
 
   require Logger
 
-  alias Kingdombot.Discord.{DiscordApi, Ids, Permissions, QuarantineStore}
+  alias Kingdombot.Discord.{DiscordApi, Ids, ModerationLog, Permissions, QuarantineStore}
 
   @reason "Quarantined by Kingdombot"
   @default_role_name "Quarantined"
@@ -160,6 +160,15 @@ defmodule Kingdombot.Discord.Quarantine do
           maybe_lock_channels(api, guild_id, role_id, opts)
           maybe_timeout(api, guild_id, user_id, opts)
 
+          unless Keyword.get(opts, :log, true) == false do
+            ModerationLog.quarantine_applied(
+              record,
+              opts
+              |> Keyword.put(:api, api)
+              |> Keyword.put(:reason, record.reason)
+            )
+          end
+
           Logger.info("Quarantined user #{user_id} in guild #{guild_id} with role #{role_id}")
 
           Kingdombot.Sentry.count("discord.quarantine.applied", %{guild_id: guild_id})
@@ -208,12 +217,22 @@ defmodule Kingdombot.Discord.Quarantine do
             end
 
             :ok = QuarantineStore.delete(guild_id, user_id, store)
+            released_record = %{record | previous_roles: restored_roles}
+
+            unless Keyword.get(opts, :log, true) == false do
+              ModerationLog.quarantine_released(
+                released_record,
+                opts
+                |> Keyword.put(:api, api)
+                |> Keyword.put(:reason, release_reason)
+              )
+            end
 
             Logger.info("Released quarantine for user #{user_id} in guild #{guild_id}")
 
             Kingdombot.Sentry.count("discord.quarantine.released", %{guild_id: guild_id})
 
-            {:ok, %{record | previous_roles: restored_roles}}
+            {:ok, released_record}
 
           {:error, _reason} = error ->
             error

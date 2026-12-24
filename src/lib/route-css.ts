@@ -21,6 +21,7 @@ export function routeCssKey(pathname: string): string | undefined {
   }
   if (path === "/account") return "account";
   if (path === "/dash" || path.startsWith("/dash/")) return "account";
+  if (path === "/verify" || path.startsWith("/verify/")) return "verify";
   if (path === "/support") return "support";
   if (path === "/shop" || path.startsWith("/shop/") || path === "/cart") {
     return "shop";

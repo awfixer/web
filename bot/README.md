@@ -93,7 +93,8 @@ lib/kingdombot/
     spotify.ex             Spotify OAuth + currently-playing API
     github.ex              GitHub OAuth + profile API
   discord/
-    gateway.ex             starts/stops Nostrum + consumer on the elected leader
+    runtime.ex             starts Nostrum REST runtime on every Machine (num_shards: :manual)
+    gateway.ex             connects/stops the single Nostrum shard + consumer on the elected leader
     gateway_leader.ex      Upstash Redis lease election for the single gateway connection
     consumer.ex            Nostrum gateway consumer; registers commands, sends auto-replies
     commands.ex            slash command definitions + handlers
@@ -112,6 +113,7 @@ lib/kingdombot/
     auto_moderation.ex     full Auto Moderation rules, recommended presets, gateway action events
     quarantine.ex          role-based quarantine (saved roles, channel locks, timeout, enforce/release)
     quarantine_store.ex    active quarantines (Neon Postgres in prod, memory/JSON locally)
+    moderation_log.ex      shared moderator-only audit channel (1536934922831401125)
     discord_api.ex         Discord REST wrapper for moderation, roles, messages, members
     ids.ex                 Discord snowflake parsing helpers
 lib/kingdombot_web/
@@ -224,8 +226,10 @@ Components V2 warning notice is posted there; it checks recent channel history
 first so restarts and gateway failover do not duplicate the notice. Any
 non-bot, non-webhook message sent in the channel bans the author immediately
 with no appeal path, and the channel is excluded from automatic replies. Each
-successful ban is logged as a Components V2 message in the moderator-only
-channel `1536934922831401125`. The bot needs `BAN_MEMBERS` and permission to
+successful ban is logged as a Components V2 message in the shared
+moderator-only audit channel `1536934922831401125` (`ModerationLog.channel_id/0`,
+also used for quarantine/unquarantine, timeout, and Auto Moderation execution
+logs). The bot needs `BAN_MEMBERS` and permission to
 send messages in that log channel.
 
 ### Bot presence
@@ -477,7 +481,10 @@ APIs. Linked-account tests verify tokens are encrypted before storage.
 | `DISCORD_GUILD_ID` | Fly secret / local env | prod | The one server for auto-replies, membership checks, sticky roles, and clearing legacy guild commands |
 | `DISCORD_OWNER_ID` | Fly secret / local env | prod | User ID allowed to run role commands; production fails closed at boot when unset (server owner `940285292944961537`; local dev falls back to it) |
 | `BOT_API_SECRET` | Fly secret + Worker secret | prod | Shared HMAC secret for Worker → `/api/bot/users/*`; missing = 503 |
-| `DATABASE_URL` | Fly secret / local env | prod | Neon Postgres connection string for the `kingdombot` database (`priv/sql/001_bot_state.sql` + `priv/sql/002_bot_quarantine.sql`) |
+| `DATABASE_URL` | Fly secret / local env | prod | Neon Postgres connection string for the `kingdombot` database (`priv/sql/001_bot_state.sql` + `priv/sql/002_bot_quarantine.sql` + `priv/sql/003_bot_member_verifications.sql`) |
+| `DISCORD_VERIFIED_ROLE_ID` | Fly secret / local env | no | Discord "Verified" Linked Role ID. Setting it enables the unverified-joiner kick sweep; unset leaves kick enforcement off |
+| `DISCORD_KICK_UNVERIFIED_GRACE_HOURS` | Fly env / local env | no | Hours a new member has to verify before being kicked (default `24`; `0` kicks on the next sweep) |
+| `DISCORD_VERIFY_EXEMPT_ROLE_ID` | Fly env / local env | no | Optional role ID whose holders are never kicked by the verification sweep (owner, administrators, and bots are already exempt) |
 | `UPSTASH_REDIS_REST_URL` | Fly secret / local env | prod | Upstash Redis REST URL for the gateway leader lease, shared gateway status, and shared playback/account caches |
 | `UPSTASH_REDIS_REST_TOKEN` | Fly secret / local env | prod | Upstash Redis REST token (write access) |
 | `STICKY_ROLES_FILE` | local env | no | Local-dev fallback JSON file for sticky roles when `DATABASE_URL` is unset |
@@ -667,6 +674,20 @@ the path dependency must exist when dependencies are resolved.
   re-apply the quarantine role; release restores still-existing roles and
   clears the timeout. Quarantined members are skipped by sticky-role
   enforcement so the two systems cannot fight.
+- **Subscriber verification / unverified kicks** (`Kingdombot.Discord.Verification`,
+  `VerificationStore`): the website's Linked Roles (`verify.acw.rest`, metadata
+  `verified` + `tier`) let Discord grant the Verified and Base/Pro/Max roles
+  automatically; the bot handles the one thing Linked Roles cannot — kicking
+  people who join and never verify. `GUILD_MEMBER_ADD` records a pending row
+  (reset on rejoin); gaining the Verified role marks the row verified so a
+  later subscription lapse never kicks (Discord removes the role instead);
+  READY backfills existing unverified members with the grace clock starting at
+  rollout; a minute timer sweeps due rows, DMs a short notice (best effort),
+  kicks, and clears the row. Requires `DISCORD_VERIFIED_ROLE_ID`; default grace
+  is 24h (`DISCORD_KICK_UNVERIFIED_GRACE_HOURS`), optional exempt role via
+  `DISCORD_VERIFY_EXEMPT_ROLE_ID`, and owner/administrators/bots are never
+  kicked. State lives in `bot_member_verifications` (Postgres in production,
+  memory/JSON locally) so all Machines share the grace clock.
 - **Commands**: `/quarantine` (`user`, optional `duration_minutes`, `reason`),
   `/unquarantine` (`user`, `reason`), `/timeout` (`user`,
   `duration_minutes`, `reason`), and `/automod` (`action`: list/apply/enable/
@@ -700,7 +721,8 @@ the path dependency must exist when dependencies are resolved.
   and add its token keys to `Kingdombot.Accounts` (encrypted at rest). The
   dashboard Connections page and the stateless OAuth callback are generic.
 - **Persistence**: production stores linked accounts (`bot_accounts`), sticky
-  roles (`bot_sticky_roles`), and active quarantines (`bot_quarantines`) in
-  Neon Postgres and coordinates the single Discord gateway connection plus
-  shared status in Upstash Redis. Local dev/tests still support in-memory or
-  JSON-file stores when `DATABASE_URL` is unset.
+  roles (`bot_sticky_roles`), active quarantines (`bot_quarantines`), and
+  member verification state (`bot_member_verifications`) in Neon Postgres and
+  coordinates the single Discord gateway connection plus shared status in
+  Upstash Redis. Local dev/tests still support in-memory or JSON-file stores
+  when `DATABASE_URL` is unset.

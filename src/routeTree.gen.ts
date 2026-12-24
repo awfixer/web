@@ -29,6 +29,7 @@ import { Route as SignupRouteImport } from './routes/signup'
 import { Route as SupportRouteImport } from './routes/support'
 import { Route as ThingsRouteImport } from './routes/things'
 import { Route as UsersRouteImport } from './routes/users'
+import { Route as VerifyRouteImport } from './routes/verify'
 import { Route as WhoRouteImport } from './routes/who'
 import { Route as DashIndexRouteImport } from './routes/dash.index'
 import { Route as DashAdminRouteImport } from './routes/dash.admin'
@@ -151,6 +152,11 @@ const ThingsRoute = ThingsRouteImport.update({
 const UsersRoute = UsersRouteImport.update({
   id: '/users',
   path: '/users',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const VerifyRoute = VerifyRouteImport.update({
+  id: '/verify',
+  path: '/verify',
   getParentRoute: () => rootRouteImport,
 } as any)
 const WhoRoute = WhoRouteImport.update({
@@ -290,6 +296,7 @@ export interface FileRoutesByFullPath {
   '/support': typeof SupportRoute
   '/things': typeof ThingsRoute
   '/users': typeof UsersRouteWithChildren
+  '/verify': typeof VerifyRoute
   '/who': typeof WhoRoute
   '/dash/admin': typeof DashAdminRoute
   '/dash/bot': typeof DashBotRoute
@@ -328,6 +335,7 @@ export interface FileRoutesByTo {
   '/support': typeof SupportRoute
   '/things': typeof ThingsRoute
   '/users': typeof UsersRouteWithChildren
+  '/verify': typeof VerifyRoute
   '/who': typeof WhoRoute
   '/dash/admin': typeof DashAdminRoute
   '/dash/bot': typeof DashBotRoute
@@ -374,6 +382,7 @@ export interface FileRoutesById {
   '/support': typeof SupportRoute
   '/things': typeof ThingsRoute
   '/users': typeof UsersRouteWithChildren
+  '/verify': typeof VerifyRoute
   '/who': typeof WhoRoute
   '/dash/admin': typeof DashAdminRoute
   '/dash/bot': typeof DashBotRoute
@@ -421,6 +430,7 @@ export interface FileRouteTypes {
     | '/support'
     | '/things'
     | '/users'
+    | '/verify'
     | '/who'
     | '/dash/admin'
     | '/dash/bot'
@@ -459,6 +469,7 @@ export interface FileRouteTypes {
     | '/support'
     | '/things'
     | '/users'
+    | '/verify'
     | '/who'
     | '/dash/admin'
     | '/dash/bot'
@@ -504,6 +515,7 @@ export interface FileRouteTypes {
     | '/support'
     | '/things'
     | '/users'
+    | '/verify'
     | '/who'
     | '/dash/admin'
     | '/dash/bot'
@@ -550,6 +562,7 @@ export interface RootRouteChildren {
   SupportRoute: typeof SupportRoute
   ThingsRoute: typeof ThingsRoute
   UsersRoute: typeof UsersRouteWithChildren
+  VerifyRoute: typeof VerifyRoute
   WhoRoute: typeof WhoRoute
 }
 
@@ -693,6 +706,13 @@ declare module '@tanstack/solid-router' {
       path: '/users'
       fullPath: '/users'
       preLoaderRoute: typeof UsersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/verify': {
+      id: '/verify'
+      path: '/verify'
+      fullPath: '/verify'
+      preLoaderRoute: typeof VerifyRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/who': {
@@ -989,6 +1009,7 @@ const rootRouteChildren: RootRouteChildren = {
   SupportRoute: SupportRoute,
   ThingsRoute: ThingsRoute,
   UsersRoute: UsersRouteWithChildren,
+  VerifyRoute: VerifyRoute,
   WhoRoute: WhoRoute,
 }
 export const routeTree = rootRouteImport

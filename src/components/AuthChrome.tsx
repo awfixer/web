@@ -7,8 +7,9 @@ import { SquareIcon } from "./Arrow";
  * Minimal acw shell for accounts.acw.rest: the mark, a link back to the site,
  * and the theme toggle. No radial wheel on the auth surfaces.
  */
-export default function AuthChrome() {
+export default function AuthChrome(props: { label?: string } = {}) {
   const host = () => currentHostname();
+  const label = () => props.label ?? "accounts";
   return (
     <header class="auth-chrome">
       <a
@@ -18,8 +19,8 @@ export default function AuthChrome() {
       >
         acw
       </a>
-      <nav class="auth-chrome-links caps" aria-label="Account">
-        <span class="auth-chrome-label">accounts</span>
+      <nav class="auth-chrome-links caps" aria-label={label()}>
+        <span class="auth-chrome-label">{label()}</span>
         <a href={siteHref("/", host())}>acw.rest</a>
         <button
           class="auth-chrome-theme"

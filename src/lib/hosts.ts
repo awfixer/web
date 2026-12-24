@@ -6,6 +6,7 @@
 //   acw.rest / www.acw.rest  — the public site (gated except the allowlist)
 //   accounts.acw.rest        — auth only (login, signup, MFA, device, OTT)
 //   dash.acw.rest            — the merged account + bot dashboard
+//   verify.acw.rest          — public Discord Linked Roles verification flow
 //   discordbot.acw.rest      — the Elixir bot's edge Worker (interactions,
 //                              health, gated status page, OAuth callbacks)
 //
@@ -14,8 +15,17 @@
 
 export const ACW_DOMAIN = "acw.rest";
 
-export type Surface = "site" | "accounts" | "dash";
-export type AcwSubdomain = "www" | "accounts" | "dash" | "discordbot" | null;
+/** Direct visitors to verify.acw.rest (no query string) are sent to join Discord. */
+export const DISCORD_JOIN_URL = "https://l.acw.rest/discord";
+
+export type Surface = "site" | "accounts" | "dash" | "verify";
+export type AcwSubdomain =
+  | "www"
+  | "accounts"
+  | "dash"
+  | "verify"
+  | "discordbot"
+  | null;
 
 export function isLocalHostname(hostname: string): boolean {
   const host = hostname.toLowerCase();
@@ -31,6 +41,7 @@ export function surfaceForHost(hostname: string): Surface {
   const host = hostname.toLowerCase();
   if (host.startsWith("accounts.")) return "accounts";
   if (host.startsWith("dash.")) return "dash";
+  if (host.startsWith("verify.")) return "verify";
   return "site";
 }
 
@@ -158,6 +169,64 @@ export function dashInternalToPublic(pathname: string): string {
   return pathname;
 }
 
+/**
+ * Paths that bypass the global gate on verify.acw.rest. Everything else on
+ * that host is a 404; `/`, `/start`, and `/callback` rewrite to the internal
+ * page/API routes below.
+ */
+export function isPublicVerifyPath(pathname: string): boolean {
+  const path = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
+  return (
+    path === "/" ||
+    path === "/start" ||
+    path === "/callback" ||
+    path === "/verify" ||
+    path.startsWith("/images/") ||
+    path.startsWith("/assets/") ||
+    path === "/favicon.ico"
+  );
+}
+
+/** Internal Worker path for a public verify surface path (page + OAuth API). */
+export function verifyRequestPath(pathname: string): string {
+  const path = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
+  if (path === "/" || path === "/verify") return "/verify";
+  if (path === "/start" || path === "/verify/start") {
+    return "/api/discord/role-connection/start";
+  }
+  if (path === "/callback" || path === "/verify/callback") {
+    return "/api/discord/role-connection/callback";
+  }
+  return pathname;
+}
+
+/** verify.acw.rest/ is the internal /verify page (router rewrite pair). */
+export function verifyPublicToInternal(pathname: string): string {
+  if (pathname === "/" || pathname === "") return "/verify";
+  return pathname;
+}
+
+export function verifyInternalToPublic(pathname: string): string {
+  if (pathname === "/verify" || pathname === "/verify/") return "/";
+  return pathname;
+}
+
+/** Absolute URL of the verify landing page (with query when given). */
+export function verifyPageHref(
+  hostname: string,
+  search = "",
+): string {
+  if (isLocalHostname(hostname)) return `/verify${search}`;
+  return `${acwOrigin("verify", hostname)}/${search}`;
+}
+
+/** Continue link from the verify landing page to the OAuth start endpoint. */
+export function verifyStartHref(hostname: string, search = ""): string {
+  if (isLocalHostname(hostname)) return `/verify/start${search}`;
+  if (surfaceForHost(hostname) === "verify") return `/start${search}`;
+  return `${acwOrigin("verify", hostname)}/start${search}`;
+}
+
 export function accountsHref(path: string, hostname: string): string {
   if (surfaceForHost(hostname) === "accounts" || isLocalHostname(hostname)) {
     return path;
@@ -250,6 +319,7 @@ const TRUSTED_REDIRECT_HOSTS = new Set([
   "www.acw.rest",
   "accounts.acw.rest",
   "dash.acw.rest",
+  "verify.acw.rest",
   "discordbot.acw.rest",
 ]);
 

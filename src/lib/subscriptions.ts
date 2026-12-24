@@ -1,6 +1,7 @@
 import { GET } from "@solidjs/web/server-functions";
 
-import { requireStepUpAccount } from "../server/account";
+import { requireStepUpAccount, type Account } from "../server/account";
+import { syncDiscordRoleConnectionForUser } from "../server/discord-role";
 import {
   cancelAccountSubscription,
   changeAccountSubscriptionFunding,
@@ -65,10 +66,21 @@ function actionError(cause: unknown): string {
  * message (insufficient store credit, missing card, ownership errors, etc.).
  */
 async function runAction(
+  account: Account,
   execute: () => Promise<AccountSubscriptionOverview>,
 ): Promise<SubscriptionActionResult> {
   try {
-    return { ok: true, overview: await execute() };
+    const overview = await execute();
+    // Push the new subscription state (or grace period) to Discord right away
+    // for users who already authorized Linked Roles. A Discord/Neon failure
+    // must never fail the subscription change itself; the reconciliation
+    // cron retries stale rows.
+    try {
+      await syncDiscordRoleConnectionForUser(account.id);
+    } catch (cause) {
+      console.error("[discord-role] post-subscription sync failed", cause);
+    }
+    return { ok: true, overview };
   } catch (cause) {
     return { ok: false, error: actionError(cause) };
   }
@@ -85,9 +97,10 @@ export async function subscribeToPlan(
   input: unknown,
 ): Promise<SubscriptionActionResult> {
   "use server";
-  return runAction(async () => {
+  const account = await requireStepUpAccount();
+  return runAction(account, async () => {
     const data = record(input);
-    return checkoutAccountSubscription(await requireStepUpAccount(), {
+    return checkoutAccountSubscription(account, {
       plan: parseTier(data.plan),
       funding: parseFunding(data.funding),
       paymentMethodId: optionalPaymentMethodId(data.paymentMethodId),
@@ -99,9 +112,10 @@ export async function pauseSubscription(
   subscriptionId: unknown,
 ): Promise<SubscriptionActionResult> {
   "use server";
-  return runAction(async () =>
+  const account = await requireStepUpAccount();
+  return runAction(account, async () =>
     pauseAccountSubscription(
-      await requireStepUpAccount(),
+      account,
       parseSubscriptionId(subscriptionId),
     ),
   );
@@ -111,9 +125,10 @@ export async function resumeSubscription(
   subscriptionId: unknown,
 ): Promise<SubscriptionActionResult> {
   "use server";
-  return runAction(async () =>
+  const account = await requireStepUpAccount();
+  return runAction(account, async () =>
     resumeAccountSubscription(
-      await requireStepUpAccount(),
+      account,
       parseSubscriptionId(subscriptionId),
     ),
   );
@@ -123,9 +138,10 @@ export async function cancelSubscription(
   subscriptionId: unknown,
 ): Promise<SubscriptionActionResult> {
   "use server";
-  return runAction(async () =>
+  const account = await requireStepUpAccount();
+  return runAction(account, async () =>
     cancelAccountSubscription(
-      await requireStepUpAccount(),
+      account,
       parseSubscriptionId(subscriptionId),
     ),
   );
@@ -136,9 +152,10 @@ export async function changeSubscriptionPlan(
   input: unknown,
 ): Promise<SubscriptionActionResult> {
   "use server";
-  return runAction(async () => {
+  const account = await requireStepUpAccount();
+  return runAction(account, async () => {
     const data = record(input);
-    return changeAccountSubscriptionPlan(await requireStepUpAccount(), {
+    return changeAccountSubscriptionPlan(account, {
       subscriptionId: parseSubscriptionId(subscriptionId),
       plan: parseTier(data.plan),
       funding: parseFunding(data.funding),
@@ -152,9 +169,10 @@ export async function changeSubscriptionFunding(
   input: unknown,
 ): Promise<SubscriptionActionResult> {
   "use server";
-  return runAction(async () => {
+  const account = await requireStepUpAccount();
+  return runAction(account, async () => {
     const data = record(input);
-    return changeAccountSubscriptionFunding(await requireStepUpAccount(), {
+    return changeAccountSubscriptionFunding(account, {
       subscriptionId: parseSubscriptionId(subscriptionId),
       funding: parseFunding(data.funding),
       paymentMethodId: optionalPaymentMethodId(data.paymentMethodId),
@@ -166,9 +184,10 @@ export async function retrySubscriptionPayment(
   subscriptionId: unknown,
 ): Promise<SubscriptionActionResult> {
   "use server";
-  return runAction(async () =>
+  const account = await requireStepUpAccount();
+  return runAction(account, async () =>
     retryAccountSubscriptionPayment(
-      await requireStepUpAccount(),
+      account,
       parseSubscriptionId(subscriptionId),
     ),
   );

@@ -10,10 +10,11 @@ defmodule Kingdombot.Discord.SpamTrap do
 
   require Logger
 
-  alias Kingdombot.Discord.DiscordApi
+  alias Kingdombot.Discord.{DiscordApi, ModerationLog}
 
   @channel_id 1_585_197_925_989_097_623
-  @log_channel_id 1_536_934_922_831_401_125
+  # Shared moderator-only audit log channel; see Kingdombot.Discord.ModerationLog.
+  @log_channel_id ModerationLog.channel_id()
   @components_v2_flag 32_768
   @container_type 17
   @text_display_type 10

@@ -1,10 +1,11 @@
 defmodule Kingdombot.Discord.ModerationCommandsTest do
   use ExUnit.Case, async: true
 
-  alias Kingdombot.Discord.{Commands, Interactions, QuarantineStore}
+  alias Kingdombot.Discord.{Commands, Interactions, ModerationLog, QuarantineStore}
   alias Kingdombot.TestDiscordApi
   alias Nostrum.Struct.AutoModerationRule
   alias Nostrum.Struct.Guild.{Member, Role}
+  alias Nostrum.Struct.Message
 
   @guild_id 100
   @moderator_id 400
@@ -19,7 +20,7 @@ defmodule Kingdombot.Discord.ModerationCommandsTest do
     spec = Supervisor.child_spec({QuarantineStore, name: store, file: nil}, id: store)
     start_supervised!(spec)
 
-    %{store: store, opts: [api: TestDiscordApi, store: store]}
+    %{store: store, opts: [api: TestDiscordApi, store: store, log: false]}
   end
 
   defp payload(name, options, permissions \\ @moderation_permission) do
@@ -130,6 +131,57 @@ defmodule Kingdombot.Discord.ModerationCommandsTest do
 
     assert content =~ "[unquarantine]"
     assert content =~ "Released"
+  end
+
+  test "posts quarantine, release, and timeout logs with the moderator", %{store: store} do
+    opts = [api: TestDiscordApi, store: store]
+
+    TestDiscordApi.configure(
+      get_member: {:ok, %Member{user_id: @target_id, roles: [@guild_id, 301]}},
+      get_roles:
+        {:ok,
+         [
+           %Role{id: @guild_id, name: "@everyone", managed: false},
+           %Role{id: 900, name: "Quarantined", managed: false}
+         ]},
+      modify_member: {:ok, %Member{user_id: @target_id, roles: [900]}},
+      get_guild_channels: {:ok, []},
+      create_message: {:ok, %Message{id: 1}},
+      remove_timeout: {:ok, %Member{}},
+      timeout_member: {:ok, %Member{user_id: @target_id}}
+    )
+
+    payload("quarantine", [
+      %{"name" => "user", "value" => to_string(@target_id)},
+      %{"name" => "reason", "value" => "spam"}
+    ])
+    |> Interactions.handle(opts)
+
+    payload("unquarantine", [
+      %{"name" => "user", "value" => to_string(@target_id)},
+      %{"name" => "reason", "value" => "appeal"}
+    ])
+    |> Interactions.handle(opts)
+
+    payload("timeout", [
+      %{"name" => "user", "value" => to_string(@target_id)},
+      %{"name" => "duration_minutes", "value" => 5}
+    ])
+    |> Interactions.handle(opts)
+
+    contents =
+      TestDiscordApi.calls()
+      |> Enum.filter(&match?({:create_message, [_, _]}, &1))
+      |> Enum.map(fn {:create_message, [channel_id, payload]} ->
+        assert channel_id == ModerationLog.channel_id()
+        get_in(payload, [:components, Access.at(0), :components, Access.at(0), :content])
+      end)
+
+    assert [quarantined, released, timed_out] = contents
+    assert quarantined =~ "Moderator:** <@#{@moderator_id}>"
+    assert released =~ "Quarantine released"
+    assert timed_out =~ "Member timed out"
+    assert timed_out =~ "Duration:** 300s"
   end
 
   test "times out a member with /timeout", %{opts: opts} do

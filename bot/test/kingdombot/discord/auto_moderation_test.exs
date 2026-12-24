@@ -7,6 +7,7 @@ defmodule Kingdombot.Discord.AutoModerationTest do
   alias Nostrum.Struct.AutoModerationRule
   alias Nostrum.Struct.Event.AutoModerationRuleExecute
   alias Nostrum.Struct.Guild.{Member, Role}
+  alias Nostrum.Struct.Message
 
   @guild_id 100
   @rule_id 42
@@ -15,6 +16,7 @@ defmodule Kingdombot.Discord.AutoModerationTest do
 
   setup do
     TestDiscordApi.reset()
+    TestDiscordApi.configure(create_message: {:ok, %Message{id: 1}})
     :ok
   end
 

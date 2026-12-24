@@ -3,6 +3,7 @@ import { describe, expect, test } from "vitest";
 import {
   accountsHref,
   authRedirectTarget,
+  DISCORD_JOIN_URL,
   dashHref,
   dashInternalToPublic,
   dashPublicToInternal,
@@ -11,6 +12,7 @@ import {
   isKnownGatedSitePath,
   isPublicAccountsPath,
   isPublicSitePath,
+  isPublicVerifyPath,
   loginHref,
   mfaHref,
   retiredHostRedirect,
@@ -19,6 +21,11 @@ import {
   siteHref,
   siteRedirectUrl,
   surfaceForHost,
+  verifyInternalToPublic,
+  verifyPageHref,
+  verifyPublicToInternal,
+  verifyRequestPath,
+  verifyStartHref,
 } from "./hosts";
 
 describe("host surfaces", () => {
@@ -27,9 +34,61 @@ describe("host surfaces", () => {
     expect(surfaceForHost("www.acw.rest")).toBe("site");
     expect(surfaceForHost("accounts.acw.rest")).toBe("accounts");
     expect(surfaceForHost("dash.acw.rest")).toBe("dash");
+    expect(surfaceForHost("verify.acw.rest")).toBe("verify");
     expect(surfaceForHost("accounts.localhost")).toBe("accounts");
     expect(surfaceForHost("dash.localhost")).toBe("dash");
+    expect(surfaceForHost("verify.localhost")).toBe("verify");
     expect(surfaceForHost("localhost")).toBe("site");
+  });
+
+  test("verify host exposes only the landing page, OAuth endpoints, and assets", () => {
+    for (const path of [
+      "/",
+      "/start",
+      "/callback",
+      "/verify",
+      "/images/og.jpg",
+      "/assets/app.js",
+      "/favicon.ico",
+    ]) {
+      expect(isPublicVerifyPath(path), path).toBe(true);
+    }
+    for (const path of ["/shop", "/verify/start", "/nope", "/verify/callback"]) {
+      expect(isPublicVerifyPath(path), path).toBe(false);
+    }
+  });
+
+  test("verify paths rewrite to the internal page and OAuth API routes", () => {
+    expect(verifyRequestPath("/")).toBe("/verify");
+    expect(verifyRequestPath("/verify")).toBe("/verify");
+    expect(verifyRequestPath("/start")).toBe("/api/discord/role-connection/start");
+    expect(verifyRequestPath("/callback")).toBe(
+      "/api/discord/role-connection/callback",
+    );
+    expect(verifyRequestPath("/verify/start")).toBe(
+      "/api/discord/role-connection/start",
+    );
+    expect(verifyRequestPath("/verify/callback")).toBe(
+      "/api/discord/role-connection/callback",
+    );
+    expect(verifyRequestPath("/assets/app.js")).toBe("/assets/app.js");
+  });
+
+  test("verify host and localhost links", () => {
+    expect(DISCORD_JOIN_URL).toBe("https://l.acw.rest/discord");
+    expect(verifyPublicToInternal("/")).toBe("/verify");
+    expect(verifyInternalToPublic("/verify")).toBe("/");
+    expect(verifyPageHref("acw.rest", "?utm_source=dash")).toBe(
+      "https://verify.acw.rest/?utm_source=dash",
+    );
+    expect(verifyPageHref("localhost")).toBe("/verify");
+    expect(verifyStartHref("verify.acw.rest", "?utm_source=discord")).toBe(
+      "/start?utm_source=discord",
+    );
+    expect(verifyStartHref("acw.rest", "")).toBe(
+      "https://verify.acw.rest/start",
+    );
+    expect(verifyStartHref("localhost", "?x=1")).toBe("/verify/start?x=1");
   });
 
   test("site public allowlist keeps the agreed pages open", () => {

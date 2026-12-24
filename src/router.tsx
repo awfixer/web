@@ -11,6 +11,8 @@ import AppLink from "./components/AppLink";
 import {
   dashInternalToPublic,
   dashPublicToInternal,
+  verifyInternalToPublic,
+  verifyPublicToInternal,
   type Surface,
 } from "./lib/hosts";
 
@@ -39,6 +41,22 @@ function dashRewrite() {
   };
 }
 
+// verify.acw.rest/ is the internal /verify page. Keeping the public URL "/"
+// in the browser means links inside the verification page stay on the bare
+// host; local development keeps the explicit /verify route.
+function verifyRewrite() {
+  return {
+    input: ({ url }: { url: URL }) => {
+      url.pathname = verifyPublicToInternal(url.pathname);
+      return url;
+    },
+    output: ({ url }: { url: URL }) => {
+      url.pathname = verifyInternalToPublic(url.pathname);
+      return url;
+    },
+  };
+}
+
 export function createAppRouter(
   queryClient: QueryClient,
   history?: RouterHistory,
@@ -49,7 +67,11 @@ export function createAppRouter(
     routeTree,
     history,
     context: { queryClient },
-    ...(surface === "dash" ? { rewrite: dashRewrite() } : {}),
+    ...(surface === "dash"
+      ? { rewrite: dashRewrite() }
+      : surface === "verify"
+        ? { rewrite: verifyRewrite() }
+        : {}),
     // Hovering (or touching) a <AppLink> runs the target route's loader early.
     defaultPreload: "intent",
     // Every client-side navigation runs through the native View Transitions
