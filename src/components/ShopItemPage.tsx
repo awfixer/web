@@ -65,7 +65,7 @@ function ShopItemDetail(props: { product: ShopProduct }) {
   const activeImage = createMemo(
     () => selectedImage() ?? images()[0] ?? props.product.thumbnail,
   );
-  const itemPath = createMemo(() => `/shop/item/${props.product.handle}`);
+  const itemPath = createMemo(() => `/things/item/${props.product.handle}`);
 
   const add = useMutation(() => ({
     mutationFn: (input: { variantId: string; quantity: number }) =>
@@ -137,7 +137,7 @@ function ShopItemDetail(props: { product: ShopProduct }) {
         </div>
 
         <div class="shop-item-info">
-          <p class="shop-kicker caps">Shop / Item</p>
+          <p class="shop-kicker caps">Things / Item</p>
           <div class="shop-item-heading">
             <h1 class="shop-item-title">{props.product.title}</h1>
             <Show when={props.product.isTestItem}>
@@ -294,7 +294,7 @@ function ShopItemContent(props: { handle: string }) {
       when={result.data.configured}
       fallback={
         <div class="shop-notice">
-          <h1 class="shop-notice-title">Shop item</h1>
+          <h1 class="shop-notice-title">Curated Consumerism item</h1>
           <p>
             The shop backend is not connected yet.
           </p>
@@ -320,7 +320,7 @@ function ShopItemContent(props: { handle: string }) {
             <h1>Not found.</h1>
             <p>
               That item is not here.{" "}
-              <AppLink to="/shop" class="shop-link">
+              <AppLink to="/things" class="shop-link">
                 Back to shop
               </AppLink>
               .
@@ -337,7 +337,7 @@ function ShopItemContent(props: { handle: string }) {
 export default function ShopItemPage(props: { handle: string }) {
   return (
     <main class="shop-page shop-item-page">
-      <AppLink to="/shop" class="shop-item-back caps">
+      <AppLink to="/things" class="shop-item-back caps">
         <ArrowLeft /> Back to shop
       </AppLink>
       <Loading fallback={<p class="shop-status">Loading item…</p>}>

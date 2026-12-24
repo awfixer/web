@@ -16,7 +16,9 @@ describe("routeCssKey", () => {
     expect(routeCssKey("/noise/")).toBe("noise");
     expect(routeCssKey("/noise/post-slug")).toBe("noise");
     expect(routeCssKey("/pod/episode")).toBe("pod");
-    expect(routeCssKey("/shop/item/thing")).toBe("shop");
+    expect(routeCssKey("/doohickeys")).toBe("things");
+    expect(routeCssKey("/things")).toBe("shop");
+    expect(routeCssKey("/things/item/thing")).toBe("shop");
     expect(routeCssKey("/cart")).toBe("shop");
     expect(routeCssKey("/support/")).toBe("support");
     expect(routeCssKey("/account")).toBe("account");

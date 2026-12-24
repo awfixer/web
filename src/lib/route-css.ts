@@ -4,7 +4,7 @@
 export function routeCssKey(pathname: string): string | undefined {
   const path = pathname.replace(/\/+$/, "") || "/";
   if (path === "/") return "home";
-  if (path === "/things") return "things";
+  if (path === "/doohickeys") return "things";
   if (path === "/places") return "places";
   if (path === "/legal") return "legal";
   if (path === "/noise" || path.startsWith("/noise/")) return "noise";
@@ -23,7 +23,7 @@ export function routeCssKey(pathname: string): string | undefined {
   if (path === "/dash" || path.startsWith("/dash/")) return "account";
   if (path === "/verify" || path.startsWith("/verify/")) return "verify";
   if (path === "/support") return "support";
-  if (path === "/shop" || path.startsWith("/shop/") || path === "/cart") {
+  if (path === "/things" || path.startsWith("/things/") || path === "/cart") {
     return "shop";
   }
   if (path === "/users" || path.startsWith("/users/")) return "users";

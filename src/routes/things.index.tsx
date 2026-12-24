@@ -4,14 +4,14 @@ import ShopPage from "../components/ShopPage";
 import { pageHead } from "../lib/meta";
 import { prefetch, shopCatalogQuery } from "../lib/queries";
 
-export const Route = createFileRoute("/shop/")({
+export const Route = createFileRoute("/things/")({
   loader: ({ context }) => {
     prefetch(context.queryClient, shopCatalogQuery());
   },
   head: () =>
     pageHead(
-      "Shop - acw",
-      "small objects from the acw workshop, fulfilled by Medusa. sign in to keep a cart tied to your account.",
+      "Curated Consumerism - acw",
+      "curated consumerism from the acw workshop, fulfilled by Medusa. sign in to keep a cart tied to your account.",
     ),
   component: ShopPage,
 });

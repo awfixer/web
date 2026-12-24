@@ -54,7 +54,7 @@ describe("host surfaces", () => {
     ]) {
       expect(isPublicVerifyPath(path), path).toBe(true);
     }
-    for (const path of ["/shop", "/verify/start", "/nope", "/verify/callback"]) {
+    for (const path of ["/things", "/verify/start", "/nope", "/verify/callback"]) {
       expect(isPublicVerifyPath(path), path).toBe(false);
     }
   });
@@ -110,10 +110,10 @@ describe("host surfaces", () => {
       "/noise/a-dispatch",
       "/legal",
       "/legal/privacy",
-      "/shop",
-      "/shop/item/thing",
-      "/who",
       "/things",
+      "/things/item/thing",
+      "/doohickeys",
+      "/who",
       "/places",
       "/places/somewhere",
       "/credits",
@@ -146,7 +146,8 @@ describe("host surfaces", () => {
       "/mfa",
       "/device",
       "/one-time-token",
-      "/shop/other",
+      "/things/other",
+      "/shop",
       "/something-new",
     ]) {
       expect(isPublicSitePath(path), path).toBe(false);
@@ -180,7 +181,7 @@ describe("host surfaces", () => {
     expect(isPublicAccountsPath("/device")).toBe(true);
     expect(isPublicAccountsPath("/api/auth/get-session")).toBe(true);
     expect(isPublicAccountsPath("/")).toBe(false);
-    expect(isPublicAccountsPath("/shop")).toBe(false);
+    expect(isPublicAccountsPath("/things")).toBe(false);
     expect(isPublicAccountsPath("/dash")).toBe(false);
   });
 
@@ -209,7 +210,7 @@ describe("cross-host hrefs", () => {
   test("same-surface links stay relative", () => {
     expect(accountsHref("/login", "accounts.acw.rest")).toBe("/login");
     expect(dashHref("/orders", "dash.acw.rest")).toBe("/orders");
-    expect(siteHref("/shop", "acw.rest")).toBe("/shop");
+    expect(siteHref("/things", "acw.rest")).toBe("/things");
   });
 
   test("localhost keeps single-origin paths and /dash routes", () => {
@@ -217,13 +218,15 @@ describe("cross-host hrefs", () => {
     expect(dashHref("/", "localhost")).toBe("/dash");
     expect(dashHref("/orders", "localhost")).toBe("/dash/orders");
     expect(siteHref("/support", "localhost")).toBe("/support");
-    expect(siteRedirectUrl("/shop", "localhost")).toBe("/shop");
+    expect(siteRedirectUrl("/things", "localhost")).toBe("/things");
     expect(dashRedirectUrl("/connections", "localhost")).toBe("/dash/connections");
     expect(loginHref("/cart", "localhost")).toBe("/login?redirect=%2Fcart");
   });
 
   test("redirect params carry absolute production URLs", () => {
-    expect(siteRedirectUrl("/shop", "acw.rest")).toBe("https://acw.rest/shop");
+    expect(siteRedirectUrl("/things", "acw.rest")).toBe(
+      "https://acw.rest/things",
+    );
     expect(dashRedirectUrl("/security", "dash.acw.rest")).toBe(
       "https://dash.acw.rest/security",
     );

@@ -51,10 +51,10 @@ const pagesSection: SiteIndexSection = {
       description: "the front door: acw, and a link to @awfixer on x.",
     },
     {
-      title: "Things",
-      href: "/things",
+      title: "ACW's doohickeys",
+      href: "/doohickeys",
       description:
-        "things made for the love of the game — acwm, a window manager.",
+        "doohickeys built by acw for the love of the game — acwm, a window manager.",
     },
     {
       title: "Noise",
@@ -68,10 +68,10 @@ const pagesSection: SiteIndexSection = {
       description: "places logged by acw, with notes and a type badge.",
     },
     {
-      title: "Shop",
-      href: "/shop",
+      title: "Curated Consumerism",
+      href: "/things",
       description:
-        "small objects from the acw workshop, fulfilled by medusa. product pages live at /shop/item/<handle>; sign in to add items to a cart.",
+        "curated consumerism from the acw workshop, fulfilled by medusa. product pages live at /things/item/<handle>; sign in to add items to a cart.",
     },
     {
       title: "Legal",
@@ -197,9 +197,9 @@ export function buildShopItemsSection(
 
   return {
     id: "shop-items",
-    title: "Shop items",
+    title: "Curated Consumerism items",
     description:
-      "Product pages from the shop catalog. Sign in to add items to a cart.",
+      "Product pages from Curated Consumerism. Sign in to add items to a cart.",
     entries: products.map((product) => {
       const rawDescription = product.description
         ? collapseWhitespace(product.description)
@@ -210,7 +210,7 @@ export function buildShopItemsSection(
           : rawDescription;
       return {
         title: product.title,
-        href: `/shop/item/${product.handle}`,
+        href: `/things/item/${product.handle}`,
         description,
         ...(product.isTestItem ? { tag: "Test item" } : {}),
       };

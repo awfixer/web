@@ -44,7 +44,7 @@ describe("<VerifyPage />", () => {
     ).toHaveAttribute("href", "/dash/subscriptions");
     expect(getByRole("link", { name: "shop" })).toHaveAttribute(
       "href",
-      "/shop",
+      "/things",
     );
     expect(container.querySelector('[role="status"]')).not.toBeNull();
   });

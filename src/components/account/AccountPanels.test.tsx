@@ -270,7 +270,7 @@ describe("account commerce panels", () => {
 
     expect(getByRole("link", { name: "Browse the shop" })).toHaveAttribute(
       "href",
-      "/shop",
+      "/things",
     );
   });
 

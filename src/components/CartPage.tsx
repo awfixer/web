@@ -44,7 +44,7 @@ function CartContent() {
       fallback={
         <div class="cart-empty">
           <p>Your cart is empty.</p>
-          <AppLink to="/shop" class="shop-link">
+          <AppLink to="/things" class="shop-link">
             Browse the shop
           </AppLink>
         </div>
@@ -56,7 +56,7 @@ function CartContent() {
           fallback={
             <div class="cart-empty">
               <p>Your cart is empty.</p>
-              <AppLink to="/shop" class="shop-link">
+              <AppLink to="/things" class="shop-link">
                 Browse the shop
               </AppLink>
             </div>
@@ -160,7 +160,7 @@ function CartContent() {
                 Checkout is not connected yet. Your cart is saved to this
                 account.
               </p>
-              <AppLink to="/shop" class="shop-link">
+              <AppLink to="/things" class="shop-link">
                 Continue shopping
               </AppLink>
             </aside>
@@ -183,7 +183,7 @@ export default function CartPage() {
     <main class="shop-page cart-page">
       <RouteStyles id="shop" css={shopCss} />
       <header class="shop-header">
-        <p class="shop-kicker caps">Shop</p>
+        <p class="shop-kicker caps">Curated Consumerism</p>
         <h1>Cart</h1>
         <p class="shop-lede">
           Your saved cart, tied to your account. Sign in is required to load it.

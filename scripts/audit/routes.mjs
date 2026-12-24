@@ -1,12 +1,12 @@
 const CORE_ROUTES = [
   "/",
+  "/doohickeys",
   "/things",
   "/noise",
   "/places",
   "/places/4chan",
   "/places/la",
   "/places/spokane",
-  "/shop",
   "/legal",
   "/login",
   "/signup",

@@ -4,14 +4,14 @@ import ShopItemPage from "../components/ShopItemPage";
 import { pageHead } from "../lib/meta";
 import { prefetch, shopProductQuery } from "../lib/queries";
 
-export const Route = createFileRoute("/shop/item/$handle")({
+export const Route = createFileRoute("/things/item/$handle")({
   loader: ({ context, params }) => {
     prefetch(context.queryClient, shopProductQuery(params.handle));
   },
   head: () =>
     pageHead(
-      "Shop item - acw",
-      "An item from the acw workshop shop.",
+      "Curated Consumerism item - acw",
+      "An item from Curated Consumerism.",
     ),
   component: ShopItemRoute,
 });

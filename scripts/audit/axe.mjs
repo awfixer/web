@@ -207,9 +207,13 @@ export async function runAxeAudit({ baseUrl, routes }) {
     await page.waitForLoadState("networkidle", { timeout: 3000 }).catch(() => {});
     await page.getByRole("button", { name: /open menu/i }).click();
     await page.waitForSelector("dialog[open]");
-    await page.locator("dialog[open] .nav-label", { hasText: "Things" }).click();
+    await page
+      .locator("dialog[open] .nav-label", { hasText: "Curated Consumerism" })
+      .click();
     await page.waitForURL("**/things");
-    await page.waitForFunction(() => document.querySelector("h1")?.textContent === "things");
+    await page.waitForFunction(
+      () => document.querySelector("h1")?.textContent === "Curated Consumerism",
+    );
     const navigatedHead = await page.evaluate(() => ({
       title: document.title,
       description:
@@ -217,7 +221,7 @@ export async function runAxeAudit({ baseUrl, routes }) {
       dialogOpen: Boolean(document.querySelector("dialog[open]")),
     }));
     const navChecks = [];
-    if (navigatedHead.title !== "Things - acw") {
+    if (navigatedHead.title !== "Curated Consumerism - acw") {
       navChecks.push(`client navigation title was "${navigatedHead.title}"`);
     }
     if (!navigatedHead.description) navChecks.push("client navigation lost meta description");

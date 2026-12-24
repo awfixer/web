@@ -61,16 +61,22 @@ describe("site index", () => {
     ]);
     const text = renderLlmsTxt("https://acw.rest", index);
 
-    expect(text).toContain("## Shop items");
+    expect(text).toContain("## Curated Consumerism items");
     expect(text).toContain(
-      "- [Test Tee](https://acw.rest/shop/item/test-tee): A test product. (Test item)",
+      "- [Curated Consumerism](https://acw.rest/things): curated consumerism from the acw workshop, fulfilled by medusa. product pages live at /things/item/<handle>; sign in to add items to a cart.",
+    );
+    expect(text).toContain(
+      "- [ACW's doohickeys](https://acw.rest/doohickeys): doohickeys built by acw for the love of the game — acwm, a window manager.",
+    );
+    expect(text).toContain(
+      "- [Test Tee](https://acw.rest/things/item/test-tee): A test product. (Test item)",
     );
   });
 
   test("omits the shop section when there are no products", () => {
     expect(buildShopItemsSection([])).toBeUndefined();
     const text = renderLlmsTxt("https://acw.rest", buildSiteIndex([]));
-    expect(text).not.toContain("## Shop items");
+    expect(text).not.toContain("## Curated Consumerism items");
   });
 
   test("collapses whitespace and truncates long product descriptions", () => {

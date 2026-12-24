@@ -74,7 +74,7 @@ Defined in `:root` in `src/App.css`. Use tokens; never raw color literals.
 - **Display:** mono, weight 800–900, uppercase where authored, tracking
   `-0.05em` to `-0.075em`, line-height `0.8–0.9`, `clamp()` fluid sizing,
   optional `-webkit-text-stroke`. Examples: home `acw`, `Noise`, `Legal`,
-  `Things`, section titles.
+  `Curated Consumerism`, `ACW's doohickeys`, section titles.
 - **Micro:** `.caps` + small mono sizes, `letter-spacing: 0.14em–0.22em`, used
   for rails, eyebrows, counts, dates, tags, table heads. `.etec` is the
   17px/0.14em variant used by the toolbar label.
@@ -110,8 +110,8 @@ Defined in `:root` in `src/App.css`. Use tokens; never raw color literals.
   `2rem` (`1.6rem` mobile). Page widths: `128rem` standard pages, `96rem`
   documents, `72rem` prose. Long-form content centers.
 - **Masthead pattern:** micro kicker/rail → giant mono display title →
-  optional serif lede (max ~56ch) → double rule. Used by shop, places, things,
-  legal, noise, index, account, cart, docs.
+  optional serif lede (max ~56ch) → double rule. Used by Curated Consumerism,
+  places, doohickeys, legal, noise, index, account, cart, docs.
 - **Row/list pattern:** numbered mono index in a left gutter, content stack
   (meta rail, serif/mono title, serif excerpt, tags), round arrow control at
   right. Hover inverts the round arrow and shifts the title slightly — no
@@ -189,15 +189,15 @@ without them. No new dependencies for UI effects.
 | --- | --- |
 | `/` Home | Typographic poster: giant `acw`, CSS-only rotating tick dial, index / llms.txt links. |
 | Nav (all pages) | Native dialog wheel, fixed blend wordmark, floating glass toolbar. Source of truth. |
-| `/things` | Spec card with sharp CSS wireframe grid preview that snaps on hover; no rounded card, glow, or shadow. |
+| `/doohickeys` | ACW's doohickeys: spec card with sharp CSS wireframe grid preview that snaps on hover; no rounded card, glow, or shadow. |
 | `/places`, `/places/:slug` | Numbered ledger; document sheet with rail, display title, serif prose. |
 | `/noise`, `/noise/:slug` | Broadsheet masthead, featured dispatch, numbered rows, reading progress bar, drop-cap prose, shared rich blocks. |
 | `/pod`, `/pod/:slug` | `[the podcast]` broadsheet: bracketed mono masthead and section titles, monochrome redaction wipe, hairlines, inverted premise/trailer panels, numbered episode ledger, CSS document specimens (a clause and a signature block — no photographs, so nothing pretends to be evidence), serif reading copy. Episode sheet uses a spec `<dl>`, the episode's docket, native audio when present, and hairline previous/next cells. |
-| `/shop`, `/shop/item/:slug`, `/cart` | Spec-sheet catalog cards and ledger cart; product media framed, grayscale, sharp controls. |
+| `/things` (Curated Consumerism), `/things/item/:slug`, `/cart` | Spec-sheet catalog cards and ledger cart; product media framed, grayscale, sharp controls. |
 | `/login`, `/signup` | Sharp split panel; form left, static radial wheel poster (reusing `navItems`) right. No fake profile cards, orbits, or glow. |
 | `/account` | Hairline panel grid with segmented headers and shared form/button primitives. |
 | `/legal`, `/legal/:slug` | Ordered legal index; document sheet shared with marketing pages. |
-| `/pages/:slug` | Direct-link product/marketing sheet with cover, rich body, product cards. `/pages` 302s to `/shop`. |
+| `/pages/:slug` | Direct-link product/marketing sheet with cover, rich body, product cards. `/pages` 302s to `/things`. |
 | `/who` | Broadsheet profile sheet with multi-column prose on wide screens. |
 | `/index` | Human-readable llms.txt ledger; same numbered rows and round arrows. |
 | `/credits` | Colophon spec sheet using `<dl>` rows. |
@@ -246,7 +246,8 @@ rules, and content carry it.
 - The mark is lowercase `acw`. Copy is terse, lowercase-biased, dry, and
   human — "yelling at the interwebs", "making stuff for the love of the game",
   "nothing on file".
-- Labels are plain nouns: `Index`, `Noise`, `Legal`, `Shop`, `Cart`.
+- Labels are plain nouns or the given page name: `Index`, `Noise`, `Legal`,
+  `Curated Consumerism`, `Cart`.
 - Empty states say what is missing and how to add it (e.g. create a post in
   Studio). Error states name the operation and the recovery step.
 - No exclamation marks, no corporate apologies, no fake social proof.

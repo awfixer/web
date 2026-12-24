@@ -34,10 +34,10 @@ you want to adapt it. Licensed under [MIT](./LICENSE).
   `/account` renders store credit, orders, editable shipping addresses, saved
   cards and Cash App Pay, passkey management, gift cards, API keys/JWT,
   one-time links, admin tools for admins, and profile/security settings.
-- **Shop & subscriptions** — Medusa v2.25 storefront at `/shop` and
-  `/shop/item/<handle>`, instant search backed by Medusa Search, and
+- **Curated Consumerism & subscriptions** — Medusa v2.25 storefront at `/things` and
+  `/things/item/<handle>`, instant search backed by Medusa Search, and
   account-gated carts. Base ($5/month), Pro ($25/month), and Max ($100/month)
-  memberships are Medusa products shown in `/shop`; subscribe, switch, pause,
+  memberships are Medusa products shown in `/things`; subscribe, switch, pause,
   cancel, or retry failed payments from `/dash/subscriptions`, paying with
   store credit or a saved Stripe card. Ordinary cart checkout is not connected
   yet; order confirmations and automatic store credit notices go out through
@@ -89,8 +89,8 @@ you want to adapt it. Licensed under [MIT](./LICENSE).
 - **`acw.rest` / `www.acw.rest`** — public without login: `/`, `/pod`,
   `/pod/:slug`, Noise (`/noise`, `/noise/:slug` — gated only by the existing
   NoiseGate `loginGating` / per-post `membersOnly` rules), `/legal*`,
-  `/robots.txt`, `/llms.txt`, `/index`, `/shop`, `/shop/item/*`, `/who`,
-  `/things`, `/places*`, `/credits`, `/pages/*`, static assets, auth/webhook
+  `/robots.txt`, `/llms.txt`, `/index`, `/things`, `/things/item/*`, `/who`,
+  `/doohickeys`, `/places*`, `/credits`, `/pages/*`, static assets, auth/webhook
   APIs, and `/_server`. Everything else (`/cart`, `/support`, `/users*`)
   requires an MFA-verified Better Auth session and redirects to
   `accounts.acw.rest/login?redirect=<url>`. Relative post-auth targets resolve
@@ -126,13 +126,13 @@ you want to adapt it. Licensed under [MIT](./LICENSE).
 | Route | Purpose |
 | --- | --- |
 | `/` | Home with the radial navigation wheel |
-| `/things` | Projects and things |
+| `/doohickeys` | ACW's doohickeys — projects built by acw |
 | `/noise`, `/noise/<slug>` | Sanity-backed publication; may be gated or members-only |
 | `/places`, `/places/<place>` | Markdown-logged places |
-| `/shop`, `/shop/item/<handle>` | Medusa storefront; accepts handles or `prod_` ids |
+| `/things`, `/things/item/<handle>` | Curated Consumerism — Medusa storefront; accepts handles or `prod_` ids |
 | `/cart` | Account-gated cart (login-gated by the middleware, redirects to `accounts.acw.rest/login?redirect=...`) |
 | `/legal`, `/legal/<slug>` | Legal documents managed in Sanity |
-| `/pages/<slug>` | Direct-link marketing pages (`/pages` and `/pages/` redirect to `/shop`) |
+| `/pages/<slug>` | Direct-link marketing pages (`/pages` and `/pages/` redirect to `/things`) |
 | `/login`, `/signup` | Auth forms on `accounts.acw.rest` (password sign-in, passkey sign-in, HIBP check, last-login hint, device-code link); `acw.rest/login` 308s there |
 | `/mfa` | Required email verification → passkey MFA setup/challenge gate, plus the step-up passkey check (`?stepup=1`) |
 | `/device` | Signed-in device authorization approval page (`user_code`; requires a fresh passkey step-up) |
@@ -438,7 +438,7 @@ the server (`src/server/sanity.ts`, `src/server/noise.ts`,
 - `/legal` lists `legalPage` documents sorted by optional order then title;
   `/legal/<slug>` renders one with a last-updated date. `page` documents render
   at `/pages/<slug>` (marketing/product pages with optional cover image and
-  product embeds); the bare `/pages` path redirects to `/shop` in middleware.
+  product embeds); the bare `/pages` path redirects to `/things` in middleware.
 - Medusa products sync one-way into read-only `product` documents
   (`medusa-product-<medusaId>`) used by product embeds; Medusa remains
   authoritative for price and cart.

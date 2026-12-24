@@ -213,7 +213,7 @@ export default function DashOverviewPage() {
                     <a href={siteHref("/cart", host())} class="account-button">
                       Open cart
                     </a>
-                    <a href={siteHref("/shop", host())} class="account-button">
+                    <a href={siteHref("/things", host())} class="account-button">
                       Browse shop
                     </a>
                   </div>

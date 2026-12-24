@@ -16,6 +16,7 @@ import { Route as CartRouteImport } from './routes/cart'
 import { Route as CreditsRouteImport } from './routes/credits'
 import { Route as DashRouteImport } from './routes/dash'
 import { Route as DeviceRouteImport } from './routes/device'
+import { Route as DoohickeysRouteImport } from './routes/doohickeys'
 import { Route as LegalRouteImport } from './routes/legal'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as MfaRouteImport } from './routes/mfa'
@@ -24,7 +25,6 @@ import { Route as OneTimeTokenRouteImport } from './routes/one-time-token'
 import { Route as PagesRouteImport } from './routes/pages'
 import { Route as PlacesRouteImport } from './routes/places'
 import { Route as PodRouteImport } from './routes/pod'
-import { Route as ShopRouteImport } from './routes/shop'
 import { Route as SignupRouteImport } from './routes/signup'
 import { Route as SupportRouteImport } from './routes/support'
 import { Route as ThingsRouteImport } from './routes/things'
@@ -50,9 +50,9 @@ import { Route as PlacesIndexRouteImport } from './routes/places.index'
 import { Route as PlacesPlaceRouteImport } from './routes/places.$place'
 import { Route as PodIndexRouteImport } from './routes/pod.index'
 import { Route as PodSlugRouteImport } from './routes/pod.$slug'
-import { Route as ShopIndexRouteImport } from './routes/shop.index'
+import { Route as ThingsIndexRouteImport } from './routes/things.index'
 import { Route as UsersIdRouteImport } from './routes/users.$id'
-import { Route as ShopItemHandleRouteImport } from './routes/shop.item.$handle'
+import { Route as ThingsItemHandleRouteImport } from './routes/things.item.$handle'
 
 const Char91indexChar93Route = Char91indexChar93RouteImport.update({
   id: '/index',
@@ -87,6 +87,11 @@ const DashRoute = DashRouteImport.update({
 const DeviceRoute = DeviceRouteImport.update({
   id: '/device',
   path: '/device',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DoohickeysRoute = DoohickeysRouteImport.update({
+  id: '/doohickeys',
+  path: '/doohickeys',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LegalRoute = LegalRouteImport.update({
@@ -127,11 +132,6 @@ const PlacesRoute = PlacesRouteImport.update({
 const PodRoute = PodRouteImport.update({
   id: '/pod',
   path: '/pod',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ShopRoute = ShopRouteImport.update({
-  id: '/shop',
-  path: '/shop',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SignupRoute = SignupRouteImport.update({
@@ -259,20 +259,20 @@ const PodSlugRoute = PodSlugRouteImport.update({
   path: '/$slug',
   getParentRoute: () => PodRoute,
 } as any)
-const ShopIndexRoute = ShopIndexRouteImport.update({
+const ThingsIndexRoute = ThingsIndexRouteImport.update({
   id: '/',
   path: '/',
-  getParentRoute: () => ShopRoute,
+  getParentRoute: () => ThingsRoute,
 } as any)
 const UsersIdRoute = UsersIdRouteImport.update({
   id: '/$id',
   path: '/$id',
   getParentRoute: () => UsersRoute,
 } as any)
-const ShopItemHandleRoute = ShopItemHandleRouteImport.update({
+const ThingsItemHandleRoute = ThingsItemHandleRouteImport.update({
   id: '/item/$handle',
   path: '/item/$handle',
-  getParentRoute: () => ShopRoute,
+  getParentRoute: () => ThingsRoute,
 } as any)
 
 export interface FileRoutesByFullPath {
@@ -282,6 +282,7 @@ export interface FileRoutesByFullPath {
   '/credits': typeof CreditsRoute
   '/dash': typeof DashRouteWithChildren
   '/device': typeof DeviceRoute
+  '/doohickeys': typeof DoohickeysRoute
   '/index': typeof Char91indexChar93Route
   '/legal': typeof LegalRouteWithChildren
   '/login': typeof LoginRoute
@@ -291,10 +292,9 @@ export interface FileRoutesByFullPath {
   '/pages': typeof PagesRouteWithChildren
   '/places': typeof PlacesRouteWithChildren
   '/pod': typeof PodRouteWithChildren
-  '/shop': typeof ShopRouteWithChildren
   '/signup': typeof SignupRoute
   '/support': typeof SupportRoute
-  '/things': typeof ThingsRoute
+  '/things': typeof ThingsRouteWithChildren
   '/users': typeof UsersRouteWithChildren
   '/verify': typeof VerifyRoute
   '/who': typeof WhoRoute
@@ -318,8 +318,8 @@ export interface FileRoutesByFullPath {
   '/pages/': typeof PagesIndexRoute
   '/places/': typeof PlacesIndexRoute
   '/pod/': typeof PodIndexRoute
-  '/shop/': typeof ShopIndexRoute
-  '/shop/item/$handle': typeof ShopItemHandleRoute
+  '/things/': typeof ThingsIndexRoute
+  '/things/item/$handle': typeof ThingsItemHandleRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -327,13 +327,13 @@ export interface FileRoutesByTo {
   '/cart': typeof CartRoute
   '/credits': typeof CreditsRoute
   '/device': typeof DeviceRoute
+  '/doohickeys': typeof DoohickeysRoute
   '/index': typeof Char91indexChar93Route
   '/login': typeof LoginRoute
   '/mfa': typeof MfaRoute
   '/one-time-token': typeof OneTimeTokenRoute
   '/signup': typeof SignupRoute
   '/support': typeof SupportRoute
-  '/things': typeof ThingsRoute
   '/users': typeof UsersRouteWithChildren
   '/verify': typeof VerifyRoute
   '/who': typeof WhoRoute
@@ -357,8 +357,8 @@ export interface FileRoutesByTo {
   '/pages': typeof PagesIndexRoute
   '/places': typeof PlacesIndexRoute
   '/pod': typeof PodIndexRoute
-  '/shop': typeof ShopIndexRoute
-  '/shop/item/$handle': typeof ShopItemHandleRoute
+  '/things': typeof ThingsIndexRoute
+  '/things/item/$handle': typeof ThingsItemHandleRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -368,6 +368,7 @@ export interface FileRoutesById {
   '/credits': typeof CreditsRoute
   '/dash': typeof DashRouteWithChildren
   '/device': typeof DeviceRoute
+  '/doohickeys': typeof DoohickeysRoute
   '/index': typeof Char91indexChar93Route
   '/legal': typeof LegalRouteWithChildren
   '/login': typeof LoginRoute
@@ -377,10 +378,9 @@ export interface FileRoutesById {
   '/pages': typeof PagesRouteWithChildren
   '/places': typeof PlacesRouteWithChildren
   '/pod': typeof PodRouteWithChildren
-  '/shop': typeof ShopRouteWithChildren
   '/signup': typeof SignupRoute
   '/support': typeof SupportRoute
-  '/things': typeof ThingsRoute
+  '/things': typeof ThingsRouteWithChildren
   '/users': typeof UsersRouteWithChildren
   '/verify': typeof VerifyRoute
   '/who': typeof WhoRoute
@@ -404,8 +404,8 @@ export interface FileRoutesById {
   '/pages/': typeof PagesIndexRoute
   '/places/': typeof PlacesIndexRoute
   '/pod/': typeof PodIndexRoute
-  '/shop/': typeof ShopIndexRoute
-  '/shop/item/$handle': typeof ShopItemHandleRoute
+  '/things/': typeof ThingsIndexRoute
+  '/things/item/$handle': typeof ThingsItemHandleRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -416,6 +416,7 @@ export interface FileRouteTypes {
     | '/credits'
     | '/dash'
     | '/device'
+    | '/doohickeys'
     | '/index'
     | '/legal'
     | '/login'
@@ -425,7 +426,6 @@ export interface FileRouteTypes {
     | '/pages'
     | '/places'
     | '/pod'
-    | '/shop'
     | '/signup'
     | '/support'
     | '/things'
@@ -452,8 +452,8 @@ export interface FileRouteTypes {
     | '/pages/'
     | '/places/'
     | '/pod/'
-    | '/shop/'
-    | '/shop/item/$handle'
+    | '/things/'
+    | '/things/item/$handle'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -461,13 +461,13 @@ export interface FileRouteTypes {
     | '/cart'
     | '/credits'
     | '/device'
+    | '/doohickeys'
     | '/index'
     | '/login'
     | '/mfa'
     | '/one-time-token'
     | '/signup'
     | '/support'
-    | '/things'
     | '/users'
     | '/verify'
     | '/who'
@@ -491,8 +491,8 @@ export interface FileRouteTypes {
     | '/pages'
     | '/places'
     | '/pod'
-    | '/shop'
-    | '/shop/item/$handle'
+    | '/things'
+    | '/things/item/$handle'
   id:
     | '__root__'
     | '/'
@@ -501,6 +501,7 @@ export interface FileRouteTypes {
     | '/credits'
     | '/dash'
     | '/device'
+    | '/doohickeys'
     | '/index'
     | '/legal'
     | '/login'
@@ -510,7 +511,6 @@ export interface FileRouteTypes {
     | '/pages'
     | '/places'
     | '/pod'
-    | '/shop'
     | '/signup'
     | '/support'
     | '/things'
@@ -537,8 +537,8 @@ export interface FileRouteTypes {
     | '/pages/'
     | '/places/'
     | '/pod/'
-    | '/shop/'
-    | '/shop/item/$handle'
+    | '/things/'
+    | '/things/item/$handle'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -548,6 +548,7 @@ export interface RootRouteChildren {
   CreditsRoute: typeof CreditsRoute
   DashRoute: typeof DashRouteWithChildren
   DeviceRoute: typeof DeviceRoute
+  DoohickeysRoute: typeof DoohickeysRoute
   Char91indexChar93Route: typeof Char91indexChar93Route
   LegalRoute: typeof LegalRouteWithChildren
   LoginRoute: typeof LoginRoute
@@ -557,10 +558,9 @@ export interface RootRouteChildren {
   PagesRoute: typeof PagesRouteWithChildren
   PlacesRoute: typeof PlacesRouteWithChildren
   PodRoute: typeof PodRouteWithChildren
-  ShopRoute: typeof ShopRouteWithChildren
   SignupRoute: typeof SignupRoute
   SupportRoute: typeof SupportRoute
-  ThingsRoute: typeof ThingsRoute
+  ThingsRoute: typeof ThingsRouteWithChildren
   UsersRoute: typeof UsersRouteWithChildren
   VerifyRoute: typeof VerifyRoute
   WhoRoute: typeof WhoRoute
@@ -617,6 +617,13 @@ declare module '@tanstack/solid-router' {
       preLoaderRoute: typeof DeviceRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/doohickeys': {
+      id: '/doohickeys'
+      path: '/doohickeys'
+      fullPath: '/doohickeys'
+      preLoaderRoute: typeof DoohickeysRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/legal': {
       id: '/legal'
       path: '/legal'
@@ -671,13 +678,6 @@ declare module '@tanstack/solid-router' {
       path: '/pod'
       fullPath: '/pod'
       preLoaderRoute: typeof PodRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/shop': {
-      id: '/shop'
-      path: '/shop'
-      fullPath: '/shop'
-      preLoaderRoute: typeof ShopRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/signup': {
@@ -855,12 +855,12 @@ declare module '@tanstack/solid-router' {
       preLoaderRoute: typeof PodSlugRouteImport
       parentRoute: typeof PodRoute
     }
-    '/shop/': {
-      id: '/shop/'
+    '/things/': {
+      id: '/things/'
       path: '/'
-      fullPath: '/shop/'
-      preLoaderRoute: typeof ShopIndexRouteImport
-      parentRoute: typeof ShopRoute
+      fullPath: '/things/'
+      preLoaderRoute: typeof ThingsIndexRouteImport
+      parentRoute: typeof ThingsRoute
     }
     '/users/$id': {
       id: '/users/$id'
@@ -869,12 +869,12 @@ declare module '@tanstack/solid-router' {
       preLoaderRoute: typeof UsersIdRouteImport
       parentRoute: typeof UsersRoute
     }
-    '/shop/item/$handle': {
-      id: '/shop/item/$handle'
+    '/things/item/$handle': {
+      id: '/things/item/$handle'
       path: '/item/$handle'
-      fullPath: '/shop/item/$handle'
-      preLoaderRoute: typeof ShopItemHandleRouteImport
-      parentRoute: typeof ShopRoute
+      fullPath: '/things/item/$handle'
+      preLoaderRoute: typeof ThingsItemHandleRouteImport
+      parentRoute: typeof ThingsRoute
     }
   }
 }
@@ -966,17 +966,18 @@ const PodRouteChildren: PodRouteChildren = {
 
 const PodRouteWithChildren = PodRoute._addFileChildren(PodRouteChildren)
 
-interface ShopRouteChildren {
-  ShopIndexRoute: typeof ShopIndexRoute
-  ShopItemHandleRoute: typeof ShopItemHandleRoute
+interface ThingsRouteChildren {
+  ThingsIndexRoute: typeof ThingsIndexRoute
+  ThingsItemHandleRoute: typeof ThingsItemHandleRoute
 }
 
-const ShopRouteChildren: ShopRouteChildren = {
-  ShopIndexRoute: ShopIndexRoute,
-  ShopItemHandleRoute: ShopItemHandleRoute,
+const ThingsRouteChildren: ThingsRouteChildren = {
+  ThingsIndexRoute: ThingsIndexRoute,
+  ThingsItemHandleRoute: ThingsItemHandleRoute,
 }
 
-const ShopRouteWithChildren = ShopRoute._addFileChildren(ShopRouteChildren)
+const ThingsRouteWithChildren =
+  ThingsRoute._addFileChildren(ThingsRouteChildren)
 
 interface UsersRouteChildren {
   UsersIdRoute: typeof UsersIdRoute
@@ -995,6 +996,7 @@ const rootRouteChildren: RootRouteChildren = {
   CreditsRoute: CreditsRoute,
   DashRoute: DashRouteWithChildren,
   DeviceRoute: DeviceRoute,
+  DoohickeysRoute: DoohickeysRoute,
   Char91indexChar93Route: Char91indexChar93Route,
   LegalRoute: LegalRouteWithChildren,
   LoginRoute: LoginRoute,
@@ -1004,10 +1006,9 @@ const rootRouteChildren: RootRouteChildren = {
   PagesRoute: PagesRouteWithChildren,
   PlacesRoute: PlacesRouteWithChildren,
   PodRoute: PodRouteWithChildren,
-  ShopRoute: ShopRouteWithChildren,
   SignupRoute: SignupRoute,
   SupportRoute: SupportRoute,
-  ThingsRoute: ThingsRoute,
+  ThingsRoute: ThingsRouteWithChildren,
   UsersRoute: UsersRouteWithChildren,
   VerifyRoute: VerifyRoute,
   WhoRoute: WhoRoute,

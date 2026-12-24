@@ -15,7 +15,7 @@
 
 export const ACW_DOMAIN = "acw.rest";
 
-/** Direct visitors to verify.acw.rest (no query string) are sent to join Discord. */
+/** Join link shown on the verify landing page for visitors not yet in Discord. */
 export const DISCORD_JOIN_URL = "https://l.acw.rest/discord";
 
 export type Surface = "site" | "accounts" | "dash" | "verify";
@@ -91,9 +91,9 @@ const PUBLIC_EXACT = new Set([
   "/pod",
   "/noise",
   "/legal",
-  "/shop",
   "/who",
   "/things",
+  "/doohickeys",
   "/places",
   "/credits",
   "/index",
@@ -108,7 +108,7 @@ const PUBLIC_PREFIXES = [
   "/pod/",
   "/noise/",
   "/legal/",
-  "/shop/item/",
+  "/things/item/",
   "/places/",
   "/pages/",
   "/images/",

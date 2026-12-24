@@ -17,7 +17,6 @@ import { readSessionForRequest } from "./lib/session-retry";
 import {
   accountsHref,
   acwOrigin,
-  DISCORD_JOIN_URL,
   dashInternalToPublic,
   isAuthPath,
   isKnownGatedSitePath,
@@ -151,12 +150,6 @@ async function hostGate(
       pathname === "/favicon.ico"
     ) {
       return {};
-    }
-    // Direct visits with no query string (no UTM, redirect, or OAuth/result
-    // params) belong at the join link, not the verification flow. Discord
-    // opens the configured verification URL with its marker query string.
-    if (url.search === "") {
-      return { response: redirect(DISCORD_JOIN_URL) };
     }
     if (request.method !== "GET" && request.method !== "HEAD") {
       return {
@@ -304,16 +297,30 @@ async function hostGate(
 }
 
 // `/pages` is only a namespace for direct-link marketing pages; the bare URL
-// points at the shop. `/pages/<slug>` passes through to the app router.
-function redirectPagesToShop(request: Request): Response | undefined {
+// points at Curated Consumerism (`/things`). `/pages/<slug>` passes through
+// to the app router. Old `/shop` URLs permanently move to `/things`.
+function redirectLegacyShopPaths(request: Request): Response | undefined {
   if (request.method !== "GET" && request.method !== "HEAD") return undefined;
   const url = new URL(request.url);
   if (surfaceForHost(url.hostname) !== "site") return undefined;
-  if (url.pathname !== "/pages" && url.pathname !== "/pages/") return undefined;
-  return new Response(null, {
-    status: 302,
-    headers: { location: new URL("/shop", url.origin).toString() },
-  });
+  if (url.pathname === "/pages" || url.pathname === "/pages/") {
+    return new Response(null, {
+      status: 302,
+      headers: {
+        location: new URL(`/things${url.search}`, url.origin).toString(),
+      },
+    });
+  }
+  if (url.pathname === "/shop" || url.pathname.startsWith("/shop/")) {
+    const rest = url.pathname.slice("/shop".length);
+    return new Response(null, {
+      status: 308,
+      headers: {
+        location: new URL(`/things${rest}${url.search}`, url.origin).toString(),
+      },
+    });
+  }
+  return undefined;
 }
 
 // Generate /llms.txt on demand from the same catalog that renders /index.
@@ -451,7 +458,7 @@ export default [
     if (result.request) event.request = result.request;
     return next();
   },
-  async (event, next) => redirectPagesToShop(event.request) ?? next(),
+  async (event, next) => redirectLegacyShopPaths(event.request) ?? next(),
   async (event, next) => (await serveLlmsTxt(event.request)) ?? next(),
   async (event, next) => serveHealth(event.request) ?? next(),
   createAPIHandler(routes),

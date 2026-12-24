@@ -19,18 +19,22 @@ export function createTestRouter(initialPath = "/") {
     path: "/",
     component: () => null,
   });
+  const doohickeysRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/doohickeys",
+    component: () => null,
+  });
   const thingsRoute = createRoute({
     getParentRoute: () => rootRoute,
     path: "/things",
     component: () => null,
   });
-  const shopRoute = createRoute({
-    getParentRoute: () => rootRoute,
-    path: "/shop",
-    component: () => null,
-  });
   return createRouter({
-    routeTree: rootRoute.addChildren([indexRoute, thingsRoute, shopRoute]),
+    routeTree: rootRoute.addChildren([
+      indexRoute,
+      doohickeysRoute,
+      thingsRoute,
+    ]),
     history: createMemoryHistory({ initialEntries: [initialPath] }),
   });
 }

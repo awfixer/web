@@ -16,7 +16,15 @@ describe("nav map", () => {
     expect(navItems).toHaveLength(9);
     expect(new Set(navItems.map((item) => item.to)).size).toBe(navItems.length);
     expect(navItems[0]).toMatchObject({ to: "/", angle: 90, slot: -90 });
-    expect(navItems[1]).toMatchObject({ to: "/things", angle: 50, slot: -50 });
+    expect(navItems[1]).toMatchObject({
+      to: "/doohickeys",
+      angle: 50,
+      slot: -50,
+    });
+    expect(navItems[4]).toMatchObject({
+      to: "/things",
+      title: "Curated Consumerism",
+    });
     expect(navItems.find((item) => item.to === "/pod")).toMatchObject({
       label: "6. Pod",
       angle: -110,
@@ -30,6 +38,10 @@ describe("nav map", () => {
   test("resolves nested routes and titles", () => {
     expect(navItemForPath("/places/4chan")?.to).toBe("/places");
     expect(navItemForPath("/pod/trailer")?.to).toBe("/pod");
+    expect(navItemForPath("/doohickeys")?.to).toBe("/doohickeys");
+    expect(navItemForPath("/things/item/a-thing")?.to).toBe("/things");
+    expect(navTitleForPath("/things")).toBe("Curated Consumerism");
+    expect(navTitleForPath("/doohickeys")).toBe("Doohickeys");
     expect(navItemForPath("/index")?.to).toBe("/");
     expect(navItemForPath("/login")).toBeUndefined();
     expect(navTitleForPath("/login")).toBe("Sign in");
@@ -66,7 +78,7 @@ describe("nav map", () => {
       angle: 90,
     });
     expect(nearestNavItem(44)).toMatchObject({
-      item: { to: "/things" },
+      item: { to: "/doohickeys" },
       angle: 50,
     });
   });

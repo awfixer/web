@@ -1,9 +1,13 @@
 const rawNavItems = [
   { to: "/", label: "1. Home", title: "Home" },
-  { to: "/things", label: "2. Things", title: "Things" },
+  { to: "/doohickeys", label: "2. Doohickeys", title: "Doohickeys" },
   { to: "/noise", label: "3. Noise", title: "Noise" },
   { to: "/places", label: "4. Places", title: "Places" },
-  { to: "/shop", label: "5. Shop", title: "Shop" },
+  {
+    to: "/things",
+    label: "5. Curated Consumerism",
+    title: "Curated Consumerism",
+  },
   { to: "/pod", label: "6. Pod", title: "Pod" },
   { to: "/cart", label: "7. Cart", title: "Cart" },
   { to: "/credits", label: "8. Credits", title: "Credits" },

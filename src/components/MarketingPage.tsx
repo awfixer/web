@@ -59,7 +59,7 @@ function MarketingArticle(props: { page: MarketingPageData }) {
       </div>
 
       <footer class="doc-foot">
-        <AppLink to="/shop" class="noise-back caps">
+        <AppLink to="/things" class="noise-back caps">
           <ArrowLeft /> Back to Shop
         </AppLink>
       </footer>
@@ -76,7 +76,7 @@ function MarketingContent(props: { slug: string }) {
       {(current) => (
         <>
           <div class="noise-post-top">
-            <AppLink to="/shop" class="noise-back caps">
+            <AppLink to="/things" class="noise-back caps">
               <ArrowLeft /> Shop
             </AppLink>
             <span class="noise-kicker caps">
@@ -95,7 +95,7 @@ function MarketingContent(props: { slug: string }) {
                     <h1>Not found.</h1>
                     <p>
                       That page is not here.{" "}
-                      <AppLink to="/shop">Head to the shop</AppLink>.
+                      <AppLink to="/things">Head to the shop</AppLink>.
                     </p>
                   </div>
                 }

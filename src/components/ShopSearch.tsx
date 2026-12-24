@@ -40,7 +40,7 @@ export default function ShopSearchResults(props: { query: string }) {
                   <li>
                     <article class="shop-card shop-search-card">
                       <AppLink
-                        to="/shop/item/$handle"
+                        to="/things/item/$handle"
                         params={{ handle: hit.handle }}
                         class="shop-card-media"
                         aria-label={`View ${hit.title}`}
@@ -66,7 +66,7 @@ export default function ShopSearchResults(props: { query: string }) {
                           <div class="shop-card-title">
                             <h2>
                               <AppLink
-                                to="/shop/item/$handle"
+                                to="/things/item/$handle"
                                 params={{ handle: hit.handle }}
                                 class="shop-card-title-link"
                               >
@@ -114,7 +114,7 @@ export default function ShopSearchResults(props: { query: string }) {
                         </Show>
                         <div class="shop-card-actions">
                           <AppLink
-                            to="/shop/item/$handle"
+                            to="/things/item/$handle"
                             params={{ handle: hit.handle }}
                             class="shop-add shop-add-link"
                           >

@@ -71,7 +71,7 @@ function ProductCard(props: { product: ShopProduct; signedIn: boolean }) {
   return (
     <article class="shop-card">
       <AppLink
-        to="/shop/item/$handle"
+        to="/things/item/$handle"
         params={{ handle: props.product.handle }}
         class="shop-card-media"
         aria-label={`View ${props.product.title}`}
@@ -95,7 +95,7 @@ function ProductCard(props: { product: ShopProduct; signedIn: boolean }) {
           <div class="shop-card-title">
             <h2>
               <AppLink
-                to="/shop/item/$handle"
+                to="/things/item/$handle"
                 params={{ handle: props.product.handle }}
                 class="shop-card-title-link"
               >
@@ -161,7 +161,7 @@ function ProductCard(props: { product: ShopProduct; signedIn: boolean }) {
                 when={props.signedIn}
                 fallback={
                   <a
-                    href={loginHref(siteRedirectUrl("/shop", currentHostname()), currentHostname())}
+                    href={loginHref(siteRedirectUrl("/things", currentHostname()), currentHostname())}
                     class="shop-add shop-add-link"
                   >
                     Sign in to add
@@ -228,14 +228,14 @@ function ShopContent(props: { searchQuery: string }) {
           <p>
             You need an account to add items to a cart or load a cart.{" "}
             <a
-              href={loginHref(siteRedirectUrl("/shop", currentHostname()), currentHostname())}
+              href={loginHref(siteRedirectUrl("/things", currentHostname()), currentHostname())}
               class="shop-link"
             >
               Sign in
             </a>{" "}
             or{" "}
             <a
-              href={signupHref(siteRedirectUrl("/shop", currentHostname()), currentHostname())}
+              href={signupHref(siteRedirectUrl("/things", currentHostname()), currentHostname())}
               class="shop-link"
             >
               create an account
@@ -291,8 +291,8 @@ export default function ShopPage() {
   return (
     <main class="shop-page">
       <header class="shop-header">
-        <p class="shop-kicker caps">Shop</p>
-        <h1>Things</h1>
+        <p class="shop-kicker caps">Things</p>
+        <h1>Curated Consumerism</h1>
         <p class="shop-lede">
           Small objects from the acw workshop, fulfilled by Medusa. Sign in to
           keep a cart tied to your account.

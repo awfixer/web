@@ -4,7 +4,7 @@ import { createFileRoute, redirect } from "@tanstack/solid-router";
 // points visitors at the shop instead of showing a directory.
 export const Route = createFileRoute("/pages/")({
   beforeLoad: () => {
-    throw redirect({ to: "/shop" });
+    throw redirect({ to: "/things" });
   },
   component: () => null,
 });

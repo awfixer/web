@@ -124,7 +124,7 @@ function NoiseProductCard(props: { block: NoiseBlock; product: NoiseProduct }) {
   return (
     <aside class="noise-product">
       <AppLink
-        to="/shop/item/$handle"
+        to="/things/item/$handle"
         params={{ handle: props.product.handle }}
         class="noise-product-link"
       >

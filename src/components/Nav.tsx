@@ -391,11 +391,11 @@ export default function Nav(props: { variant?: "site" | "dash" } = {}) {
               }
             >
               <a
-                href={siteHref("/shop", currentHostname())}
+                href={siteHref("/things", currentHostname())}
                 class="caps"
                 onClick={closeDrawer}
               >
-                Shop
+                Curated Consumerism
               </a>
               <a
                 href={siteHref("/support", currentHostname())}

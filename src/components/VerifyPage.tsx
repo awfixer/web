@@ -136,7 +136,7 @@ export default function VerifyPage(props: {
             <p class="verify-note">
               Subscribe or resume a plan on{" "}
               <a href={dashHref("/subscriptions", host())}>Subscriptions</a> or
-              in the <a href={siteHref("/shop", host())}>shop</a>. Once a plan
+              in the <a href={siteHref("/things", host())}>shop</a>. Once a plan
               is active, Discord roles sync automatically within about fifteen
               minutes (or press Sync now on{" "}
               <a href={dashHref("/connections", host())}>Connections</a>).

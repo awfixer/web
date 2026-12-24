@@ -176,7 +176,7 @@ export default function OrdersPanel() {
                 fallback={
                   <div class="account-empty">
                     <p class="account-muted">No orders yet.</p>
-                    <AppLink to="/shop" class="account-link">
+                    <AppLink to="/things" class="account-link">
                       Browse the shop
                     </AppLink>
                   </div>
