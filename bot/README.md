@@ -114,6 +114,8 @@ lib/kingdombot/
     quarantine.ex          role-based quarantine (saved roles, channel locks, timeout, enforce/release)
     quarantine_store.ex    active quarantines (Neon Postgres in prod, memory/JSON locally)
     moderation_log.ex      shared moderator-only audit channel (1536934922831401125)
+    server_layout.ex       hard-coded server IDs: Verify category/channel, Verified/tier roles + rules
+    verify_channel.ex      Verify channel embed + ensure-posted on READY
     discord_api.ex         Discord REST wrapper for moderation, roles, messages, members
     ids.ex                 Discord snowflake parsing helpers
 lib/kingdombot_web/
@@ -482,7 +484,6 @@ APIs. Linked-account tests verify tokens are encrypted before storage.
 | `DISCORD_OWNER_ID` | Fly secret / local env | prod | User ID allowed to run role commands; production fails closed at boot when unset (server owner `940285292944961537`; local dev falls back to it) |
 | `BOT_API_SECRET` | Fly secret + Worker secret | prod | Shared HMAC secret for Worker → `/api/bot/users/*`; missing = 503 |
 | `DATABASE_URL` | Fly secret / local env | prod | Neon Postgres connection string for the `kingdombot` database (`priv/sql/001_bot_state.sql` + `priv/sql/002_bot_quarantine.sql` + `priv/sql/003_bot_member_verifications.sql`) |
-| `DISCORD_VERIFIED_ROLE_ID` | Fly secret / local env | no | Discord "Verified" Linked Role ID. Setting it enables the unverified-joiner kick sweep; unset leaves kick enforcement off |
 | `DISCORD_KICK_UNVERIFIED_GRACE_HOURS` | Fly env / local env | no | Hours a new member has to verify before being kicked (default `24`; `0` kicks on the next sweep) |
 | `DISCORD_VERIFY_EXEMPT_ROLE_ID` | Fly env / local env | no | Optional role ID whose holders are never kicked by the verification sweep (owner, administrators, and bots are already exempt) |
 | `UPSTASH_REDIS_REST_URL` | Fly secret / local env | prod | Upstash Redis REST URL for the gateway leader lease, shared gateway status, and shared playback/account caches |
@@ -683,9 +684,12 @@ the path dependency must exist when dependencies are resolved.
   later subscription lapse never kicks (Discord removes the role instead);
   READY backfills existing unverified members with the grace clock starting at
   rollout; a minute timer sweeps due rows, DMs a short notice (best effort),
-  kicks, and clears the row. Requires `DISCORD_VERIFIED_ROLE_ID`; default grace
-  is 24h (`DISCORD_KICK_UNVERIFIED_GRACE_HOURS`), optional exempt role via
-  `DISCORD_VERIFY_EXEMPT_ROLE_ID`, and owner/administrators/bots are never
+  kicks, and clears the row. The Verified role ID, Base/Pro/Max role IDs, the
+  Verify category/channel IDs, and the Verified/tier Linked Role rules are
+  hard-coded in `Kingdombot.Discord.ServerLayout` (not env-tunable); the Verify
+  channel embed is ensured by `VerifyChannel.ensure_embed/1` on READY. Default
+  grace is 24h (`DISCORD_KICK_UNVERIFIED_GRACE_HOURS`), optional exempt role
+  via `DISCORD_VERIFY_EXEMPT_ROLE_ID`, and owner/administrators/bots are never
   kicked. State lives in `bot_member_verifications` (Postgres in production,
   memory/JSON locally) so all Machines share the grace clock.
 - **Commands**: `/quarantine` (`user`, optional `duration_minutes`, `reason`),

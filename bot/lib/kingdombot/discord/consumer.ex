@@ -31,6 +31,7 @@ defmodule Kingdombot.Discord.Consumer do
   alias Kingdombot.Discord.RoleEnforcer
   alias Kingdombot.Discord.RoleKeeper
   alias Kingdombot.Discord.SpamTrap
+  alias Kingdombot.Discord.VerifyChannel
   alias Kingdombot.Discord.Verification
   alias Kingdombot.Status
 
@@ -63,6 +64,7 @@ defmodule Kingdombot.Discord.Consumer do
           reconcile_quarantines()
           reconcile_verification()
           SpamTrap.ensure_notice(bot_user_id: user.id)
+          VerifyChannel.ensure_embed(bot_user_id: user.id)
         end)
     end
 
@@ -135,6 +137,7 @@ defmodule Kingdombot.Discord.Consumer do
         reconcile_quarantines()
         reconcile_verification()
         SpamTrap.ensure_notice(bot_user_id: ready.user.id)
+        VerifyChannel.ensure_embed(bot_user_id: ready.user.id)
         :ok
       end
     )

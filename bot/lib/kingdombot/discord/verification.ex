@@ -8,15 +8,15 @@ defmodule Kingdombot.Discord.Verification do
   later lapsed subscription only removes their roles (they stay in the server
   without channel access) instead of kicking them.
 
-  Production state lives in `VerificationStore` (Neon/Postgres); the sweep
-  requires `DISCORD_VERIFIED_ROLE_ID` so it can never kick based on a guess.
-  Owners, administrators, bots, and members with the configured exempt role
-  are never kicked.
+  Production state lives in `VerificationStore` (Neon/Postgres). The Verified
+  role ID is hard-coded in `Kingdombot.Discord.ServerLayout`; owners,
+  administrators, bots, and members with the configured exempt role are never
+  kicked.
   """
 
   require Logger
 
-  alias Kingdombot.Discord.{DiscordApi, Ids, VerificationStore}
+  alias Kingdombot.Discord.{DiscordApi, Ids, ServerLayout, VerificationStore}
 
   import Bitwise
 
@@ -33,11 +33,13 @@ defmodule Kingdombot.Discord.Verification do
           errors: non_neg_integer()
         }
 
-  @doc "The configured Verified role id, or nil when kick enforcement is off."
+  @doc "The hard-coded Verified role id (overrideable only by tests)."
   @spec verified_role_id(keyword()) :: integer() | nil
   def verified_role_id(opts \\ []) do
+    default = Application.get_env(:kingdombot, :verified_role_id, ServerLayout.verified_role_id())
+
     opts
-    |> Keyword.get(:verified_role_id, Application.get_env(:kingdombot, :verified_role_id))
+    |> Keyword.get(:verified_role_id, default)
     |> normalize_role_id()
   end
 

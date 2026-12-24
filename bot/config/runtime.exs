@@ -144,7 +144,15 @@ parse_discord_id = fn name ->
   end
 end
 
-verified_role_id = parse_discord_id.("DISCORD_VERIFIED_ROLE_ID")
+# The Verified role is fixed server configuration (hard-coded in
+# Kingdombot.Discord.ServerLayout); tests may still override it to nil.
+verified_role_id =
+  if config_env() == :test do
+    parse_discord_id.("DISCORD_VERIFIED_ROLE_ID")
+  else
+    1_543_709_648_232_775_710
+  end
+
 verification_exempt_role_id = parse_discord_id.("DISCORD_VERIFY_EXEMPT_ROLE_ID")
 
 verification_kick_grace_seconds =
