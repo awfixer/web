@@ -58,8 +58,8 @@ describe("host surfaces", () => {
     }
   });
 
-  test("verify paths rewrite to the internal page and OAuth API routes", () => {
-    expect(verifyRequestPath("/")).toBe("/verify");
+  test("verify paths rewrite only the OAuth API routes; the page path stays for the router", () => {
+    expect(verifyRequestPath("/")).toBe("/");
     expect(verifyRequestPath("/verify")).toBe("/verify");
     expect(verifyRequestPath("/start")).toBe("/api/discord/role-connection/start");
     expect(verifyRequestPath("/callback")).toBe(

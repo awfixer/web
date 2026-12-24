@@ -187,10 +187,14 @@ export function isPublicVerifyPath(pathname: string): boolean {
   );
 }
 
-/** Internal Worker path for a public verify surface path (page + OAuth API). */
+/**
+ * Internal path for a public verify surface path. The landing page stays at
+ * its public path here (the router rewrite maps "/" to the internal /verify
+ * route, matching the dash pattern) so SSR does not redirect to an unmapped
+ * URL; only the OAuth endpoints rewrite to their API handlers.
+ */
 export function verifyRequestPath(pathname: string): string {
   const path = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
-  if (path === "/" || path === "/verify") return "/verify";
   if (path === "/start" || path === "/verify/start") {
     return "/api/discord/role-connection/start";
   }
